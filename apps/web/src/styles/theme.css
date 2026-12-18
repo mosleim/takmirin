@@ -1,0 +1,201 @@
+/* Token Takmirin (design/PROMPT.md A4: nilai literal). SATU-SATUNYA tempat nilai warna/ukuran literal (selain public/offline.html).
+   Komponen memakai utilitas semantik (bg-bg, bg-surface, text-muted, bg-primary, ...), bukan heksa. */
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Primer zamrud */
+  --color-primary-50: #ecfdf5;
+  --color-primary-100: #d1fae5;
+  --color-primary-200: #a7f3d0;
+  --color-primary-300: #6ee7b7;
+  --color-primary-400: #34d399;
+  --color-primary-500: #10b981;
+  --color-primary-600: #059669;
+  --color-primary-700: #047857;
+  --color-primary-800: #065f46;
+  --color-primary-900: #064e3b;
+  --color-primary-950: #022c22;
+
+  /* Netral slate */
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+  --color-neutral-950: #020617;
+
+  /* Aksen emas (kas/donasi) */
+  --color-gold-50: #fffbeb;
+  --color-gold-100: #fef3c7;
+  --color-gold-300: #fcd34d;
+  --color-gold-500: #f59e0b;
+  --color-gold-600: #d97706;
+  --color-gold-700: #b45309;
+
+  /* Semantik */
+  --color-success: #059669;
+  --color-success-bg: #ecfdf5;
+  --color-warning: #d97706;
+  --color-warning-bg: #fffbeb;
+  --color-danger: #dc2626;
+  --color-danger-bg: #fef2f2;
+  --color-info: #0284c7;
+  --color-info-bg: #f0f9ff;
+
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+
+  --text-xs: 12px;
+  --text-xs--line-height: 1.5;
+  --text-sm: 14px;
+  --text-sm--line-height: 1.5;
+  --text-base: 16px;
+  --text-base--line-height: 1.5;
+  --text-lg: 18px;
+  --text-lg--line-height: 1.5;
+  --text-xl: 20px;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 1.25;
+
+  --radius-*: initial;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  --shadow-*: initial;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-sheet: 0 -8px 24px rgba(15, 23, 42, 0.16);
+
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+}
+
+/* Alias semantik -> utilitas bg-bg, bg-surface, bg-surface-raised, border-border, text-text, text-muted, text-subtle, bg-primary, text-on-primary, ... */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-subtle: var(--text-subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-overlay: var(--overlay);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-info-soft: var(--info-soft);
+  --color-success-text: var(--success-text);
+  --color-warning-text: var(--warning-text);
+  --color-danger-text: var(--danger-text);
+  --color-info-text: var(--info-text);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-text: var(--gold-text);
+}
+
+/* Ukuran tetap + nilai tema terang (default) */
+:root {
+  --size-bottom-nav: 64px;
+  --size-top-bar: 56px;
+  --size-btn: 44px;
+  --size-btn-lg: 52px;
+  --size-sidebar: 256px;
+  /* Offset bilah aksi lengket; AppLayout mengubahnya agar berada di atas BottomNav. */
+  --sticky-bottom: 0px;
+  --sticky-pad: env(safe-area-inset-bottom, 0px);
+
+  color-scheme: light;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --text-subtle: #64748b;
+  --primary: #059669;
+  --primary-hover: #047857;
+  --primary-soft: #ecfdf5;
+  --on-primary: #ffffff;
+  --overlay: rgba(15, 23, 42, 0.5);
+  --success-soft: #ecfdf5;
+  --warning-soft: #fffbeb;
+  --danger-soft: #fef2f2;
+  --info-soft: #f0f9ff;
+  --success-text: #047857;
+  --warning-text: #b45309;
+  --danger-text: #dc2626;
+  --info-text: #0284c7;
+  --gold-soft: #fffbeb;
+  --gold-text: #b45309;
+}
+
+
+/* Mode gelap: mengikuti sistem, kecuali dipaksa terang lewat [data-theme=light]. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #020617;
+    --surface: #0f172a;
+    --surface-raised: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --text-muted: #cbd5e1;
+    --text-subtle: #94a3b8;
+    --primary: #34d399;
+    --primary-hover: #6ee7b7;
+    --primary-soft: color-mix(in srgb, #34d399 16%, #0f172a);
+    --on-primary: #022c22;
+    --overlay: rgba(2, 6, 23, 0.7);
+    --success-soft: color-mix(in srgb, #059669 20%, #0f172a);
+    --warning-soft: color-mix(in srgb, #d97706 20%, #0f172a);
+    --danger-soft: color-mix(in srgb, #dc2626 20%, #0f172a);
+    --info-soft: color-mix(in srgb, #0284c7 20%, #0f172a);
+    --success-text: #6ee7b7;
+    --warning-text: #fcd34d;
+    --danger-text: color-mix(in srgb, #dc2626 55%, #f1f5f9);
+    --info-text: color-mix(in srgb, #0284c7 45%, #f1f5f9);
+    --gold-soft: color-mix(in srgb, #f59e0b 18%, #0f172a);
+    --gold-text: #fcd34d;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #020617;
+  --surface: #0f172a;
+  --surface-raised: #1e293b;
+  --border: #334155;
+  --text: #f1f5f9;
+  --text-muted: #cbd5e1;
+  --text-subtle: #94a3b8;
+  --primary: #34d399;
+  --primary-hover: #6ee7b7;
+  --primary-soft: color-mix(in srgb, #34d399 16%, #0f172a);
+  --on-primary: #022c22;
+  --overlay: rgba(2, 6, 23, 0.7);
+  --success-soft: color-mix(in srgb, #059669 20%, #0f172a);
+  --warning-soft: color-mix(in srgb, #d97706 20%, #0f172a);
+  --danger-soft: color-mix(in srgb, #dc2626 20%, #0f172a);
+  --info-soft: color-mix(in srgb, #0284c7 20%, #0f172a);
+  --success-text: #6ee7b7;
+  --warning-text: #fcd34d;
+  --danger-text: color-mix(in srgb, #dc2626 55%, #f1f5f9);
+  --info-text: color-mix(in srgb, #0284c7 45%, #f1f5f9);
+  --gold-soft: color-mix(in srgb, #f59e0b 18%, #0f172a);
+  --gold-text: #fcd34d;
+}

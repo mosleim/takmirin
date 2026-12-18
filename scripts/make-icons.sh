@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 DIR=apps/web/public/icons
 SRC=$DIR/source.svg
-BG='#0f766e'
+BG='#065f46'
 
 png() { # png <ukuran> <keluaran>
   sharp -i "$SRC" -o "$2" -f png --density 300 resize "$1" "$1"

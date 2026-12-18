@@ -2,8 +2,8 @@
 id: 05-ui
 executor: claude-design
 butuh: [05-core]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 05-ui — WEB UI KIT & CANGKANG (token, komponen, layout, halaman cangkang)
 
@@ -58,9 +58,15 @@ Ganti `public/icons/source.svg` dengan ikon final (sesuai identitas zamrud), jal
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
-- Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  1. `make test-web` -> 27 berkas, 154 tes hijau (ui.test.tsx: tiap komponen ui; DataList kartu 360 vs tabel 1024 via matchMedia; Tabs/Pagination/SearchInput terkendali; FormField.test: error `applyApiErrors`; layout.test.tsx: tiap komponen layout).
+  2. `make shot ID=05-ui PATHS=/login,/,/lainnya,/profil,/403,/404` -> 24 PNG (360x640 & 1280x800, terang & gelap) di `design/screens/05-ui/`, tanpa baris OVERFLOW. BottomNav 5 item (Jadwal) dengan modul masjid ON; `home-360x640-light-masjid-off.png` = 4 item (enabled_modules dikosongkan via SQL lalu dipulihkan). Sidebar tampil di 1280, BottomNav hilang. PNG sudah dilihat.
+  3. `styles/theme.css` memuat token A4 persis; gelap via `prefers-color-scheme` dan `[data-theme=dark]`; `grep` heksa di src di luar theme.css -> kosong.
+  4. /lainnya (kartu navConfig terfilter, versi, pasang aplikasi via useInstallPrompt, keluar), /profil (tab Akun/Keamanan: nama, sandi, slot panel), 403/404 satu kerangka `ErrorPageShell`.
+  5. `pnpm --filter web build` sukses; ikon PNG diregenerasi dari source.svg baru; `offline.html` dicek terang/gelap via shot.
+  U1: `make check` exit 0, `make lint`/typecheck bersih.
+- Deviasi / keputusan konservatif yang diambil: `UpdateToast` membungkus `usePwaUpdate` (toast sonner, digayai lewat token di index.css) dan tidak merender DOM; `ProfileSignaturePanel`/`ProfilePushPanel` tetap `null` (diisi 08/11, tanpa teks placeholder); tautan "Lihat website publik" memakai slug bawaan `al-hikmah`; bayangan/warna semantik gelap diturunkan dengan `color-mix` dari token; `theme-color` di index.html/vite.config masih `#0f766e` (bukan milik 05-ui); vitest dijalankan seperti biasa (OOM sebelumnya berasal dari berkas core dump 8 GB `apps/web/core` yang dihapus; tes saya ringan).
+- Perubahan di luar Kepemilikan (file, alasan): `apps/web/package.json` + `pnpm-lock.yaml` (tambah `lucide-react@0.469.0`, diwajibkan spek untuk ikon); `apps/web/src/hooks/useProfile.ts` (hook baru ubah nama/ganti sandi, halaman tak boleh impor Orval); `scripts/make-icons.sh` (warna latar splash mengikuti zamrud #065f46).
+- Yang gagal / belum selesai: tidak ada.

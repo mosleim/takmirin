@@ -1,9 +1,17 @@
-// Placeholder halaman sampai tugas fitur terkait mengisinya (tugas 05-ui menggantikan gaya).
+import { Hourglass } from 'lucide-react'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { PageHeader } from '@/components/ui/PageHeader'
+
+// Halaman sementara untuk fitur yang belum dibangun (digantikan tugas fitur terkait).
 export function ComingSoon({ title }: { title: string }) {
   return (
-    <main className="mx-auto max-w-xl p-4">
-      <h1 className="text-xl font-semibold">{title}</h1>
-      <p className="mt-2 text-sm text-neutral-600">Segera hadir</p>
-    </main>
+    <>
+      <PageHeader title={title} />
+      <EmptyState
+        icon={Hourglass}
+        title="Segera hadir"
+        description="Halaman ini sedang disiapkan dan akan tersedia pada pembaruan berikutnya."
+      />
+    </>
   )
 }

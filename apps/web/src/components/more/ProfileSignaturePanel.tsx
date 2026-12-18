@@ -1,4 +1,4 @@
-// PLACEHOLDER (tugas 05-core): diisi 05-ui.
+// Slot di halaman /profil. Diisi tugas 08 (tanda tangan visual); sengaja kosong sampai itu.
 export function ProfileSignaturePanel() {
   return null
 }

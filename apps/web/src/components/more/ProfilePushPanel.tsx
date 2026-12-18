@@ -1,4 +1,4 @@
-// PLACEHOLDER (tugas 05-core): diisi 05-ui (langganan push: tugas 11).
+// Slot di halaman /profil. Diisi tugas 11 (langganan notifikasi push); sengaja kosong sampai itu.
 export function ProfilePushPanel() {
   return null
 }
