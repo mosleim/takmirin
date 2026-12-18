@@ -120,17 +120,29 @@ func TestRBACMatrix(t *testing.T) {
 }
 
 func TestRBACMatrixMatchesWeb(t *testing.T) {
-	path := "../../../../web/src/lib/permissions.ts"
-	if _, err := os.Stat(path); err != nil {
-		t.Skip("apps/web/src/lib/permissions.ts belum ada (dibuat tugas 05-core; 05-core wajib menghapus skip ini)")
-	}
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile("../../../../web/src/lib/permissions.ts")
 	require.NoError(t, err)
 	src := string(b)
-	for _, role := range rbac.Roles {
-		for _, p := range rbac.Permissions(role) {
-			require.Contains(t, src, "'"+p+"'", "permission %s tidak ada di permissions.ts", p)
+	quoted := regexp.MustCompile(`'([a-z_]+:[a-z_]+)'`)
+	// ALL_PERMISSIONS harus sama dengan rbac.AllPermissions (urutan juga).
+	all := regexp.MustCompile(`(?s)ALL_PERMISSIONS[^=]*=\s*\[(.*?)\n\]`).FindStringSubmatch(src)
+	require.NotNil(t, all, "ALL_PERMISSIONS tidak ditemukan di permissions.ts")
+	var webAll []string
+	for _, m := range quoted.FindAllStringSubmatch(all[1], -1) {
+		webAll = append(webAll, m[1])
+	}
+	require.Equal(t, rbac.AllPermissions, webAll)
+	// Peta role -> permission harus identik PENUH (himpunan role dan himpunan permission tiap role).
+	block := regexp.MustCompile(`(?s)ROLE_PERMISSIONS[^=]*=\s*\{(.*)\n\}`).FindStringSubmatch(src)
+	require.NotNil(t, block, "ROLE_PERMISSIONS tidak ditemukan di permissions.ts")
+	web := map[string][]string{}
+	for _, m := range regexp.MustCompile(`(?s)\b([a-z_]+):\s*\[(.*?)\]`).FindAllStringSubmatch(block[1], -1) {
+		for _, p := range quoted.FindAllStringSubmatch(m[2], -1) {
+			web[m[1]] = append(web[m[1]], p[1])
 		}
 	}
-	// pemeriksaan penuh role->permission dilakukan 05-core terhadap Matrix ini
+	require.Len(t, web, len(rbac.Roles), "himpunan role berbeda")
+	for _, role := range rbac.Roles {
+		require.ElementsMatch(t, rbac.Permissions(role), web[role], "role %s: permission web != backend", role)
+	}
 }

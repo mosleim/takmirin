@@ -2,8 +2,8 @@
 id: 05-core
 executor: sonnet
 butuh: [01, 02, 04]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 05-core — WEB CORE (router, guard, hook sesi, PWA, infrastruktur tes)
 
@@ -61,9 +61,28 @@ Vitest + Testing Library + MSW (handler dari tipe Orval; `src/test/` berisi setu
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  1. `make verify` -> exit 0: check (check-rules ok, tasks-check, lint, typecheck), spec-check, generate-check (diff nol), test-api (semua paket ok), test-web (10 file, 62 tes lulus); `pnpm --filter web build` menghasilkan `dist/{sw.js,manifest.webmanifest,offline.html,icons/*}` (precache 57 entri).
+  2. `TestRBACMatrixMatchesWeb` tidak lagi skip; membandingkan ALL_PERMISSIONS (urutan) + himpunan role + himpunan permission tiap role dengan `rbac.Matrix`; lulus di `make test-api`. Uji mutasi (menambah `kas:read` ke anggota di permissions.ts) membuatnya GAGAL, lalu dikembalikan. Sisi web: `permissions.test.ts` mem-parse `matrix.go`.
+  3. Skrip sekali-jalan Playwright (service `e2e`, `vite preview` build produksi + API dev, tmp/e2e-05core.mjs, sudah dihapus): `navigator.serviceWorker.ready` ok + halaman dikendalikan SW; `Page.getAppManifest` errors=[]; 3 ikon manifest 200; server dimatikan + `setOffline(true)` lalu navigasi `/lainnya` menampilkan "Anda sedang offline" (offline.html).
+  4. Skrip yang sama: setelah memakai `/api/v1/dashboard` & `/api/v1/members` (+query), Cache Storage hanya berisi `workbox-precache-*`; `caches.match` untuk keduanya kosong.
+  5. `make check-rules` -> "check-rules: ok" (tanpa fetch/store global/createContext di luar yang diizinkan).
+  6. Skrip yang sama: login `admin@alhikmah.test` di LoginPage -> `getMe` terisi (super_admin, 29 izin), `/profil` menampilkan sesi; klik Keluar -> `/login`, tidak ada cache runtime tersisa, `/auth/me` = 401. Tes unit `useAuth.test.tsx` memeriksa query cache + Cache Storage dibersihkan.
 - Deviasi / keputusan konservatif yang diambil:
+  - Navigasi di `sw.ts`: `NavigationRoute` bertangan NetworkOnly (bukan shell precache `index.html`) agar kriteria 3 terpenuhi (offline -> `/offline.html`); server SPA tetap mengembalikan index.html saat online.
+  - `setOffline` Playwright tidak memengaruhi fetch SW di Chromium, sehingga bukti offline juga mematikan server preview.
+  - Logout menghapus semua cache KECUALI `workbox-precache*` (aset build + offline.html, tanpa data user) supaya halaman offline tetap ada.
+  - SW baru terdaftar saat masuk AppLayout (rute privat), bukan di /login (sesuai spek: AppLayout memanggil `usePwaUpdate`).
+  - `queryClient` tunggal diekspor dari `src/lib/guards.ts` (guard butuh akses ke client yang sama dengan provider); `useCan(array)` = salah satu cukup (any-of); `requirePermission(...perms)` = semua wajib; guard gagal -> redirect `/403` (izin) atau `/404` (modul OFF).
+  - Zona waktu org diambil dari `getOrganizationSettings` (OrgBrief tidak memuatnya), fallback `Asia/Jakarta`.
+  - Rute publik (`/login`, `/verifikasi/:code`) dipisahkan di `routes/index.tsx` lewat daftar OPEN_PATHS; semua rute fitur lain di bawah AppLayout + `requireAuth`.
+  - Ikon sementara: lingkaran zamrud + "T"; splash iOS 750x1334, 1170x2532, 1284x2778 dihasilkan `scripts/make-icons.sh`.
+  - Versi dipin: vite-plugin-pwa 0.21.1, workbox-* 7.3.0, msw 2.7.0, react-hook-form 7.54.2, zod 3.24.1, @hookform/resolvers 3.9.1, clsx 2.1.1, tailwind-merge 3.0.1.
 - Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - `apps/api/internal/app/server/server_test.go`: hapus skip + perbandingan penuh (diminta tugas).
+  - `apps/web/package.json`, `pnpm-lock.yaml`: dependensi baru.
+  - `apps/web/src/vite-env.d.ts`: tipe `vite-plugin-pwa/react`.
+  - `apps/web/src/routes/{auth,more}/routes.tsx`: diarahkan ke halaman placeholder baru; berkas lama `auth/pages/login.tsx`, `more/pages/{lainnya,profil}.tsx`, `routes/not-found.tsx` dihapus (digantikan LoginPage/MorePage/ProfilePage/NotFoundPage).
+- Yang gagal / belum selesai (wajib bila PARTIAL): tidak ada.

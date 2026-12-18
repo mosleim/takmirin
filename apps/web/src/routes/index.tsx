@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
+import { requireAuth } from '@/lib/guards'
 import { buildPublicRoutes } from './publik/routes'
 
 type FeatureRoutes = { routes?: RouteObject[]; publicRoutes?: RouteObject[] }
@@ -11,10 +12,22 @@ const modules = import.meta.glob<FeatureRoutes>(['./*/routes.tsx', '!./publik/ro
 
 const features = Object.values(modules)
 
+// Rute di luar cangkang privat (tanpa login). Semua rute fitur lain berada di bawah AppLayout + requireAuth.
+const OPEN_PATHS = new Set(['/login', '/verifikasi/:code'])
+
+const featureRoutes = features.flatMap((m) => m.routes ?? [])
+
 export const appRoutes: RouteObject[] = [
-  ...features.flatMap((m) => m.routes ?? []),
+  ...featureRoutes.filter((r) => r.path !== undefined && OPEN_PATHS.has(r.path)),
   ...buildPublicRoutes(features.flatMap((m) => m.publicRoutes ?? [])),
-  { path: '*', lazy: () => import('./not-found') },
+  { path: '/403', lazy: () => import('./more/ForbiddenPage') },
+  { path: '/404', lazy: () => import('./more/NotFoundPage') },
+  {
+    loader: requireAuth,
+    lazy: () => import('@/components/layout/AppLayout'),
+    children: featureRoutes.filter((r) => !(r.path !== undefined && OPEN_PATHS.has(r.path))),
+  },
+  { path: '*', lazy: () => import('./more/NotFoundPage') },
 ]
 
 export const router = createBrowserRouter(appRoutes)

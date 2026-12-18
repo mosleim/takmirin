@@ -1,3 +1,3 @@
 import type { RouteObject } from 'react-router'
 
-export const routes: RouteObject[] = [{ path: '/login', lazy: () => import('./pages/login') }]
+export const routes: RouteObject[] = [{ path: '/login', lazy: () => import('./LoginPage') }]
