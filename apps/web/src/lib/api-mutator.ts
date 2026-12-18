@@ -121,7 +121,9 @@ async function send(config: MutatorConfig, options?: RequestInit): Promise<Respo
 
   let body: BodyInit | undefined
   if (config.data instanceof FormData || config.data instanceof Blob) {
-    body = config.data // browser mengisi Content-Type (+ boundary) sendiri
+    // Orval menyetel 'multipart/form-data' tanpa boundary; hapus agar browser mengisi Content-Type + boundary sendiri
+    if (config.data instanceof FormData) headers.delete('Content-Type')
+    body = config.data
   } else if (config.data !== undefined) {
     headers.set('Content-Type', 'application/json')
     body = JSON.stringify(config.data)

@@ -2,8 +2,8 @@
 id: 07-ui
 executor: claude-design
 butuh: [07-be, 05-ui]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 07-ui — SURAT MASUK & DISPOSISI — halaman web
 
@@ -39,9 +39,19 @@ Jangan mengubah path di luar daftar ini. Bila bug nyata di path milik tugas lain
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti (perintah -> ringkasan hasil; satu baris per kriteria penerimaan):
+  1. `make test-web` -> 44 file / 261 tes lulus; `surat-masuk.test.tsx` (17 tes): daftar + filter status/kategori/rentang tanggal tersimpan di URL dan terkirim ke API, kartu 360 px vs tabel 1024 px, kosong/galat, form (validasi, `capture="environment"`, unggah multi-berkas multipart ber-boundary, penolakan tipe), disposisi pengelola (cari penerima, instruksi, prioritas), ubah status satu langkah, penerima "Tandai dibaca" + catatan tanpa tombol pengelola, `SuratTabs` sesuai izin, guard anggota/bendahara -> /403.
+  2. `make shot ID=07-ui` (admin/ketua/bendahara/anggota; 360x640 dan 1280x800, terang+gelap) untuk `/surat/masuk`, `/surat/masuk/baru`, `/surat/masuk/:id`, `/surat/masuk/:id/ubah`, `?tab=disposisi` -> tanpa baris OVERFLOW; PNG dilihat dan diperbaiki (bar bawah dijadikan satu baris, nama lampiran tidak terpotong, form desktop dibatasi lebar). Skrip Playwright sekali pakai (dihapus) di 360x640: catat surat + foto (`capture=environment`) + PDF -> detail menampilkan 2 lampiran; sekretaris disposisikan ke ketua; ubah status; ketua "Tandai dibaca" + catatan lalu CTA berubah "Tandai selesai"; tombol Simpan berukuran 328x52 dan di dalam viewport (sticky bar); tanpa error konsol (hanya peringatan `HydrateFallback` bawaan router yang sudah ada sebelum tugas ini). Tangkapan alur: `design/screens/07-ui/flow-*.png`.
+  3. U1: `make check` hijau (check-rules, tasks-check, lint: go vet, golangci-lint, eslint, tsc); `make build` hijau.
 - Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - Form tambah/ubah berupa halaman penuh `/surat/masuk/baru` dan `/surat/masuk/:id/ubah` (bukan sheet) agar kamera + lampiran + 7 kolom nyaman di 360 px dan dapat di-`make shot`; rute ini tidak ada di peta OVERVIEW §4 (sejajar dengan `/surat/keluar/baru`). `/surat` kini mengalihkan ke tab pertama yang boleh dilihat (masuk, lalu keluar, lalu /403).
+  - Kartu daftar tidak menampilkan jumlah disposisi karena `LetterIn` tidak memuatnya (menghindari N+1); kartu menampilkan status, kategori, dan jumlah lampiran. Jumlah disposisi tampil di detail.
+  - Pemilih penerima memakai `useSignerCandidates` (satu-satunya pencarian pengguna yang boleh dipakai sekretaris/ketua; `listUsers` hanya `users:manage`), jadi penerima terbatas pada peran pengurus (ketua, sekretaris, bendahara, admin); anggota biasa tidak dapat dipilih dan memang tidak punya `letters_in:read` untuk membuka surat. Anggota diarahkan ke /403 pada `/surat/masuk` sesuai guard `letters_in:read`.
+  - Pemegang `letters_in:dispose` tidak punya UI ubah status disposisi orang lain (hanya penerima yang menandai dibaca/selesai); kontrak mengizinkannya tetapi spek UI tidak memintanya.
+  - Pada ubah (PATCH) kolom opsional kosong dikirim string kosong karena `null` berarti "tidak diubah" (kontrak 07-be).
+  - `AttachmentPicker` dibuat khusus di `components/surat-masuk` (multi-berkas + tombol kamera) karena `FileDropzone` hanya satu berkas dan mengubahnya berada di luar Kepemilikan.
+  - Dev: penerima disposisi hanya memakai catatan opsional; unggahan lampiran dilakukan berurutan setelah surat tersimpan, kegagalan sebagian ditoast dan lampiran dapat ditambah dari halaman ubah.
+- Perubahan di luar Kepemilikan (file, alasan): `apps/web/src/lib/api-mutator.ts` — bug nyata: kode Orval menyetel header `Content-Type: multipart/form-data` tanpa boundary sehingga setiap unggahan berkas ditolak 422 oleh backend; kini header dihapus untuk body `FormData` agar browser menambahkan boundary (juga memperbaiki unggah foto anggota 06-ui). `design/screens/07-ui/**` bukti visual.
+- Yang gagal / belum selesai (wajib bila PARTIAL): -
