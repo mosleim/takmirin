@@ -2223,6 +2223,13 @@ paths:
           required: false
           schema:
             $ref: '#/components/schemas/LetterOutStatus'
+        - name: code
+          in: query
+          required: false
+          description: Kode klasifikasi surat (huruf besar)
+          schema:
+            type: string
+            maxLength: 20
         - name: from
           in: query
           required: false

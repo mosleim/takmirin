@@ -2,8 +2,8 @@
 id: 09-be
 executor: sonnet
 butuh: [04, 05-core, 08-be]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 09-be — SURAT KELUAR — backend + hooks (template, penomoran atomik, alur, PDF)
 
@@ -57,9 +57,25 @@ Aturan hook: tiap hook membungkus hook Orval dari `@/lib/api-generated` (hanya `
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
+- Status akhir: DONE
+- Tanggal: 2026-12-18
 - Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+  1. Penomoran: `make test-api` → `lettersout` ok. `TestApproveConcurrent50` (50 surat `review` di-approve paralel, 50 goroutine) → nomor unik kontigu 1..50 format `NNN/UM/AHK/XII/2026`, counter akhir 50; `TestApproveFailureRollsBack` (renderer `pdf.New("/nonexistent/chromium")`) → 500, status tetap `review`, counter/dokumen/berkas `letter_pdf` = 0, approve berikutnya mendapat nomor 1; `TestNumberingScopesAndPeriods` → reset yearly/monthly/never, `per_code` counter terpisah, ubah format tidak mengubah nomor lama; `TestFormatWithoutNomorRejectedAndUniqueText` → format tanpa `{NOMOR}` 422 (PATCH `/organization/settings`), pelanggaran `unique(org_id,number_text)` → 409 dan counter rollback (tidak ada nomor bolong).
+  2. Alur penuh: `TestFullFlow` (draft → submit → reject (catatan tampil, notifikasi pembuat) → submit → approve → TTD ketua+bendahara via `/documents/{id}/sign` → `published` otomatis, PDF final = halaman asli + 1 lembar pengesahan, notifikasi `letter_out_published`); `TestVoidAndDeclinedKeepNumber` (void Ketua 200, Sekretaris 403 di `TestFullFlow`; TTD ditolak → hook declined → `void`, nomor tetap, nomor berikutnya tidak memakai ulang); edit/hapus/submit non-draft → 409 `INVALID_STATE`; `<script>`/`onclick`/`onerror` tersanitasi (`<p>Halo</p>`); placeholder tak dikenal di templat → 422.
+  3. RBAC/isolasi: `TestListFiltersRBACAndIsolation` (bendahara baca saja, anggota 403, org lain 404 untuk semua operasi); `TestRoutesMatchSpec`/`TestRBACMatrix` hijau setelah `lettersout` dihapus dari `pendingTags` (`apps/api/internal/app/server/server_test.go`).
+  4. `render_test.go::TestDefaultNumberExample` → `001/UM/AHK/XII/2026` (ORG = `short_name`; juga terbukti end-to-end di `TestApproveConcurrent50`).
+  5. `make test` → semua paket Go ok (lettersout 104 dtk), Vitest 29 file / 170 tes lulus (termasuk `useLettersOut.test.tsx` 10 tes, `useLetterTemplates.test.tsx` 6 tes). `make check` → check-rules ok, 23 tugas valid, go vet + golangci-lint + eslint + tsc bersih. `make generate-check` → ok (diff nol). (`make verify` tanpa e2e = komponen-komponennya dijalankan satu per satu di atas; e2e baru ada di 14-qa.)
 - Deviasi / keputusan konservatif yang diambil:
+  - `scope_key` counter = `letters_out` / `letters_out:{KODE}` (mengikuti file tugas; README platform menulis `letter_out`).
+  - `template_id` pada create: bila `body_html` kosong, isi disalin dari templat; bila tidak kosong, isi klien dipakai. `code` tetap wajib dari klien (`^[A-Z]{1,6}$`). Templat lain org / tak ada → 422.
+  - Placeholder tak dikenal divalidasi (422) hanya untuk templat (sesuai spek); di surat dibiarkan literal. Bila isi surat tak memuat `{{nomor}}`, PDF menambah blok standar Nomor/Perihal/Kepada + tanggal agar nomor selalu tercetak.
+  - Dokumen TTD dibuat atas nama pembuat surat (`created_by` surat; fallback ke yang menyetujui) agar pembuat menerima notifikasi dokumen. Penandatangan wajib 1–6 hanya divalidasi di submit/approve (draft boleh kosong).
+  - Preview surat yang sudah bernomor memakai nomor aslinya + watermark DRAFT; surat belum bernomor memakai `[BELUM DIBERI NOMOR]`. Unduh PDF `void` mengembalikan PDF bernomor tanpa TTD.
+  - Render PDF di `approve` dicoba ulang satu kali bila gagal (Chromium kadang gagal start saat beban tinggi; masih di dalam transaksi sehingga tidak ada nomor bolong). Blob `letter_pdf` yatim akibat rollback dihapus.
+  - `TestApproveConcurrent50` memanggil `Service.Approve` langsung (bukan HTTP): kunci counter menyerialkan 50 render Chromium (~0,8 dtk/render) sehingga melebihi `middleware.Timeout(30s)` router bila lewat HTTP. Konsekuensi produksi: lonjakan > ~35 approve serentak dalam satu scope bisa kena timeout 30 dtk → 500 dan rollback penuh (aman, tanpa nomor bolong; klien cukup mengulang).
+  - Notifikasi submit ke reviewer tidak dibuat (tidak diminta spek).
 - Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - `packages/openapi/openapi.yaml` + hasil generate (`apps/api/internal/spec/openapi.yaml`, `apps/api/internal/modules/lettersout/api/api.gen.go`, `apps/web/src/lib/api-generated/model/listLettersOutParams.ts`): menambah query `code` pada `listLettersOut` (disebut di spek tugas, belum ada di kontrak).
+  - `apps/api/internal/db/gen/lettersout.sql.go`: hasil sqlc dari `packages/db/queries/lettersout.sql` (milik tugas).
+  - `apps/api/internal/app/server/server_test.go`: `lettersout` dihapus dari `pendingTags`.
+- Yang gagal / belum selesai (wajib bila PARTIAL): tidak ada.

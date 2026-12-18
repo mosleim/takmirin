@@ -23,6 +23,10 @@ export type ListLettersOutParams = {
    */
   sort?: SortParameter
   status?: LetterOutStatus
+  /**
+   * Kode klasifikasi surat (huruf besar)
+   */
+  code?: string
   from?: string
   to?: string
 }

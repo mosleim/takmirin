@@ -251,10 +251,13 @@ type ListLettersOutParams struct {
 	Q *Q `form:"q,omitempty" json:"q,omitempty"`
 
 	// Sort Kolom urut (allowlist per endpoint); awalan - = menurun
-	Sort   *Sort               `form:"sort,omitempty" json:"sort,omitempty"`
-	Status *LetterOutStatus    `form:"status,omitempty" json:"status,omitempty"`
-	From   *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
-	To     *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+	Sort   *Sort            `form:"sort,omitempty" json:"sort,omitempty"`
+	Status *LetterOutStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Code Kode klasifikasi surat (huruf besar)
+	Code *string             `form:"code,omitempty" json:"code,omitempty"`
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+	To   *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
 }
 
 // CreateLetterTemplateJSONRequestBody defines body for CreateLetterTemplate for application/json ContentType.
@@ -657,6 +660,14 @@ func (siw *ServerInterfaceWrapper) ListLettersOut(w http.ResponseWriter, r *http
 	err = runtime.BindQueryParameter("form", true, false, "status", r.URL.Query(), &params.Status)
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "code" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "code", r.URL.Query(), &params.Code)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
 		return
 	}
 

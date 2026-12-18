@@ -1,10 +1,14 @@
-// Package lettersout: stub kerangka (tugas 01). Diisi oleh tugas pemilik modul ini.
+// Package lettersout: templat surat, surat keluar (alur draft-review-signing-published), penomoran atomik, dan PDF.
 package lettersout
 
 import (
+	"sync"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/takmirin/api/internal/app"
+	"github.com/takmirin/api/internal/modules/documents"
+	"github.com/takmirin/api/internal/modules/lettersout/api"
 )
 
 // Module adalah modul lettersout.
@@ -16,6 +20,13 @@ func New() *Module { return &Module{} }
 // Name nama tag modul.
 func (*Module) Name() string { return "lettersout" }
 
-// Register memasang rute. Kosong sampai tag ini punya operasi di openapi.yaml.
-// Setelah ada: panggil api.HandlerWithOptions (paket hasil generate) di sini, jangan r.Get/r.Post manual.
-func (*Module) Register(_ chi.Router, _ *app.Deps) {}
+var hooksOnce sync.Once
+
+// Register memasang rute hasil generate dan hook dokumen (sekali per proses).
+func (*Module) Register(r chi.Router, d *app.Deps) {
+	hooksOnce.Do(func() {
+		documents.RegisterCompletionHook(onDocumentCompleted)
+		documents.RegisterDeclinedHook(onDocumentDeclined)
+	})
+	api.HandlerWithOptions(NewHandler(d), api.ChiServerOptions{BaseRouter: r, BaseURL: "/api/v1"})
+}
