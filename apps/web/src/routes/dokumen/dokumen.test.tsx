@@ -433,6 +433,8 @@ describe('/verifikasi/:code (publik)', () => {
     expect(await screen.findByText('Berkas cocok dengan catatan')).toBeInTheDocument()
     await userEvent.upload(input, new File(['abd'], 'palsu.pdf', { type: 'application/pdf' }))
     expect(await screen.findByText('Berkas tidak cocok dengan catatan')).toBeInTheDocument()
+    // pesan menjelaskan kemungkinan memilih berkas asli (belum ditandatangani), bukan hanya "diubah"
+    expect(screen.getByText(/bukan berkas asli sebelum ditandatangani/)).toBeInTheDocument()
   })
 
   it('tidak sah', async () => {

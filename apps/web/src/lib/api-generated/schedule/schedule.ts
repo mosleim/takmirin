@@ -44,7 +44,7 @@ type SecondParameter<T extends (...args: any) => any> = Parameters<T>[1]
  * @summary Daftar jadwal imam dan khatib
  */
 export const listSchedules = (
-  params?: ListSchedulesParams,
+  params: ListSchedulesParams,
   options?: SecondParameter<typeof apiMutator>,
   signal?: AbortSignal,
 ) => {
@@ -54,7 +54,7 @@ export const listSchedules = (
   )
 }
 
-export const getListSchedulesQueryKey = (params?: ListSchedulesParams) => {
+export const getListSchedulesQueryKey = (params: ListSchedulesParams) => {
   return [`/api/v1/masjid/schedules`, ...(params ? [params] : [])] as const
 }
 
@@ -62,7 +62,7 @@ export const getListSchedulesQueryOptions = <
   TData = Awaited<ReturnType<typeof listSchedules>>,
   TError = UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse,
 >(
-  params?: ListSchedulesParams,
+  params: ListSchedulesParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>>
     request?: SecondParameter<typeof apiMutator>
@@ -92,7 +92,7 @@ export function useListSchedules<
   TData = Awaited<ReturnType<typeof listSchedules>>,
   TError = UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse,
 >(
-  params: undefined | ListSchedulesParams,
+  params: ListSchedulesParams,
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>> &
       Pick<
@@ -106,7 +106,7 @@ export function useListSchedules<
   TData = Awaited<ReturnType<typeof listSchedules>>,
   TError = UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse,
 >(
-  params?: ListSchedulesParams,
+  params: ListSchedulesParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>> &
       Pick<
@@ -120,7 +120,7 @@ export function useListSchedules<
   TData = Awaited<ReturnType<typeof listSchedules>>,
   TError = UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse,
 >(
-  params?: ListSchedulesParams,
+  params: ListSchedulesParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>>
     request?: SecondParameter<typeof apiMutator>
@@ -134,7 +134,7 @@ export function useListSchedules<
   TData = Awaited<ReturnType<typeof listSchedules>>,
   TError = UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse,
 >(
-  params?: ListSchedulesParams,
+  params: ListSchedulesParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>>
     request?: SecondParameter<typeof apiMutator>

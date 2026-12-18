@@ -97,7 +97,7 @@ export function VerifyFileCheck({ expected }: { expected: string | null | undefi
               <p className="text-sm break-words">
                 {out.kind === 'ok'
                   ? `${out.name} identik dengan dokumen bertanda tangan yang terdaftar.`
-                  : `${out.name} berbeda dari dokumen yang terdaftar. Berkas mungkin telah diubah.`}
+                  : `${out.name} berbeda dari dokumen bertanda tangan yang terdaftar. Pastikan yang dipilih adalah PDF hasil akhir (bertanda tangan, dengan Lembar Pengesahan), bukan berkas asli sebelum ditandatangani. Bila sudah benar, berkas mungkin telah diubah.`}
               </p>
               <p className="mt-1 font-mono text-xs break-all">{out.hash}</p>
             </div>

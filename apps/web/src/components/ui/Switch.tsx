@@ -26,17 +26,22 @@ export function Switch({ checked, onChange, label, hint, disabled, className }: 
         aria-labelledby={labelId}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={cn(
-          'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border border-transparent transition-colors disabled:opacity-50',
-          checked ? 'bg-primary' : 'bg-border',
-        )}
+        // area ketuk 56x44 (>= 44 px); lintasan visual tetap 48x28
+        className="inline-flex h-11 w-14 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
       >
         <span
           className={cn(
-            'size-5 rounded-full bg-white shadow-sm transition-transform',
-            checked ? 'translate-x-6' : 'translate-x-1',
+            'relative inline-flex h-7 w-12 items-center rounded-full border border-transparent transition-colors',
+            checked ? 'bg-primary' : 'bg-border',
           )}
-        />
+        >
+          <span
+            className={cn(
+              'size-5 rounded-full bg-white shadow-sm transition-transform',
+              checked ? 'translate-x-6' : 'translate-x-1',
+            )}
+          />
+        </span>
       </button>
     </div>
   )

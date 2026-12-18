@@ -100,8 +100,11 @@ describe('/surat/masuk', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undangan' }))
     await waitFor(() => expect(router.state.location.search).toContain('status=diproses'))
     expect(router.state.location.search).toContain('category=undangan')
-    await waitFor(() => expect(params().get('status')).toBe('diproses'))
-    expect(params().get('category')).toBe('undangan')
+    // keduanya ditunggu: permintaan berfilter lengkap baru tiba setelah render ulang (flaky di bawah beban bila tidak ditunggu)
+    await waitFor(() => {
+      expect(params().get('status')).toBe('diproses')
+      expect(params().get('category')).toBe('undangan')
+    })
   })
 
   it('rentang tanggal lewat sheet tersimpan di URL', async () => {

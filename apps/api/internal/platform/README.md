@@ -22,7 +22,7 @@ Setiap tulis WAJIB memanggil `audit.Record` dalam tx yang sama. Jangan menaruh r
 Kembalikan `*httpx.AppError` (`httpx.NotFound/Conflict/Validation/InvalidState/Forbidden/...`); `httpx.Fail` memetakan juga `pgx.ErrNoRows`→404 dan unique-violation→409; sisanya 500 tanpa bocor detail.
 
 ## Penomoran surat (`seq`)
-Di dalam tx yang sama dengan render/penyimpanan: `n, _ := seq.Next(ctx, tx, orgID, seq.ScopeKey(scope,"letter_out",code), seq.PeriodKey(reset, t))` lalu `seq.FormatNumber(format, n, seq.NumberCtx{Code, OrgShort, Date})`. Rollback = nomor tidak terpakai.
+Di dalam tx yang sama dengan render/penyimpanan: `n, _ := seq.Next(ctx, tx, orgID, seq.ScopeKey(scope,"letters_out",code), seq.PeriodKey(reset, t))` lalu `seq.FormatNumber(format, n, seq.NumberCtx{Code, OrgShort, Date})`. Rollback = nomor tidak terpakai.
 
 ## PDF (`pdf`)
 `d.PDF.HTMLToPDF(ctx, pdf.LetterLayout(org, kopLines, logo, sanitize.HTML(body)), pdf.Options{PageSize:"A4"})`; `pdf.Merge`, `pdf.QRPNG`, `pdf.Watermark`. Maks 2 render bersamaan, timeout 20 dtk. HTML dari klien wajib lewat `sanitize.HTML`.

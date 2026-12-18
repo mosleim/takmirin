@@ -2,8 +2,11 @@
   "name": "takmirin",
   "private": true,
   "packageManager": "pnpm@9.15.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "devDependencies": {
+    "@playwright/test": "1.49.1",
     "playwright-core": "1.49.1"
   }
 }

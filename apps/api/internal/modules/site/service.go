@@ -125,7 +125,8 @@ func (s *Service) Create(ctx context.Context, c pauth.Claims, req api.CreatePage
 		params.ShowInNav = *req.ShowInNav
 	}
 	if req.SortOrder != nil {
-		params.SortOrder = int32(*req.SortOrder)
+		v := int32(*req.SortOrder)
+		params.SortOrder = &v
 	}
 	var out db.PublicPage
 	err = s.d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error {

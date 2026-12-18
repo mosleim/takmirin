@@ -22,7 +22,6 @@ const (
 	CodeConflict         = "CONFLICT"
 	CodeInvalidState     = "INVALID_STATE"
 	CodeInternal         = "INTERNAL"
-	CodeNotImplemented   = "NOT_IMPLEMENTED"
 	CodeModuleDisabled   = "MODULE_DISABLED"
 	CodeFileTooLarge     = "FILE_TOO_LARGE"
 	CodeUnsupportedMedia = "UNSUPPORTED_MEDIA"
@@ -113,11 +112,6 @@ func InvalidState(detail string) *AppError {
 // ModuleDisabled membuat error 404 MODULE_DISABLED.
 func ModuleDisabled(key string) *AppError {
 	return NewAppError(http.StatusNotFound, CodeModuleDisabled, "Module disabled", "Modul "+key+" tidak aktif")
-}
-
-// NotImplemented membuat error 501 NOT_IMPLEMENTED (stub sementara).
-func NotImplemented() *AppError {
-	return NewAppError(http.StatusNotImplemented, CodeNotImplemented, "Not implemented", "Operasi ini belum diimplementasikan")
 }
 
 // RateLimited membuat error 429.

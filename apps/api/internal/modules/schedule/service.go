@@ -342,9 +342,7 @@ func parseDate(t time.Time, loc *time.Location) time.Time {
 
 // List jadwal dalam rentang tanggal lokal org (from..to inklusif, maks 62 hari).
 func (s *Service) List(ctx context.Context, orgID uuid.UUID, p api.ListSchedulesParams, page, limit int) ([]api.Schedule, int64, error) {
-	if p.From == nil || p.To == nil {
-		return nil, 0, httpx.Validation("Rentang tanggal wajib diisi", httpx.FieldError{Field: "from", Message: "from dan to wajib diisi"})
-	}
+	// from & to wajib (kontrak: required) sehingga validator OpenAPI sudah menolak bila tidak ada.
 	sortKey := deref(p.Sort)
 	if !sortAllowlist[sortKey] {
 		return nil, 0, httpx.Validation("Kolom sort tidak didukung", httpx.FieldError{Field: "sort", Message: "Gunakan starts_at atau -starts_at"})

@@ -79,6 +79,8 @@ reset-db: .env
 	$(COMPOSE) up -d db
 	$(TOOLS) sh -c 'psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public; CREATE EXTENSION IF NOT EXISTS citext; CREATE EXTENSION IF NOT EXISTS btree_gist; CREATE EXTENSION IF NOT EXISTS pgcrypto;"'
 	$(MAKE) migrate
+	@# api yang sedang jalan menyimpan cache tipe/statement pgx dari skema lama: restart agar tidak 500 setelah reset
+	@if [ -n "$$($(COMPOSE) ps -q api)" ]; then $(COMPOSE) restart api; fi
 	$(MAKE) seed
 
 ## ---- test & lint
@@ -107,8 +109,17 @@ spec-lint: .env
 spec-check: .env
 	$(TOOLS) scripts/check-spec.sh
 
-e2e:
-	@echo "diisi oleh tugas 14-qa"
+# E2E (Playwright, service `e2e`): menaikkan stack, mereset DB dev + seed, memuat fixture org kedua, membangun web
+# produksi untuk uji PWA (e2e/.dist/v1), menjalankan suite, lalu memeriksa teks PDF artefak (pdftotext).
+# Argumen tambahan: make e2e E2E_ARGS="--project=desktop tests/pwa.spec.ts" (pemeriksaan PDF dilewati).
+e2e: .env
+	$(COMPOSE) up -d db api web
+	$(MAKE) reset-db
+	$(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -q' < e2e/fixtures/org-b.sql
+	rm -rf e2e/artifacts e2e/test-results
+	$(TOOLS) sh -c 'pnpm install --prefer-offline && pnpm --filter web exec vite build --outDir /workspace/e2e/.dist/v1 --emptyOutDir'
+	$(COMPOSE) --profile e2e run --rm e2e npx playwright test -c e2e/playwright.config.ts $(E2E_ARGS)
+	$(if $(E2E_ARGS),,$(TOOLS) e2e/check-pdfs.sh)
 
 build: .env
 	docker compose -f docker-compose.prod.yml build

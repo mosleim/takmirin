@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { requireAuth } from '@/lib/guards'
+import { RouteErrorPage } from './more/RouteErrorPage'
 import { buildPublicRoutes } from './publik/routes'
 
 type FeatureRoutes = { routes?: RouteObject[]; publicRoutes?: RouteObject[] }
@@ -17,7 +18,10 @@ const OPEN_PATHS = new Set(['/login', '/verifikasi/:code'])
 
 const featureRoutes = features.flatMap((m) => m.routes ?? [])
 
-export const appRoutes: RouteObject[] = [
+// Tiap rute tingkat atas punya batas galat sendiri agar kegagalan loader (mis. 500 dari /auth/me) tidak jatuh ke halaman bawaan React Router.
+const withErrorBoundary = (r: RouteObject): RouteObject => ({ ...r, ErrorBoundary: r.ErrorBoundary ?? RouteErrorPage }) as RouteObject
+
+const baseRoutes: RouteObject[] = [
   ...featureRoutes.filter((r) => r.path !== undefined && OPEN_PATHS.has(r.path)),
   ...buildPublicRoutes(features.flatMap((m) => m.publicRoutes ?? [])),
   { path: '/403', lazy: () => import('./more/ForbiddenPage') },
@@ -29,5 +33,7 @@ export const appRoutes: RouteObject[] = [
   },
   { path: '*', lazy: () => import('./more/NotFoundPage') },
 ]
+
+export const appRoutes: RouteObject[] = baseRoutes.map(withErrorBoundary)
 
 export const router = createBrowserRouter(appRoutes)

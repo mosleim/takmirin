@@ -2709,14 +2709,16 @@ paths:
         - $ref: '#/components/parameters/Sort'
         - name: from
           in: query
-          required: false
+          required: true
+          description: Awal rentang tanggal (wajib; rentang from-to maksimal 62 hari, selebihnya 422).
           schema:
             type: string
             format: date
             pattern: ^\d{4}-\d{2}-\d{2}$
         - name: to
           in: query
-          required: false
+          required: true
+          description: Akhir rentang tanggal (wajib; rentang from-to maksimal 62 hari, selebihnya 422).
           schema:
             type: string
             format: date

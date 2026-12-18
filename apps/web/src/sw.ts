@@ -50,6 +50,11 @@ registerRoute(
 
 setCatchHandler(async ({ request }) => {
   if (request.mode === 'navigate') {
+    // Halaman publik (/p/...) memuat cangkang SPA dari precache; datanya dari cache `api-public` (bila pernah dibuka).
+    if (new URL(request.url).pathname.startsWith('/p/')) {
+      const shell = await matchPrecache('/index.html')
+      if (shell) return shell
+    }
     const offline = await matchPrecache('/offline.html')
     if (offline) return offline
   }

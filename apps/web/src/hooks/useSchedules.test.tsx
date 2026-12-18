@@ -36,7 +36,7 @@ describe('useSchedules & turunannya', () => {
   })
 
   it('tanpa from/to tidak memanggil API', () => {
-    const { result } = renderHookWithProviders(() => useSchedules({}))
+    const { result } = renderHookWithProviders(() => useSchedules({} as never))
     expect(result.current.fetchStatus).toBe('idle')
   })
 

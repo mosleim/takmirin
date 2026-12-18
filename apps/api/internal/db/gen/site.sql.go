@@ -32,7 +32,9 @@ func (q *Queries) CountPages(ctx context.Context, arg CountPagesParams) (int64, 
 
 const createPage = `-- name: CreatePage :one
 INSERT INTO public_pages (org_id, slug, title, content_md, is_published, show_in_nav, sort_order, published_at, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7,
+VALUES ($1, $2, $3, $4, $5, $6,
+        -- tanpa sort_order eksplisit: halaman baru ditaruh paling akhir (maks + 1), bukan paling atas
+        COALESCE($7::int, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM public_pages WHERE org_id = $1 AND deleted_at IS NULL)),
         CASE WHEN $5::boolean THEN now() END, $8)
 RETURNING id, org_id, slug, title, content_md, is_published, show_in_nav, sort_order, published_at, created_by, created_at, updated_at, deleted_at
 `
@@ -44,7 +46,7 @@ type CreatePageParams struct {
 	ContentMd   string
 	IsPublished bool
 	ShowInNav   bool
-	SortOrder   int32
+	SortOrder   *int32
 	CreatedBy   *uuid.UUID
 }
 

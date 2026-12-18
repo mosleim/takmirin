@@ -17,9 +17,6 @@ import (
 	"github.com/takmirin/api/internal/spec"
 )
 
-// pendingTags: tag yang belum diimplementasikan (balas 501). Perkecil daftar ini saat modul selesai.
-var pendingTags = map[string]bool{}
-
 type op struct {
 	method, path string
 	op           *openapi3.Operation
@@ -63,10 +60,6 @@ func TestRoutesMatchSpec(t *testing.T) {
 	for _, o := range specOps(t) {
 		key := o.method + " " + o.path
 		inSpec[key] = true
-		if pendingTags[o.op.Tags[0]] {
-			require.False(t, mounted[key], "%s sudah ter-mount: hapus tag %q dari pendingTags", key, o.op.Tags[0])
-			continue
-		}
 		require.True(t, mounted[key], "operasi spec tanpa handler: %s", key)
 	}
 	for k := range mounted {
@@ -92,8 +85,6 @@ func TestRBACMatrix(t *testing.T) {
 			}
 			return uuid.NewString()
 		})
-		pending := pendingTags[o.op.Tags[0]]
-		hasBody := o.op.RequestBody != nil
 		if perm == rbac.Public || o.op.OperationID == "logout" { // logout mengakhiri sesi klien; diuji di modul auth
 			continue
 		}
@@ -109,9 +100,6 @@ func TestRBACMatrix(t *testing.T) {
 			}
 			require.NotEqual(t, http.StatusForbidden, r.Code, label)
 			require.NotEqual(t, http.StatusUnauthorized, r.Code, label)
-			if pending && !hasBody && !strings.Contains(o.path, "?") {
-				require.Contains(t, []int{501, 422}, r.Code, "%s -> %s", label, r.Body.String())
-			}
 		}
 	}
 }

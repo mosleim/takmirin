@@ -22,8 +22,14 @@ export type ListSchedulesParams = {
    * Kolom urut (allowlist per endpoint); awalan - = menurun
    */
   sort?: SortParameter
-  from?: string
-  to?: string
+  /**
+   * Awal rentang tanggal (wajib; rentang from-to maksimal 62 hari, selebihnya 422).
+   */
+  from: string
+  /**
+   * Akhir rentang tanggal (wajib; rentang from-to maksimal 62 hari, selebihnya 422).
+   */
+  to: string
   kind?: ScheduleKind
   member_id?: string
 }

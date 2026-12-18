@@ -1,12 +1,17 @@
 name: takmirin-prod
 
 # Produksi: `docker compose -f docker-compose.prod.yml up -d`. Wajib mengisi .env produksi
-# (APP_ENV=production, JWT_SECRET kuat, COOKIE_SECURE=true, PUBLIC_BASE_URL https).
+# (APP_ENV=production, JWT_SECRET kuat, COOKIE_SECURE=true, PUBLIC_BASE_URL https,
+#  VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY wajib: api gagal start tanpa itu, dan
+#  TRUSTED_PROXY = subnet jaringan Docker / reverse proxy, mis. 172.16.0.0/12).
+# File env dapat diganti dengan ENV_FILE dan port web dengan WEB_PORT (default 80), mis. uji asap:
+#   docker compose -f docker-compose.prod.yml --env-file docs/samples/env.prod.example up -d
+# Lihat docs/OPERATIONS.md (migrasi, backup, reverse proxy TLS).
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
-    env_file: .env
+    env_file: ${ENV_FILE:-.env}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/db-init:/docker-entrypoint-initdb.d:ro
@@ -22,7 +27,7 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
-    env_file: .env
+    env_file: ${ENV_FILE:-.env}
     volumes:
       - storage:/data/storage
     depends_on:
@@ -36,7 +41,7 @@ services:
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "${WEB_PORT:-80}:80"
     depends_on:
       - api
 

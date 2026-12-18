@@ -25,7 +25,9 @@ SELECT * FROM public_pages WHERE org_id = @org_id AND id = @id AND deleted_at IS
 
 -- name: CreatePage :one
 INSERT INTO public_pages (org_id, slug, title, content_md, is_published, show_in_nav, sort_order, published_at, created_by)
-VALUES (@org_id, @slug, @title, @content_md, @is_published, @show_in_nav, @sort_order,
+VALUES (@org_id, @slug, @title, @content_md, @is_published, @show_in_nav,
+        -- tanpa sort_order eksplisit: halaman baru ditaruh paling akhir (maks + 1), bukan paling atas
+        COALESCE(sqlc.narg('sort_order')::int, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM public_pages WHERE org_id = @org_id AND deleted_at IS NULL)),
         CASE WHEN @is_published::boolean THEN now() END, @created_by)
 RETURNING *;
 

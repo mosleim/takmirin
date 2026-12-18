@@ -156,7 +156,7 @@ export const navConfig: NavItem[] = [
     path: '/pengaturan/kop',
     icon: 'panel-top',
     permission: 'org:write',
-    placement: ['more'],
+    placement: ['sidebar', 'more'],
     group: 'pengaturan',
   },
   {
@@ -165,7 +165,7 @@ export const navConfig: NavItem[] = [
     path: '/pengaturan/penomoran',
     icon: 'hash',
     permission: 'org:write',
-    placement: ['more'],
+    placement: ['sidebar', 'more'],
     group: 'pengaturan',
   },
   {
@@ -174,7 +174,7 @@ export const navConfig: NavItem[] = [
     path: '/pengaturan/modul',
     icon: 'blocks',
     permission: 'org:write',
-    placement: ['more'],
+    placement: ['sidebar', 'more'],
     group: 'pengaturan',
   },
   {
@@ -192,7 +192,7 @@ export const navConfig: NavItem[] = [
     path: '/pengaturan/situs',
     icon: 'globe',
     permission: 'pages:write',
-    placement: ['more'],
+    placement: ['sidebar', 'more'],
     group: 'pengaturan',
   },
 ]

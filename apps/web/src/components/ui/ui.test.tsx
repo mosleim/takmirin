@@ -174,6 +174,9 @@ describe('ui kit', () => {
     expect(el).toHaveAttribute('inputmode', 'numeric')
     fireEvent.change(el, { target: { value: '2.500.000' } })
     expect(onChange).toHaveBeenCalledWith(2500000)
+    // Rupiah bulat: bagian desimal (setelah koma) dibuang, tidak digabung menjadi 125.000.050
+    fireEvent.change(el, { target: { value: '1.250.000,50' } })
+    expect(onChange).toHaveBeenLastCalledWith(1250000)
   })
   it('FileDropzone menolak berkas melebihi batas', () => {
     const onChange = vi.fn()

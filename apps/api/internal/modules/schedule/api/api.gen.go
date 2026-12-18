@@ -258,9 +258,13 @@ type ListSchedulesParams struct {
 	Q *Q `form:"q,omitempty" json:"q,omitempty"`
 
 	// Sort Kolom urut (allowlist per endpoint); awalan - = menurun
-	Sort     *Sort               `form:"sort,omitempty" json:"sort,omitempty"`
-	From     *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
-	To       *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+	Sort *Sort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// From Awal rentang tanggal (wajib; rentang from-to maksimal 62 hari, selebihnya 422).
+	From openapi_types.Date `form:"from" json:"from"`
+
+	// To Akhir rentang tanggal (wajib; rentang from-to maksimal 62 hari, selebihnya 422).
+	To       openapi_types.Date  `form:"to" json:"to"`
 	Kind     *ScheduleKind       `form:"kind,omitempty" json:"kind,omitempty"`
 	MemberId *openapi_types.UUID `form:"member_id,omitempty" json:"member_id,omitempty"`
 }
@@ -419,17 +423,31 @@ func (siw *ServerInterfaceWrapper) ListSchedules(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// ------------- Optional query parameter "from" -------------
+	// ------------- Required query parameter "from" -------------
 
-	err = runtime.BindQueryParameter("form", true, false, "from", r.URL.Query(), &params.From)
+	if paramValue := r.URL.Query().Get("from"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "from", r.URL.Query(), &params.From)
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
 		return
 	}
 
-	// ------------- Optional query parameter "to" -------------
+	// ------------- Required query parameter "to" -------------
 
-	err = runtime.BindQueryParameter("form", true, false, "to", r.URL.Query(), &params.To)
+	if paramValue := r.URL.Query().Get("to"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "to", r.URL.Query(), &params.To)
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
 		return

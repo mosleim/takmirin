@@ -46,9 +46,13 @@ func NewRouter(d *app.Deps) (http.Handler, error) {
 	r.Use(d.Auth.Authenticate)
 	r.Use(rbac.Authorize(resolver, d.Modules))
 	r.Use(httpx.OapiValidator(d.Spec))
-	// Operasi yang ada di spec tetapi belum punya handler (modul belum diimplementasikan): 501.
-	r.NotFound(func(w http.ResponseWriter, req *http.Request) { httpx.Fail(w, req, httpx.NotImplemented()) })
-	r.MethodNotAllowed(func(w http.ResponseWriter, req *http.Request) { httpx.Fail(w, req, httpx.NotImplemented()) })
+	// Rute di luar kontrak sudah ditolak validator (404); ini jaring pengaman bila ada rute tanpa handler.
+	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
+		httpx.Fail(w, req, httpx.NotFound("Rute tidak ada di kontrak API"))
+	})
+	r.MethodNotAllowed(func(w http.ResponseWriter, req *http.Request) {
+		httpx.Fail(w, req, httpx.NotFound("Rute tidak ada di kontrak API"))
+	})
 	modules.RegisterAll(r, d)
 	return r, nil
 }

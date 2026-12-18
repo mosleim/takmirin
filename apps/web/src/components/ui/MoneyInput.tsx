@@ -11,7 +11,7 @@ export interface MoneyInputProps
   onChange: (value: number | null) => void
 }
 
-/** Input Rupiah: tampil `1.250.000`, nilai bilangan bulat, papan angka di HP. */
+/** Input Rupiah: tampil `1.250.000`, nilai bilangan bulat (desimal ditolak), papan angka di HP. */
 export function MoneyInput({ value, onChange, className, ...rest }: MoneyInputProps) {
   return (
     <div className="relative">
@@ -24,7 +24,8 @@ export function MoneyInput({ value, onChange, className, ...rest }: MoneyInputPr
         autoComplete="off"
         value={value === null ? '' : nf.format(value)}
         onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, '')
+          // Rupiah bulat: koma adalah pemisah desimal (id-ID) -> bagian setelah koma dibuang, bukan digabung ke angka
+          const digits = e.target.value.split(',')[0].replace(/\D/g, '')
           onChange(digits === '' ? null : Number(digits))
         }}
         className={cn(fieldBase, 'min-h-(--size-btn) pl-10 tabular', className)}

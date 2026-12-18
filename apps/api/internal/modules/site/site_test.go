@@ -174,3 +174,28 @@ func TestPublicOrgChartHasNoPersonalContact(t *testing.T) {
 	}
 	require.Equal(t, "public, max-age=60", r.Header().Get("Cache-Control"))
 }
+
+// Halaman baru tanpa sort_order eksplisit ditaruh paling akhir (maks + 1), bukan paling atas (0).
+func TestNewPageGetsNextSortOrder(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+	admin, _ := env.LoginAs("super_admin")
+	sort := func(slug string, extra map[string]any) int {
+		body := map[string]any{"slug": slug, "title": slug, "content_md": ""}
+		for k, v := range extra {
+			body[k] = v
+		}
+		r := admin.POST("/pages", body)
+		require.Equal(t, 201, r.Code, r.Body.String())
+		var p struct {
+			Data struct {
+				SortOrder int `json:"sort_order"`
+			} `json:"data"`
+		}
+		r.JSON(t, &p)
+		return p.Data.SortOrder
+	}
+	require.Equal(t, 5, sort("halaman-lima", map[string]any{"sort_order": 5}))
+	require.Equal(t, 6, sort("halaman-enam", nil))
+	require.Equal(t, 7, sort("halaman-tujuh", nil))
+	require.Equal(t, 0, sort("halaman-nol", map[string]any{"sort_order": 0}))
+}

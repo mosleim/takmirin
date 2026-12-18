@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -445,6 +445,35 @@ describe('/surat/keluar/:id', () => {
     )
     expect(calls).toBe(1)
     expect(toast.success).toHaveBeenCalledWith('Surat disetujui dan diberi nomor')
+  })
+
+  it('setujui: dua klik sinkron pada tombol konfirmasi hanya mengirim satu permintaan (guard ref)', async () => {
+    mockMedia(false)
+    mockMe('ketua')
+    let calls = 0
+    let current = letter({ status: 'review' })
+    server.use(
+      http.get('/api/v1/letters-out/lo1', () => HttpResponse.json({ data: current })),
+      ...candidates(),
+      http.post('/api/v1/letters-out/lo1/approve', async () => {
+        calls++
+        await new Promise((r) => setTimeout(r, 100))
+        current = letter({ status: 'signing', number_text: '001/UM/AHK/XII/2026', document_id: 'd1' })
+        return HttpResponse.json({ data: current })
+      }),
+      http.get('/api/v1/documents/d1', () => new HttpResponse(null, { status: 404 })),
+    )
+    open('/surat/keluar/lo1')
+    await userEvent.click(await screen.findByRole('button', { name: /Setujui & beri nomor/ }))
+    const dlg = await screen.findByRole('dialog')
+    const confirm = within(dlg).getByRole('button', { name: 'Ya, setujui' })
+    // dua klik pada tick yang sama: tombol belum sempat disabled oleh render
+    act(() => {
+      fireEvent.click(confirm)
+      fireEvent.click(confirm)
+    })
+    await waitFor(() => expect(screen.getByTestId('letter-number')).toHaveTextContent('001/UM/AHK/XII/2026'))
+    expect(calls).toBe(1)
   })
 
   it('setujui gagal 500: pesan jelas, dialog tetap terbuka, status dimuat ulang', async () => {

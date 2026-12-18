@@ -80,7 +80,7 @@ function PlannedSigners({ ids }: { ids: string[] }) {
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary tabular">
             {i + 1}
           </span>
-          <span className="min-w-0 truncate font-semibold">
+          <span className="min-w-0 font-semibold break-words">
             {canNames ? (names.get(id) ?? 'Penandatangan') : `Penandatangan ${i + 1}`}
           </span>
         </li>
@@ -232,7 +232,7 @@ function Detail({ letter, refetch }: { letter: LetterOut; refetch: () => void })
         {docLink && (
           <Link to={docLink} className={`${linkSecondary} mt-3 w-full sm:w-auto`}>
             <PenLine aria-hidden className="size-5" />
-            Buka dokumen untuk tanda tangan
+            {status === 'signing' ? 'Buka dokumen untuk tanda tangan' : 'Buka dokumen'}
             <ExternalLink aria-hidden className="size-4" />
           </Link>
         )}

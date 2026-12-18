@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const proxyTarget = process.env.VITE_API_PROXY ?? 'http://api:8080'
-const THEME_COLOR = '#0f766e'
+const THEME_COLOR = '#065f46'
 
 export default defineConfig({
   plugins: [

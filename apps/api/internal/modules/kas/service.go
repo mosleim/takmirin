@@ -187,9 +187,16 @@ func (s *Service) Create(ctx context.Context, c pauth.Claims, req api.CreateCash
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: audit.Create, EntityType: "cash_transaction", EntityID: row.ID,
-			Summary: fmt.Sprintf("Mencatat kas %s %s Rp %d", out.Type, out.Category, out.Amount), Changes: auditView(out)})
+			Summary: fmt.Sprintf("Mencatat %s kas %s %s", cashTypeLabel(out.Type), categoryLabels[string(out.Category)], rupiah(out.Amount)), Changes: auditView(out)})
 	})
 	return out, err
+}
+
+func cashTypeLabel(t api.CashType) string {
+	if t == api.Out {
+		return "pengeluaran"
+	}
+	return "pemasukan"
 }
 
 // Get satu transaksi dengan saldo berjalannya.
@@ -381,7 +388,7 @@ func (s *Service) CreateFromDonation(ctx context.Context, tx pgx.Tx, in Donation
 		return uuid.Nil, err
 	}
 	err = audit.Record(ctx, tx, audit.Entry{Action: audit.Create, OrgID: in.OrgID, EntityType: "cash_transaction", EntityID: row.ID,
-		Summary: fmt.Sprintf("Kas masuk dari donasi Rp %d", in.Amount), Changes: map[string]any{"donation_id": in.DonationID, "amount": in.Amount,
+		Summary: fmt.Sprintf("Kas masuk dari donasi %s", rupiah(in.Amount)), Changes: map[string]any{"donation_id": in.DonationID, "amount": in.Amount,
 			"category": in.Category, "occurred_on": in.OccurredOn.Format("2006-01-02")}})
 	return row.ID, err
 }

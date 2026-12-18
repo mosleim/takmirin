@@ -18,5 +18,9 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Akar flaky: testTimeout bawaan 5 dtk sama dengan asyncUtilTimeout (setup.ts), jadi di bawah beban (impor lazy rute +
+    // 8 worker jsdom) waitFor tak sempat gagal sendiri dan tes habis waktu. Beri ruang jauh lebih longgar.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 })
