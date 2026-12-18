@@ -20,7 +20,7 @@ chi v5.2.0 · oapi-codegen/runtime v1.1.1 · oapi-codegen/nethttp-middleware v1.
 Dependensi yang belum dipakai kode dijaga oleh `apps/api/tools.go` (build tag `tools`) agar `go mod tidy` tidak membuangnya; hapus entri di sana bila paketnya sudah diimpor kode nyata.
 
 ## Frontend
-react 19.0.0 · react-dom 19.0.0 · react-router 7.1.1 · @tanstack/react-query 5.62.11 · sonner 1.7.1 · vite 6.0.11 · @vitejs/plugin-react 4.3.4 · tailwindcss + @tailwindcss/vite 4.0.17 · typescript 5.7.2 · orval 7.3.0 · eslint 9.17.0 (flat config) + typescript-eslint 8.19.0 · vitest 3.0.4 + @testing-library/react 16.1.0 + jsdom 25.0.1 · prettier 3.4.2.
+react 19.0.0 · react-dom 19.0.0 · react-router 7.1.1 · @tanstack/react-query 5.62.11 · sonner 1.7.1 · vite 6.0.11 · @vitejs/plugin-react 4.3.4 · tailwindcss + @tailwindcss/vite 4.0.17 · typescript 5.7.2 · orval 7.3.0 · eslint 9.17.0 (flat config) + typescript-eslint 8.19.0 · vitest 3.0.4 + @testing-library/react 16.1.0 + jsdom 25.0.1 · prettier 3.4.2 · @tiptap/{react,pm,starter-kit,extension-underline,extension-text-align,extension-table,extension-table-row,extension-table-header,extension-table-cell} 2.11.5 (editor isi surat keluar, tugas 09-ui).
 
 ## Penyimpangan dari spek (alasan)
 - **tailwind 4.0.17, bukan 4.0.0**: 4.0.0 gagal pada `vite build` ("Cannot convert undefined or null to object").
@@ -31,3 +31,4 @@ react 19.0.0 · react-dom 19.0.0 · react-router 7.1.1 · @tanstack/react-query 
 - **Nama project compose `takmirin-dev` / `takmirin-prod`** agar volume tidak bentrok dengan stack lain bernama `takmirin`.
 - **`-race`** di `scripts/go-test.sh` dilewati otomatis (dengan peringatan) bila ThreadSanitizer tidak didukung (arm64 dengan VMA 39-bit).
 - **oapi-codegen runtime v1.1.1** (`github.com/oapi-codegen/runtime`): dibutuhkan kode hasil generate paket `api` tiap tag (ditambah tugas 02 lewat `go get` + `go mod tidy`).
+- **Tiptap 2.11.5 (dipin eksak)**: editor surat keluar di spek 09-ui; seri 2.x dipilih karena stabil dengan React 19 dan paket `@tiptap/extension-*` terpisah untuk tabel/rata teks/garis bawah. Kode dan blok kode dimatikan karena tidak ada di allowlist sanitasi backend.

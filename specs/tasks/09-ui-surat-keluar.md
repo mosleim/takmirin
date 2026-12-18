@@ -2,8 +2,8 @@
 id: 09-ui
 executor: claude-design
 butuh: [09-be, 08-ui, 07-ui]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 09-ui — SURAT KELUAR — halaman web (editor, alur, template)
 
@@ -46,9 +46,24 @@ Jangan mengubah path di luar daftar ini. Bila bug nyata di path milik tugas lain
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
+- Status akhir: DONE
+- Tanggal: 2026-12-18
 - Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+  - K1 `make test-web` → 46 file / 313 tes hijau; `src/routes/surat-keluar/surat-keluar.test.tsx` (30 tes): editor (ketik, toolbar tebal, sisip placeholder `{{nomor}}`, mode baca tanpa toolbar dan tanpa script/img), validasi form (penerima/perihal/kode, ajukan tanpa isi & penandatangan, 422 server per field), pilih templat (kode/perihal/isi terisi, `template_id` terkirim), tombol aksi per status & role (draf penulis/pembaca, review: sekretaris/ketua vs bendahara, signing: ketua Void + sekretaris tanpa Void, terbit: Unduh PDF), setujui (tombol disabled, satu panggilan, nomor muncul), setujui 500 (pesan jelas, dialog tetap, status dimuat ulang), tolak/void wajib catatan, stepper 5 status, `SuratTabs` izin `letters_out:read`, empty/galat/403, PDF 500.
+  - K2 `make shot ID=09-ui PATHS=/surat/keluar,/surat/keluar/baru,/surat/keluar/<draft|review|signing|published|void>,/surat/keluar/template,/surat/keluar/template/baru,/surat/keluar/template/<id>` → 40 PNG (360x640 + 1280x800, terang+gelap) di `design/screens/09-ui/`, tanpa baris OVERFLOW; PNG dilihat dan diperbaiki. Tambahan per role: `design/screens/09-ui-{bendahara,sekretaris,anggota}/` (anggota -> 403).
+  - K2 alur nyata (Playwright via service e2e, skrip sekali pakai sudah dihapus): sekretaris buat templat (bold, placeholder, tabel) -> tulis surat dari templat -> pratinjau PDF (GET /preview 200 application/pdf, ~0,9 dtk; popup menerima PDF) -> ajukan review; ketua setujui (tombol disabled saat memuat, nomor `005/EDR/AHK/XII/2026` muncul ~1,1 dtk) -> buka dokumen -> TTD; bendahara TTD -> surat Terbit, "Unduh PDF" menghasilkan `surat-007-EDR-AHK-XII-2026.pdf`; 0 galat konsol/pageerror, 0 overflow. Viewport 360x400: toolbar editor terlihat (y=55, tinggi 53) di atas area ketik (`flow-toolbar-viewport-400.png`).
+  - U1 `make check` hijau (check-rules, tasks-check 23 valid, lint Go+web, typecheck); `make build` hijau; `make verify` (tanpa e2e): check, spec-check, generate-check, test-api (semua paket ok) hijau; tes web hijau pada jalan ulang (lihat catatan flaky).
+  - U2 skrip shot: tanpa OVERFLOW pada semua halaman di 360 px. U3 aksi utama di `StickyActionBar`, tombol toolbar `min-h-(--size-btn)` (44 px, diuji), input `text-base`. U4 empat keadaan pada daftar/detail/form/templat (skeleton, EmptyState, ErrorState + coba lagi, terisi). U5 tanpa warna/ukuran literal (CSS editor memakai token `var(--...)`), tanpa fetch/store; komponen tidak mengimpor api-generated. U6 teks Indonesia.
 - Deviasi / keputusan konservatif yang diambil:
+  - Tiptap belum ada di repo: ditambahkan `@tiptap/*` 2.11.5 (dipin eksak) lewat `pnpm --filter web add`, dicatat di `docs/VERSIONS.md`. Kode & blok kode dimatikan (di luar allowlist sanitasi backend); tombol: urungkan/ulangi, tebal, miring, garis bawah, judul/subjudul, daftar, rata teks x4, tabel (+ baris/kolom/hapus saat kursor di tabel), Sisipkan placeholder (6 placeholder backend; disisipkan sebagai teks `{{nama}}`). Tombol "Sisipkan" diletakkan paling kiri agar tidak tersembunyi saat toolbar discroll.
+  - Toolbar `sticky` di bawah TopBar (+ penyesuaian `visualViewport.offsetTop` saat fokus); ini tidak teruji di keyboard virtual perangkat sungguhan, hanya viewport 360x400 di Chromium.
+  - "Pilih template" berupa kartu + sheet di form (tidak membuka otomatis); mengganti isi yang sudah ada meminta konfirmasi. Draf `/surat/keluar/:id` bagi penulis = form; bagi pembaca/status lain = detail. "FAB Buat surat" memakai `StickyActionBar` (konvensi 07-ui). Pratinjau PDF diletakkan di bawah editor (bukan di bilah) agar bilah tetap dua tombol (Simpan draf, Ajukan review).
+  - Pratinjau/unduh PDF memakai fetch Blob lewat mutator (batas 60 dtk, satu permintaan sekali jalan, jendela dibuka saat klik agar tidak diblokir pop-up; jika diblokir, PDF diunduh). Setujui: tombol/dialog disabled saat memuat, pesan "masih diproses" setelah 10 dtk, galat 5xx -> pesan jelas + status surat dimuat ulang (cegah dobel kirim bila server sebenarnya sudah menyetujui).
+  - Surat void menampilkan rencana penandatangan (bukan status "Menunggu" dari dokumen terbatalkan); nomor tetap ditampilkan.
+  - Tes web yang berat dapat time-out di tes pertama tiap file saat mesin sibuk (organisasi, surat-masuk; bukan kode 09-ui); lulus pada jalan ulang.
 - Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - `apps/web/package.json`, `pnpm-lock.yaml`, `docs/VERSIONS.md`: dependensi Tiptap.
+  - `apps/web/src/hooks/useLettersOut.ts`: tambah `useLetterOutPdf` (ambil PDF preview/final dengan timeout & toast galat) dan pesan galat 5xx/jaringan yang lebih jelas (`errMsg`); tes hook lama tetap hijau.
+  - `design/screens/09-ui*/`: bukti visual.
+  - `SuratTabs.tsx` tidak perlu diubah: sudah menampilkan tab Keluar sesuai `letters_out:read` dan menavigasi ke `/surat/keluar`.
+- Yang gagal / belum selesai (wajib bila PARTIAL): tidak ada.

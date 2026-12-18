@@ -1,10 +1,13 @@
 import { keepPreviousData, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ApiError } from '@/lib/api-mutator'
 import { getListDocumentsQueryKey } from '@/lib/api-generated/documents/documents'
 import {
   getGetLetterOutQueryKey,
   getListLettersOutQueryKey,
+  downloadLetterOutPdf,
+  previewLetterOutPdf,
   useApproveLetterOut as useApproveLetterOutMutation,
   useCreateLetterOut as useCreateLetterOutMutation,
   useDeleteLetterOut as useDeleteLetterOutMutation,
@@ -17,7 +20,13 @@ import {
 } from '@/lib/api-generated/lettersout/lettersout'
 import type { ListLettersOutParams } from '@/lib/api-generated/model'
 
-const errMsg = (e: unknown) => (e instanceof ApiError && e.detail ? e.detail : 'Terjadi kesalahan')
+const SERVER_ERROR_MSG =
+  'Server gagal memproses permintaan. Periksa status surat sebelum mencoba lagi.'
+const errMsg = (e: unknown) => {
+  if (e instanceof ApiError)
+    return e.status >= 500 ? SERVER_ERROR_MSG : e.detail || 'Terjadi kesalahan'
+  return 'Tidak dapat terhubung ke server. Periksa sambungan internet Anda.'
+}
 const onError = (e: unknown) => toast.error(errMsg(e))
 
 /** Daftar surat keluar (izin letters_out:read). Parameter kosong tidak dikirim (ditangani mutator). */
@@ -132,4 +141,45 @@ export function useVoidLetterOut() {
       onError,
     },
   })
+}
+
+/** Batas tunggu render PDF (backend memakai Chromium, lambat). */
+export const PDF_TIMEOUT_MS = 60_000
+
+export type LetterOutPdfKind = 'preview' | 'final'
+
+/**
+ * Mengambil PDF surat keluar sebagai Blob: `preview` (draf bertanda air) atau `final` (bernomor / hasil TTD).
+ * Satu permintaan sekali jalan (dobel klik diabaikan), batas waktu 60 dtk, galat ditampilkan sebagai toast.
+ * Mengembalikan null bila gagal.
+ */
+export function useLetterOutPdf() {
+  const [pending, setPending] = useState<LetterOutPdfKind | null>(null)
+  const busy = useRef(false)
+  const fetchPdf = useCallback(async (id: string, kind: LetterOutPdfKind): Promise<Blob | null> => {
+    if (busy.current) return null
+    busy.current = true
+    setPending(kind)
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), PDF_TIMEOUT_MS)
+    try {
+      return kind === 'preview'
+        ? await previewLetterOutPdf(id, undefined, ctrl.signal)
+        : await downloadLetterOutPdf(id, undefined, ctrl.signal)
+    } catch (e) {
+      toast.error(
+        ctrl.signal.aborted
+          ? 'Pembuatan PDF terlalu lama. Coba lagi sebentar lagi.'
+          : e instanceof ApiError && e.status < 500
+            ? e.detail || 'PDF tidak dapat dibuat'
+            : `PDF gagal dibuat. ${e instanceof ApiError ? 'Server sedang bermasalah, coba lagi.' : 'Periksa sambungan internet Anda.'}`,
+      )
+      return null
+    } finally {
+      clearTimeout(timer)
+      busy.current = false
+      setPending(null)
+    }
+  }, [])
+  return { fetchPdf, pending }
 }
