@@ -9,17 +9,14 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // zona waktu tertanam agar validasi timezone tidak bergantung OS
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
 
 	"github.com/takmirin/api/internal/app"
+	"github.com/takmirin/api/internal/app/server"
 	"github.com/takmirin/api/internal/config"
-	db "github.com/takmirin/api/internal/db/gen"
-	"github.com/takmirin/api/internal/modules"
-	"github.com/takmirin/api/internal/platform/httpx"
 	"github.com/takmirin/api/internal/spec"
 )
 
@@ -54,11 +51,18 @@ func run(log zerolog.Logger) error {
 	}
 	defer pool.Close()
 
-	d := &app.Deps{Cfg: cfg, Pool: pool, Q: db.New(pool), Log: log, Spec: doc}
+	d, err := app.NewDeps(cfg, pool, log, doc)
+	if err != nil {
+		return err
+	}
+	handler, err := server.NewRouter(d)
+	if err != nil {
+		return err
+	}
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           NewRouter(d),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -80,32 +84,4 @@ func run(log zerolog.Logger) error {
 		return srv.Shutdown(sctx)
 	}
 	return nil
-}
-
-// NewRouter merakit middleware global dan memasang semua modul.
-func NewRouter(d *app.Deps) http.Handler {
-	r := chi.NewRouter()
-	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
-	r.Use(requestLogger(d.Log))
-	r.Use(httpx.Recoverer(d.Log))
-	r.Use(middleware.Timeout(30 * time.Second))
-	r.Use(middleware.Compress(5))
-	r.Use(httpx.OapiValidator(d.Spec))
-	modules.RegisterAll(r, d)
-	return r
-}
-
-func requestLogger(log zerolog.Logger) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			start := time.Now()
-			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
-			next.ServeHTTP(ww, r)
-			log.Info().
-				Str("request_id", middleware.GetReqID(r.Context())).
-				Str("method", r.Method).Str("path", r.URL.Path).
-				Int("status", ww.Status()).Dur("dur", time.Since(start)).Msg("http")
-		})
-	}
 }

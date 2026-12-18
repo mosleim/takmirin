@@ -5,21 +5,34 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/rs/zerolog"
 )
 
 // Kode error aplikasi (lihat 00-OVERVIEW §5).
 const (
-	CodeValidation      = "VALIDATION_ERROR"
-	CodeUnauthenticated = "UNAUTHENTICATED"
-	CodeForbidden       = "FORBIDDEN"
-	CodeNotFound        = "NOT_FOUND"
-	CodeConflict        = "CONFLICT"
-	CodeInvalidState    = "INVALID_STATE"
-	CodeInternal        = "INTERNAL"
-	CodeNotImplemented  = "NOT_IMPLEMENTED"
+	CodeValidation       = "VALIDATION_ERROR"
+	CodeUnauthenticated  = "UNAUTHENTICATED"
+	CodeForbidden        = "FORBIDDEN"
+	CodeNotFound         = "NOT_FOUND"
+	CodeConflict         = "CONFLICT"
+	CodeInvalidState     = "INVALID_STATE"
+	CodeInternal         = "INTERNAL"
+	CodeNotImplemented   = "NOT_IMPLEMENTED"
+	CodeModuleDisabled   = "MODULE_DISABLED"
+	CodeFileTooLarge     = "FILE_TOO_LARGE"
+	CodeUnsupportedMedia = "UNSUPPORTED_MEDIA"
+	CodeRateLimited      = "RATE_LIMITED"
 )
+
+var logger = zerolog.New(os.Stderr).With().Timestamp().Logger()
+
+// SetLogger mengatur logger untuk detail error 500 (dipanggil sekali saat router dirakit).
+func SetLogger(l zerolog.Logger) { logger = l }
 
 // FieldError satu kesalahan per-field pada VALIDATION_ERROR.
 type FieldError struct {
@@ -92,11 +105,52 @@ func Internal(err error) *AppError {
 	return &AppError{Status: http.StatusInternalServerError, Code: CodeInternal, Title: "Internal server error", Err: err}
 }
 
-// Fail menulis err sebagai problem+json. Error non-AppError menjadi 500 INTERNAL.
+// InvalidState membuat error 409 INVALID_STATE.
+func InvalidState(detail string) *AppError {
+	return NewAppError(http.StatusConflict, CodeInvalidState, "Invalid state", detail)
+}
+
+// ModuleDisabled membuat error 404 MODULE_DISABLED.
+func ModuleDisabled(key string) *AppError {
+	return NewAppError(http.StatusNotFound, CodeModuleDisabled, "Module disabled", "Modul "+key+" tidak aktif")
+}
+
+// NotImplemented membuat error 501 NOT_IMPLEMENTED (stub sementara).
+func NotImplemented() *AppError {
+	return NewAppError(http.StatusNotImplemented, CodeNotImplemented, "Not implemented", "Operasi ini belum diimplementasikan")
+}
+
+// RateLimited membuat error 429.
+func RateLimited(detail string) *AppError {
+	return NewAppError(http.StatusTooManyRequests, CodeRateLimited, "Too many requests", detail)
+}
+
+// FileTooLarge membuat error 413.
+func FileTooLarge(detail string) *AppError {
+	return NewAppError(http.StatusRequestEntityTooLarge, CodeFileTooLarge, "File too large", detail)
+}
+
+// UnsupportedMedia membuat error 415.
+func UnsupportedMedia(detail string) *AppError {
+	return NewAppError(http.StatusUnsupportedMediaType, CodeUnsupportedMedia, "Unsupported media type", detail)
+}
+
+// Fail menulis err sebagai problem+json. Pemetaan: *AppError apa adanya; pgx.ErrNoRows -> 404;
+// pelanggaran unique (23505) -> 409 CONFLICT; lainnya 500 INTERNAL (detail hanya di log).
 func Fail(w http.ResponseWriter, r *http.Request, err error) {
 	var ae *AppError
-	if !errors.As(err, &ae) {
+	var pe *pgconn.PgError
+	switch {
+	case errors.As(err, &ae):
+	case errors.Is(err, pgx.ErrNoRows):
+		ae = NotFound("Data tidak ditemukan")
+	case errors.As(err, &pe) && pe.Code == "23505":
+		ae = Conflict("Data dengan nilai yang sama sudah ada")
+	default:
 		ae = Internal(err)
+	}
+	if ae.Status >= http.StatusInternalServerError && ae.Err != nil {
+		logger.Error().Err(ae.Err).Str("request_id", middleware.GetReqID(r.Context())).Str("path", r.URL.Path).Msg("request gagal")
 	}
 	WriteProblem(w, r, ae)
 }

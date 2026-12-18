@@ -30,6 +30,17 @@ func OK(w http.ResponseWriter, data any) { write(w, http.StatusOK, envelope{Data
 // Created menulis 201 {"data": data}.
 func Created(w http.ResponseWriter, data any) { write(w, http.StatusCreated, envelope{Data: data}) }
 
+// NoContent menulis 204 tanpa isi.
+func NoContent(w http.ResponseWriter) { w.WriteHeader(http.StatusNoContent) }
+
+// Bind men-decode body JSON ke v (bentuk sudah divalidasi OpenAPI; ini hanya memindahkan ke struct).
+func Bind(r *http.Request, v any) error {
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		return Validation("Body JSON tidak valid")
+	}
+	return nil
+}
+
 // List menulis 200 {"data": [...], "meta": {...}}. data nil menjadi [].
 func List(w http.ResponseWriter, data any, meta Meta) {
 	if data == nil {

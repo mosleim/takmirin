@@ -1,0 +1,54 @@
+-- name: CreateOrganization :one
+INSERT INTO organizations (name, short_name, slug, kind, address)
+VALUES (@name, @short_name, @slug, @kind, @address)
+RETURNING *;
+
+-- name: GetOrganizationBySlug :one
+SELECT * FROM organizations WHERE slug = $1 AND deleted_at IS NULL;
+
+-- name: GetOrganization :one
+SELECT o.*, s.logo_file_id AS logo_file_id
+FROM organizations o
+LEFT JOIN organization_settings s ON s.org_id = o.id
+WHERE o.id = $1 AND o.deleted_at IS NULL;
+
+-- name: UpdateOrganization :one
+UPDATE organizations SET
+  name       = COALESCE(sqlc.narg('name'), name),
+  short_name = COALESCE(sqlc.narg('short_name'), short_name),
+  address    = COALESCE(sqlc.narg('address'), address),
+  phone      = COALESCE(sqlc.narg('phone'), phone),
+  email      = COALESCE(sqlc.narg('email'), email),
+  website    = COALESCE(sqlc.narg('website'), website)
+WHERE id = @id AND deleted_at IS NULL
+RETURNING *;
+
+-- name: EnsureOrgSettings :exec
+INSERT INTO organization_settings (org_id, enabled_modules)
+VALUES (@org_id, @enabled_modules)
+ON CONFLICT (org_id) DO NOTHING;
+
+-- name: GetOrganizationSettings :one
+SELECT * FROM organization_settings WHERE org_id = $1;
+
+-- name: UpdateOrganizationSettings :one
+UPDATE organization_settings SET
+  timezone             = COALESCE(sqlc.narg('timezone'), timezone),
+  logo_file_id         = CASE WHEN @set_logo::boolean THEN sqlc.narg('logo_file_id')::uuid ELSE logo_file_id END,
+  kop_lines            = COALESCE(sqlc.narg('kop_lines')::text[], kop_lines),
+  kop_show_logo        = COALESCE(sqlc.narg('kop_show_logo'), kop_show_logo),
+  letter_number_format = COALESCE(sqlc.narg('letter_number_format'), letter_number_format),
+  letter_number_scope  = COALESCE(sqlc.narg('letter_number_scope'), letter_number_scope),
+  letter_number_reset  = COALESCE(sqlc.narg('letter_number_reset'), letter_number_reset),
+  ramadan_ranges       = COALESCE(sqlc.narg('ramadan_ranges')::jsonb, ramadan_ranges),
+  masjid_cash_public   = COALESCE(sqlc.narg('masjid_cash_public'), masjid_cash_public),
+  public_site_enabled  = COALESCE(sqlc.narg('public_site_enabled'), public_site_enabled)
+WHERE org_id = @org_id
+RETURNING *;
+
+-- name: GetEnabledModules :one
+SELECT enabled_modules FROM organization_settings WHERE org_id = $1;
+
+-- name: SetEnabledModules :one
+UPDATE organization_settings SET enabled_modules = @enabled_modules WHERE org_id = @org_id
+RETURNING enabled_modules;

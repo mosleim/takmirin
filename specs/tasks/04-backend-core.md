@@ -2,8 +2,8 @@
 id: 04
 executor: sonnet
 butuh: [01, 02, 03]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 04 — BACKEND CORE (platform + auth, users, organization, files)
 
@@ -66,9 +66,27 @@ CRUD user org (soft delete; tidak boleh menghapus/menonaktifkan diri sendiri ata
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  1. `make test-api` -> semua paket ok (app/server, auth, users, organization, files, platform/{auth,pdf,seq,sanitize,storage,httpx}, db). Mencakup matriks RBAC role x semua operasi spec (anon 401; ditolak 403; modul pending 501/422), rotasi + reuse-detection refresh, CSRF 403, rate limit (kegagalan ke-6 -> 429), flag cookie (httpOnly/SameSite=Lax/Secure ikut env), upload mime palsu/SVG/CSV-markup ditolak (415), modul OFF -> 404 MODULE_DISABLED (`GET /masjid/schedules`), seq 100 goroutine unik 1..100 tanpa celah + rollback tanpa bolong, PDF valid (`%PDF-`, 1 halaman, merge 2, teks "Rp"+latin terbukti lewat CMap ToUnicode), `TestRoutesMatchSpec`, `TestEveryOperationHasPermission`.
+  2. Manual (curl dalam container api, cookie jar, setelah `make migrate && make seed`): csrf 200 -> login admin@alhikmah.test 200 -> me 200 -> refresh 200 -> me 200 -> pakai refresh token lama 401 (reuse) -> logout 204. Seed dijalankan 2x: "5 user baru" lalu "0 user baru" (idempoten).
+  3. `make check` exit 0 (check-rules, tasks-check, go vet, golangci-lint, eslint, tsc); `make spec-check` ok (153 operasi); `make generate-check` hijau setelah commit tugas ini (file sqlc baru di db/gen harus ter-commit; diff nol dari generate); `make verify` = gabungan di atas + `make test` (e2e masih stub 14-qa).
+  4. check-rules #5 lulus (semua query sqlc memuat org_id; 2 pengecualian beranotasi: `GetRefreshTokenForUpdate`, `GetPublicFile`). Semua tulis memanggil `audit.Record` dalam tx yang sama (login/logout/reuse/ganti sandi, users, org+settings+modul+logo, files).
+  5. `platform/README.md` (<=100 baris) + `platform/example_module.go` bertag `example`: `go vet -tags example ./internal/platform/` lulus.
 - Deviasi / keputusan konservatif yang diambil:
+  - Platform audit/seq/notify memakai SQL pgx langsung (bukan sqlc) agar tidak bentrok kepemilikan file query modul lain; tetap memuat org_id.
+  - Login dipilih per org lewat `DEFAULT_ORG_SLUG` (email unik hanya per org). Rate limiter menghitung hanya login GAGAL (5/menit per IP+email); kegagalan ke-6 -> 429 (juga untuk sandi benar).
+  - CSRF: login & operasi `public` dikecualikan, KECUALI `refreshSession` (cookie-driven, tetap wajib CSRF). Refresh tidak di-audit (hanya login/logout/reuse/ganti sandi).
+  - Kontrak menang atas teks tugas: `previewLetterNumbering` body `{letter_number_format, code, date, sequence}` -> `{number}`. `QRPNG` mengembalikan `([]byte, error)`.
+  - `x-module` pada operasi publik tidak dicek middleware (org baru diketahui handler dari slug).
+  - Operasi spec tanpa handler dijawab 501 NOT_IMPLEMENTED lewat chi NotFound/MethodNotAllowed (setelah Authorize), jadi modul belum-jadi tak perlu stub; `pendingTags` di `app/server/server_test.go` dikecilkan tiap tugas. `TestRBACMatrixMatchesWeb` skip sampai `permissions.ts` ada.
+  - Router dirakit di paket baru `internal/app/server` (dipakai main & testutil; menghindari siklus impor). `testutil` memakai skema Postgres terisolasi per tes (bukan truncate) agar paket paralel aman.
+  - Files: izin baca per purpose (mis. member_photo -> members:read; signature & import_csv hanya pembuat); `is_public` hanya berlaku untuk logo/poster/member_photo; delete 409 bila dipakai sebagai logo/TTD (referensi dari modul lain belum diperiksa: tugas 07-12 menambah). Purpose `document_signed/letter_pdf/receipt` tidak dapat diunggah klien (dibuat sistem lewat `files.Service.Save`).
+  - Field nullable pada PATCH (tanpa bedakan absen vs null di tipe generate): nil = tidak berubah; kecuali `logo_file_id` dan string opsional organisasi yang membaca body mentah (null = kosongkan). `users.member_id` tidak bisa di-null-kan.
+  - Validator OpenAPI: didaftarkan dekoder untuk Content-Type bagian berkas multipart (pdf/png/jpeg/webp/csv) dan `text/plain` bertipe (boolean/angka) agar multipart tidak 422; body > 26 MB -> 413.
 - Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - `apps/api/go.mod`: `go mod tidy` memindahkan `chromedp/cdproto` dan `x/image` dari indirect ke direct (dipakai langsung).
+  - `apps/api/internal/db/gen/{auth,users,organization,files}.sql.go`: hasil sqlc untuk query milik tugas ini.
+  - `apps/api/internal/modules/*/module.go` untuk auth/users/organization/files (milik tugas ini) kini memanggil `api.HandlerWithOptions`.
+- Yang gagal / belum selesai (wajib bila PARTIAL): tidak ada.
