@@ -46,3 +46,25 @@ testutil.AssertProblem(t, c.GET("/things/"+id), 404, "NOT_FOUND")
 c.Multipart("POST", "/files", map[string]string{"purpose": "document"}, "a.pdf", "application/pdf", data)
 ```
 Org lain: `env.CreateOrg("org-b")`, `env.CreateUserIn(orgB, "anggota")`. Saat modul selesai, hapus tag-nya dari `pendingTags` di `internal/app/server/server_test.go`; `TestRBACMatrixMatchesWeb` (skip sampai `apps/web/src/lib/permissions.ts` ada) wajib diaktifkan 05-core.
+
+## Dependensi modul yang diizinkan
+Aturan umum: modul tidak saling impor. Pengecualian terdaftar:
+- `lettersout` (09) → `documents`: hanya `documents.Service` (`NewService(d)`: `CreateForLetterOut`, `Cancel`) dan `documents.RegisterCompletionHook` / `RegisterDeclinedHook` (+ tipe `documents.Document`, `CreateForLetterOutInput`).
+- Semua modul → `files` (`files.NewService(d)`: `Save`, `Open`, `URL`) dan `platform/*`.
+
+### Memakai API dokumen dari modul lain
+```go
+svc := documents.NewService(d)
+// dalam d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error { ... })
+doc, err := svc.CreateForLetterOut(ctx, tx, documents.CreateForLetterOutInput{
+    OrgID: c.OrgID, CreatedBy: c.UserID, LetterOutID: id, Title: subject, FileID: pdfFile.ID, SignerIDs: signerIDs})
+err = svc.Cancel(ctx, tx, doc.ID, "alasan void") // butuh claims di ctx; tidak memanggil hook
+
+// di Register/init modul (sekali):
+documents.RegisterCompletionHook(func(ctx context.Context, tx pgx.Tx, doc documents.Document) error {
+    // jalan di transaksi penandatangan terakhir; error = seluruh sign dibatalkan
+    return markLetterPublished(ctx, tx, doc)
+})
+documents.RegisterDeclinedHook(func(ctx context.Context, tx pgx.Tx, doc documents.Document) error { return nil })
+```
+Hook dipanggil hanya untuk `sign` terakhir / `decline` lewat API; `Cancel` tidak memanggil hook. Dokumen hasil `CreateForLetterOut` langsung `signing` + terkunci, `kind=letter_out`.

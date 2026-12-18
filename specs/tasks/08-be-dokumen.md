@@ -2,8 +2,8 @@
 id: 08-be
 executor: sonnet
 butuh: [04, 05-core]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 08-be — DOKUMEN, TTD BERJENJANG, AUDIT, VERIFIKASI — backend + hooks
 
@@ -60,9 +60,20 @@ Aturan hook: tiap hook membungkus hook Orval dari `@/lib/api-generated` (hanya `
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  1. `go test ./internal/modules/documents/` (di container api, Postgres+Chromium asli) -> ok: alur 3 penandatangan (luar giliran 409, non-signer 403, signed + halaman asli+1 + hash cocok, DOCUMENT_LOCKED via API & trigger SQL, tanpa TTD 409, decline, non-PDF 409, verifikasi valid -> blob dirusak valid=false, kode tak dikenal 404, hash asli berubah -> 409 + audit, hook error -> rollback sign terakhir, RBAC, isolasi org, Service API CreateForLetterOut/Cancel).
+  2. vitest: useDocuments/useSignature/useAuditLogs/useVerifyDocument + sha256 -> 5 file, 22 tes lulus (MSW). Suite penuh web: 1 file gagal milik tugas lain (05-ui), bukan 08.
+  3. `go test ./internal/app/server/` ok (TestRoutesMatchSpec tanpa `documents`/`audit` di pendingTags); `scripts/check-rules.sh` ok; gofmt/golangci-lint paket documents & audit bersih. `make verify` penuh tidak dijalankan karena working tree berisi pekerjaan setengah jadi tugas lain.
+  4. `apps/api/internal/platform/README.md`: bagian "Dependensi modul yang diizinkan" + contoh hook.
+  5. Skrip curl di dev stack: sekretaris unggah PDF, penandatangan bendahara -> ketua (ketua di luar giliran 409), hasil `signed`, signed.pdf 66 KB, verifikasi publik valid=true. verify_code (DB dev): `O655IPSIEGDG`, judul "Uji Manual" (untuk 08-ui).
 - Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - Kontrak `VerifyResult` tidak punya `original_sha256`/`signers`; mengikuti kontrak (`signatures`, `signed_sha256`). Kode tak dikenal -> 404 (sesuai tugas; deskripsi skema menyebut 200 valid=false, tidak diikuti). Kode berformat salah ditolak validator spec (422).
+  - Non-penandatangan yang memanggil sign/decline -> 403; penandatangan di luar giliran/sudah memproses -> 409 INVALID_STATE.
+  - createDocument memvalidasi tipe sendiri (PDF/PNG/JPEG/DOCX/XLSX dari isi) karena aturan purpose `document` di files hanya PDF; berkas disimpan dengan purpose `document`.
+  - Rate limit verifikasi publik: 60/menit/IP in-memory (penghitung per request).
+  - Lembar Pengesahan memakai kop sederhana (nama+alamat org, tanpa logo).
+  - Hash berkas asli dicek ulang tiap `sign`; mismatch -> rollback, audit dicatat di transaksi terpisah.
+- Perubahan di luar Kepemilikan (file, alasan): `apps/api/internal/db/gen/{documents,audit}.sql.go` (hasil sqlc, wajib di-commit); `apps/api/internal/app/server/server_test.go` (hapus `documents`,`audit` dari pendingTags).
+- Yang gagal / belum selesai (wajib bila PARTIAL): -
