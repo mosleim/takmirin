@@ -45,7 +45,7 @@ resp := c.POST("/things", map[string]any{"name": "x"})   // path tanpa /api/v1
 testutil.AssertProblem(t, c.GET("/things/"+id), 404, "NOT_FOUND")
 c.Multipart("POST", "/files", map[string]string{"purpose": "document"}, "a.pdf", "application/pdf", data)
 ```
-Org lain: `env.CreateOrg("org-b")`, `env.CreateUserIn(orgB, "anggota")`. Saat modul selesai, hapus tag-nya dari `pendingTags` di `internal/app/server/server_test.go`; `TestRBACMatrixMatchesWeb` (skip sampai `apps/web/src/lib/permissions.ts` ada) wajib diaktifkan 05-core.
+Org lain: `env.CreateOrg("org-b")`, `env.CreateUserIn(orgB, "anggota")`. `TestRoutesMatchSpec` (tanpa pengecualian) dan `TestRBACMatrixMatchesWeb` di `internal/app/server/server_test.go` menjaga kesesuaian rute/izin dengan spek dan web.
 
 ## Dependensi modul yang diizinkan
 Aturan umum: modul tidak saling impor. Pengecualian terdaftar:
