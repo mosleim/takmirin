@@ -19,6 +19,14 @@ function greeting(hour: number): string {
   return 'Selamat malam'
 }
 
+const HONORIFIC = /^(h|hj|k|kh|ust|ustaz|ustadz|ustadzah|dr|drs|dra|ir|prof)\.?$/i
+
+/** Nama panggilan untuk sapaan: lewati gelar di depan nama ("H. Ahmad Fauzi" -> "Ahmad"). */
+function callName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/)
+  return parts.find((p) => !HONORIFIC.test(p)) ?? parts[0] ?? ''
+}
+
 /** Beranda: sapaan, pintasan, lalu kartu per blok yang ada di respons `/dashboard` (blok tak berhak tidak dirender). */
 export function Component() {
   const me = useMe().data?.data
@@ -46,7 +54,7 @@ export function Component() {
         {me ? (
           <div className="relative">
             <p className="text-sm font-medium">{greeting(hour)},</p>
-            <p className="mt-0.5 text-2xl font-bold text-white">{me.user.full_name.split(' ')[0]}</p>
+            <p className="mt-0.5 text-2xl font-bold text-white">{callName(me.user.full_name)}</p>
             <p className="mt-3 text-sm">
               {me.org.name} · {dayLabel(dateOf(now.toISOString(), timezone))}
             </p>
