@@ -2,8 +2,8 @@
 id: 06-be
 executor: sonnet
 butuh: [04, 05-core]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 06-be — ORGANISASI — backend + hooks (structure, members)
 
@@ -46,9 +46,20 @@ Aturan hook: tiap hook membungkus hook Orval dari `@/lib/api-generated` (hanya `
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  1. `docker compose run --rm api go test ./internal/modules/structure/ ./internal/modules/members/ ./internal/app/server/` -> ok semua. Tes tabel-driven RBAC per role (super_admin, ketua, sekretaris, bendahara, anggota) untuk seluruh operasi tag structure & members; aturan bisnis: siklus & kedalaman > 5 ditolak (422), aktivasi periode menonaktifkan yang lain, hapus periode berjabatan / jabatan beranak / jabatan berpemegang aktif / anggota menjabat atau terhubung user aktif -> 409, isolasi org (404 pada GET/PATCH/DELETE; anggota/induk/periode org lain -> 404/422), field sensitif kosong untuk `anggota` (termasuk pencarian telepon tidak bocor), foto (resize 512 px JPEG, ganti foto lama, 413/415), impor (BOM, `;`, tanggal YYYY-MM-DD & DD/MM/YYYY, duplikat dilewati, rollback bila ada baris invalid -> 422, token user lain 403, token org lain 404, purpose lain 404, >5000 baris 422, non-CSV 415, templat).
+  2. Audit: tes menghitung `audit_logs` per entitas (period, position, position_assignment, member, member_import/import) setelah tiap tulis.
+  3. `pnpm exec vitest run src/hooks/useStructure.test.tsx src/hooks/useMembers.test.tsx` -> 13 passed (kunci query, parameter, invalidasi, jalur galat/toast, multipart). eslint + tsc bersih untuk file hook milik tugas ini. Run vitest penuh: 18/19 berkas lulus; 1 worker OOM (bukan berkas tugas ini; lihat bawah).
+  4. `TestRoutesMatchSpec`/`TestRBACMatrix` (internal/app/server) lulus dengan tag structure & members dihapus dari `pendingTags`. `make check`: check-rules ok, tasks-check ok; golangci-lint + eslint + tsc bersih untuk path milik 06-be; `go vet ./...` penuh gagal hanya karena `lettersin_test.go` (t.Context, milik 07-be).
 - Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - Kontrak (openapi.yaml) tidak diubah dan menang atas teks tugas: bagan = `{period, positions:[pohon]}` (bukan `nodes`); preview impor = `{import_token,total_rows,valid_rows,error_rows,errors[{row,messages}],sample}`; `row` = nomor baris berkas (header = baris 1). Tidak ada field `duplicates`: duplikat ditandai `duplicate:true` di `sample` (maks 200 baris) dan dihitung sebagai valid; commit melewatinya.
+  - `listMembers` tidak punya filter `position_id` di kontrak; tidak ditambahkan (menghindari ubah kontrak + generate). `listPositions` tanpa `period_id` memakai periode aktif (kosong bila tidak ada); `getOrgChart` tanpa periode aktif -> 404.
+  - Duplikat nama+telepon hanya berlaku bila telepon tidak kosong. Duplikat dalam berkas yang sama juga dilewati.
+  - Update: field nullable yang dikirim `null` dikosongkan, yang tidak dikirim tetap (presence dibaca dari body mentah); `parent_id: null` memindahkan jabatan ke akar; `end_date: null` membuka kembali penugasan.
+  - Role `anggota`: server hanya mengisi id, full_name, photo_url, positions; filter `status`/`gender` diabaikan dan pencarian hanya pada nama.
+  - Query `GetOrgActivePeriod` (bukan `GetActivePeriod`) karena nama sudah dipakai site.sql (10-be).
+  - Audit perubahan kontak anggota hanya mencatat nama field yang berubah, bukan nilainya.
+- Perubahan di luar Kepemilikan (file, alasan): `apps/api/internal/app/server/server_test.go` (hapus tag structure & members dari `pendingTags`, sesuai kriteria 4; hanya bagian itu yang saya commit).
+- Yang gagal / belum selesai: tidak ada untuk 06-be. Di luar tugas ini (tidak disentuh): `go vet`/test lettersin gagal kompilasi (t.Context), documents TestFullSigningFlow & site TestPagesCRUD gagal, satu worker vitest OOM pada berkas tes lain; `make test-api`/`make check` penuh karenanya belum hijau sampai tugas pemiliknya selesai.
