@@ -2,8 +2,8 @@
 id: 13-ui
 executor: claude-design
 butuh: [13-be, 05-ui]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 13-ui — BERANDA (dashboard) — halaman web
 
@@ -36,9 +36,17 @@ Web Beranda (`/`): sapaan + tanggal (Masehi, zona org), kartu "Perlu tindakan An
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
-- Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  - K1 `make test-web` -> 51 file / 359 tes hijau; `routes/home/home.test.tsx` (6 tes MSW): skeleton, super_admin semua blok + tautan kartu (`/surat/masuk?tab=disposisi`, `/dokumen?tab=perlu`, `/surat/keluar?status=review`, `/surat/masuk?status=baru`), anggota tanpa saldo/aktivitas/pintasan tulis, bendahara saldo `Rp 500.000`, modul masjid OFF, galat + coba lagi.
+  - K2 `make shot ID=13-ui` (admin) dan `13-ui-{ketua,sekretaris,bendahara,anggota}` path `/` 360x640 & 1280x800 terang+gelap -> tanpa overflow; PNG dilihat dan diperbaiki (daftar dibatasi, jarak, wrap nama petugas). Saldo hanya admin/ketua/bendahara.
+  - U1 `make lint` (eslint+tsc) hijau, `make build` OK, `make check` hijau.
+  - Alur nyata Playwright (skrip sekali pakai, dihapus): login 5 role, semua tautan beranda dibuka ke halaman tujuan (tanpa 403/404), klik kartu, toggle modul masjid OFF (kartu jadwal/kajian/saldo & pintasan masjid hilang, tanpa celah, tanpa overflow) lalu ON lagi; 0 error konsol. Tangkapan OFF: `design/screens/13-ui/home-masjid-off-360.png`.
+- Deviasi / keputusan konservatif:
+  - Blok dirender hanya bila field ada (`!== undefined`); baris "Perlu tindakan" hanya bila hitungan > 0, selain itu pesan "Semua beres". Baris tanpa izin tujuan (mis. disposisi untuk anggota) tanpa tautan.
+  - Pintasan: "Surat baru" -> `/surat/keluar/baru` (cadangan "Surat masuk baru" bila tak bisa menulis surat keluar), maks. 4. "Catat kas" -> `/kas` (halaman kas belum punya deep link ke form).
+  - Kolom desktop memakai CSS columns agar tanpa celah; daftar dibatasi (jadwal 5, aktivitas 6); login/logout di aktivitas ditulis ringkas.
+  - `make test-web` pernah sekali gagal pada `surat-masuk.test.tsx` (flaky saat beban, lulus saat diulang); bukan bagian tugas ini.
+- Perubahan di luar Kepemilikan: `design/screens/13-ui*` (bukti visual) saja.
+- Yang gagal / belum selesai: -

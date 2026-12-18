@@ -1,11 +1,16 @@
-import { Link } from 'react-router'
-import { NavIcon } from '@/components/layout/NavIcon'
-import { navConfig, visibleNav } from '@/components/layout/navConfig'
-import { Card } from '@/components/ui/Card'
+import { ActionCard } from '@/components/home/ActionCard'
+import { ActivityCard } from '@/components/home/ActivityCard'
+import { CashBalanceCard } from '@/components/home/CashBalanceCard'
+import { HomeSkeleton } from '@/components/home/HomeSkeleton'
+import { KajianCard } from '@/components/home/KajianCard'
+import { ScheduleCard } from '@/components/home/ScheduleCard'
+import { Shortcuts } from '@/components/home/Shortcuts'
+import { dateOf, dayLabel } from '@/components/jadwal/datetime'
+import { ErrorState } from '@/components/ui/ErrorState'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { useDashboard } from '@/hooks/useDashboard'
 import { useMe } from '@/hooks/useMe'
 import { useOrganization } from '@/hooks/useOrganization'
-import { formatDate } from '@/lib/format'
 
 function greeting(hour: number): string {
   if (hour < 11) return 'Selamat pagi'
@@ -14,21 +19,16 @@ function greeting(hour: number): string {
   return 'Selamat malam'
 }
 
-// Cangkang Beranda; ringkasan dashboard diisi tugas 13.
+/** Beranda: sapaan, pintasan, lalu kartu per blok yang ada di respons `/dashboard` (blok tak berhak tidak dirender). */
 export function Component() {
   const me = useMe().data?.data
   const { timezone } = useOrganization()
+  const dash = useDashboard()
   const now = new Date()
   const hour = Number(
     new Intl.DateTimeFormat('id-ID', { hour: 'numeric', hourCycle: 'h23', timeZone: timezone }).format(now),
   )
-
-  const granted = me?.permissions ?? []
-  const modules = me?.enabled_modules ?? []
-  const shortcuts = visibleNav(navConfig, {
-    can: (p) => (Array.isArray(p) ? p : [p]).some((x) => granted.includes(x)),
-    moduleEnabled: (k) => modules.includes(k),
-  }).filter((i) => i.placement.includes('bottom') && i.key !== 'home' && i.key !== 'lainnya')
+  const d = dash.data?.data
 
   return (
     <>
@@ -48,7 +48,7 @@ export function Component() {
             <p className="text-sm font-medium">{greeting(hour)},</p>
             <p className="mt-0.5 text-2xl font-bold text-white">{me.user.full_name.split(' ')[0]}</p>
             <p className="mt-3 text-sm">
-              {me.org.name} · {formatDate(now, timezone)}
+              {me.org.name} · {dayLabel(dateOf(now.toISOString(), timezone))}
             </p>
           </div>
         ) : (
@@ -56,26 +56,20 @@ export function Component() {
         )}
       </section>
 
-      {shortcuts.length > 0 && (
-        <section className="mt-6" aria-labelledby="home-pintasan">
-          <h2 id="home-pintasan" className="mb-2 text-xs font-bold tracking-wider text-subtle uppercase">
-            Pintasan
-          </h2>
-          <ul className="grid grid-cols-3 gap-3">
-            {shortcuts.map((s) => (
-              <li key={s.key}>
-                <Link to={s.path} className="block active:scale-[0.97]">
-                  <Card className="flex min-h-24 flex-col items-center justify-center gap-2 p-3 text-center transition-colors hover:bg-primary-soft">
-                    <span className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary">
-                      <NavIcon name={s.icon} className="size-5" />
-                    </span>
-                    <span className="text-sm font-semibold">{s.label}</span>
-                  </Card>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <Shortcuts />
+
+      {dash.isPending ? (
+        <HomeSkeleton />
+      ) : dash.isError || !d ? (
+        <ErrorState error={dash.error} title="Gagal memuat beranda" onRetry={() => void dash.refetch()} />
+      ) : (
+        <div className="mt-4 lg:columns-2 lg:gap-4">
+          <ActionCard data={d} />
+          {d.cash_balance !== undefined && <CashBalanceCard balance={d.cash_balance} />}
+          {d.upcoming_schedules !== undefined && <ScheduleCard items={d.upcoming_schedules} timezone={timezone} />}
+          {d.upcoming_kajian !== undefined && <KajianCard items={d.upcoming_kajian} timezone={timezone} />}
+          {d.recent_activity !== undefined && <ActivityCard items={d.recent_activity} timezone={timezone} />}
+        </div>
       )}
     </>
   )
