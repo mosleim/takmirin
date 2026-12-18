@@ -184,7 +184,7 @@ export function PublicLayout() {
       </div>
     )
   }
-  if (query.error instanceof ApiError && query.error.status === 404) {
+  if (query.error instanceof ApiError && (query.error.status === 404 || query.error.status === 422)) {
     return (
       <div className="min-h-dvh">
         <PublicNotFound what="Situs" />

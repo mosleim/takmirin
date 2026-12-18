@@ -33,7 +33,7 @@ export function Component() {
       </div>
     )
   }
-  if (query.error instanceof ApiError && query.error.status === 404) {
+  if (query.error instanceof ApiError && (query.error.status === 404 || query.error.status === 422)) {
     return <PublicNotFound homePath={publicPath(orgSlug)} />
   }
   if (query.error || !page) {
