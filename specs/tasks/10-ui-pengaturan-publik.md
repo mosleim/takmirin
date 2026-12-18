@@ -2,8 +2,8 @@
 id: 10-ui
 executor: claude-design
 butuh: [10-be, 05-ui]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 10-ui — PENGATURAN & WEBSITE PUBLIK — halaman web
 
@@ -51,9 +51,24 @@ Hub `/pengaturan` (daftar kartu) lalu:
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
+- Status akhir: DONE
+- Tanggal: 2026-12-18
 - Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+  - K1 `make test-web` → 48 berkas / 331 tes hijau. Baru: `routes/publik/publik.test.tsx` (layout publik + drawer nav dari `getPublicSite.nav`, 404 situs/halaman/draf, tanpa panggilan `/auth/me`, struktur, `SafeMarkdown` membuang `<script>`/`onerror`/`javascript:`) dan `routes/pengaturan/pengaturan.test.tsx` (hub per role, pratinjau penomoran live dengan debounce via MSW, saklar modul memanggil `PUT /organization/modules/masjid` dan BottomNav 5 → 4 item, form pengguna + akun sendiri terkunci + sandi sementara sekali, profil null untuk kolom kosong + invalidasi `getMe`, kop maks. 5 baris, editor halaman: slug otomatis, pratinjau aman, slug dicadangkan).
+  - K2 `make shot ID=10-ui PATHS=/p/al-hikmah,/p/al-hikmah/sejarah-kami,/p/al-hikmah/struktur,/p/al-hikmah/tidak-ada,/p/xx,/pengaturan,/pengaturan/profil,/pengaturan/kop,/pengaturan/penomoran,/pengaturan/modul,/pengaturan/pengguna,/pengaturan/situs,/pengaturan/situs/baru` (+ `/pengaturan/situs/<id>`) → 0 OVERFLOW pada 360×640 dan 1280×800, terang+gelap; PNG di `design/screens/10-ui/` sudah dilihat dan diperbaiki (overflow hint penomoran, tombol logo, bilah aksi ringkas). Simpan di `StickyActionBar` pada profil, kop, penomoran, editor halaman, pengguna (tambah), situs (halaman baru).
+  - K3 Playwright sekali pakai (dihapus) pada stack hidup: modul masjid dimatikan lewat UI → BottomNav 5 → 4 (tab Jadwal hilang); `GET /api/v1/masjid/schedules` → `404 MODULE_DISABLED`; diaktifkan lagi → 5 item.
+  - Alur nyata (Playwright, stack hidup): ubah alamat profil dan tersimpan setelah reload; buat halaman terbit ("Sejarah Kami", "Uji XSS") dan draf ("Rahasia Draf") lewat UI; situs publik tanpa sesi menampilkan yang terbit, draf → "Halaman tidak ditemukan", `/p/nonexistent` → "Situs tidak ditemukan", `/auth/me` tidak dipanggil; halaman XSS (`<script>`, `<img onerror>`, `[x](javascript:...)`) → `window.hacked` undefined, tanpa dialog, tanpa script/onerror/href javascript di DOM. Konsol: hanya "Failed to load resource ... 404" yang disengaja (situs tak ada, draf, endpoint modul nonaktif); tanpa error lain.
+  - U1 `make check` ok (check-rules, tasks-check 23 valid, lint, typecheck); `make build` ok; `make generate-check` ok; `make spec-check` ok (e2e tidak dijalankan sesuai ketentuan).
 - Deviasi / keputusan konservatif yang diambil:
+  - Drawer menu publik di mobile memakai `Dialog` varian sheet (dari bawah), bukan panel samping; di `md+` menjadi bar tautan.
+  - Nav publik dirender apa adanya dari `getPublicSite.nav` (server sudah menyertakan Jadwal/Kajian/Laporan Kas saat modul masjid ON); tautan itu mengarah ke halaman 11-ui/12-ui yang belum ada, sehingga untuk sementara jatuh ke 404 publik (`:slug`). `PublicHomeWidgets` disediakan sebagai slot kosong.
+  - Logo: foto > 1 MiB (batas server) diperkecil di klien lewat kanvas (maks. 800 px, JPEG) sebelum diunggah; tersimpan langsung setelah dipilih (tanpa tombol simpan).
+  - Editor halaman memakai rute sendiri `/pengaturan/situs/baru` dan `/pengaturan/situs/:id` (agar `StickyActionBar` berfungsi); urutan naik/turun menomori ulang semua halaman (0..n-1) dan hanya mengirim yang berubah.
+  - Rute `/pengaturan` (hub) terbuka untuk semua yang login, isi kartu disaring izin (sumber `navConfig` grup pengaturan). Sidebar belum punya tautan ke hub (navConfig bukan milik tugas ini).
+  - Tombol "Kembali" di bilah bawah profil/kop/penomoran dihapus (sudah ada tautan kembali di atas; menghemat tinggi layar 640 px).
+  - Dependensi baru (dipin eksak, dicatat di `docs/VERSIONS.md`): react-markdown 9.0.3, remark-gfm 4.0.0, rehype-sanitize 6.0.0 (wajib oleh spek). HTML mentah tidak diaktifkan (`skipHtml`, tanpa rehype-raw) + sanitasi skema bawaan.
 - Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - `apps/web/src/hooks/useOrganizationProfile.ts` (baru): hook profil org + unggah logo (belum ada dari 10-be).
+  - `apps/web/src/hooks/usePageReorder.ts` (baru): simpan urutan halaman dengan satu toast.
+  - `apps/web/package.json`, `pnpm-lock.yaml`, `docs/VERSIONS.md`: dependensi markdown.
+- Yang gagal / belum selesai (wajib bila PARTIAL): tidak ada.
