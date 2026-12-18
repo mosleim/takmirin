@@ -1,0 +1,45 @@
+# Image perkakas: generate, migrate, lint, spec. Versi dipin (lihat docs/VERSIONS.md).
+FROM golang:1.23-bookworm
+
+ARG NODE_VERSION=22.12.0
+ARG OAPI_CODEGEN_VERSION=v2.4.1
+ARG SQLC_VERSION=v1.27.0
+ARG MIGRATE_VERSION=v4.18.1
+ARG GOLANGCI_LINT_VERSION=v1.62.2
+ARG YQ_VERSION=v4.44.6
+ARG REDOCLY_VERSION=1.25.15
+ARG SHARP_CLI_VERSION=5.1.0
+ARG PNPM_VERSION=9.15.0
+
+ENV GOTOOLCHAIN=local \
+    GOPATH=/go \
+    GOCACHE=/gocache \
+    GOFLAGS=-buildvcs=false \
+    HOME=/tmp \
+    PNPM_HOME=/pnpm \
+    PATH=/go/bin:/pnpm:$PATH
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl git jq poppler-utils xz-utils make postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+# Node 22 (binary resmi, mengikuti arsitektur)
+RUN ARCH="$(dpkg --print-architecture | sed 's/amd64/x64/;s/arm64/arm64/')" \
+    && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${ARCH}.tar.xz" \
+       | tar -xJ -C /usr/local --strip-components=1 \
+    && npm install -g pnpm@${PNPM_VERSION}
+
+RUN go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@${OAPI_CODEGEN_VERSION} \
+    && go install github.com/sqlc-dev/sqlc/cmd/sqlc@${SQLC_VERSION} \
+    && go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@${MIGRATE_VERSION} \
+    && go install github.com/golangci/golangci-lint/cmd/golangci-lint@${GOLANGCI_LINT_VERSION} \
+    && go install github.com/mikefarah/yq/v4@${YQ_VERSION} \
+    && rm -rf /go/pkg /gocache
+
+RUN npm install -g @redocly/cli@${REDOCLY_VERSION} sharp-cli@${SHARP_CLI_VERSION}
+
+# Direktori yang dipakai volume bernama harus dapat ditulis user non-root (user di-map ke UID host).
+RUN mkdir -p /go/pkg /gocache /pnpm /workspace/node_modules /workspace/apps/web/node_modules \
+    && chmod -R 777 /go /gocache /pnpm /workspace
+
+WORKDIR /workspace

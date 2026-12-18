@@ -1,0 +1,111 @@
+name: takmirin-dev
+
+# Pengembangan lokal. Semua perintah lewat `make` (lihat Makefile).
+# UID/GID host diteruskan agar berkas hasil generate tidak dimiliki root.
+x-user: &user
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+
+services:
+  db:
+    image: postgres:16-alpine
+    env_file: .env
+    environment:
+      TZ: Asia/Jakarta
+    ports:
+      - "${DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *user
+    image: takmirin/api-dev:latest
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile.dev
+    env_file: .env
+    working_dir: /workspace/apps/api
+    command: ["air", "-c", ".air.toml"]
+    ports:
+      - "${API_HOST_PORT:-8080}:8080"
+    volumes:
+      - .:/workspace
+      - gomod:/go/pkg
+      - gobuild:/gocache
+      - storage:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *user
+    image: takmirin/web-dev:latest
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile.dev
+    env_file: .env
+    environment:
+      VITE_API_PROXY: http://api:8080
+      npm_config_store_dir: /pnpm/store
+    working_dir: /workspace
+    command: ["sh", "-c", "pnpm install --frozen-lockfile=false && pnpm --filter web dev --host 0.0.0.0"]
+    ports:
+      - "${WEB_HOST_PORT:-5173}:5173"
+    volumes:
+      - .:/workspace
+      - node_modules_root:/workspace/node_modules
+      - node_modules_web:/workspace/apps/web/node_modules
+      - pnpm_store:/pnpm
+    depends_on:
+      - api
+
+  tools:
+    <<: *user
+    profiles: ["tools"]
+    image: takmirin/tools:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.tools
+    env_file: .env
+    environment:
+      npm_config_store_dir: /pnpm/store
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - gomod:/go/pkg
+      - gobuild:/gocache
+      - node_modules_root:/workspace/node_modules
+      - node_modules_web:/workspace/apps/web/node_modules
+      - pnpm_store:/pnpm
+    depends_on:
+      db:
+        condition: service_healthy
+
+  e2e:
+    <<: *user
+    profiles: ["e2e"]
+    image: mcr.microsoft.com/playwright:v1.49.1-jammy
+    env_file: .env
+    environment:
+      BASE_URL: http://web:5173
+      HOME: /tmp
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - node_modules_root:/workspace/node_modules
+      - node_modules_web:/workspace/apps/web/node_modules
+    ipc: host
+
+volumes:
+  pgdata:
+  gomod:
+  gobuild:
+  storage:
+  node_modules_root:
+  node_modules_web:
+  pnpm_store:

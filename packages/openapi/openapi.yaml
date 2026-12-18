@@ -1,0 +1,104 @@
+openapi: 3.0.3
+info:
+  title: Takmirin API
+  version: 0.1.0
+  description: Kontrak API Takmirin (kerangka tugas 01; diganti penuh oleh tugas 02).
+servers:
+  - url: /api/v1
+tags:
+  - name: health
+    description: Status layanan
+security:
+  - cookieAuth: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Cek kesehatan layanan
+      tags: [health]
+      security: []
+      x-permission: public
+      responses:
+        '200':
+          description: Layanan hidup
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Health'
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+  schemas:
+    Health:
+      type: object
+      required: [status, db, version]
+      properties:
+        status:
+          type: string
+          example: ok
+        db:
+          type: string
+          example: ok
+        version:
+          type: string
+          example: dev
+    Meta:
+      type: object
+      required: [page, limit, total]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          example: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        detail:
+          type: string
+        request_id:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+  responses:
+    Problem:
+      description: Kesalahan (application/problem+json)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

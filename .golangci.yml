@@ -1,0 +1,17 @@
+run:
+  timeout: 5m
+  go: "1.23"
+linters:
+  disable-all: true
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - ineffassign
+    - unused
+    - gofmt
+issues:
+  exclude-dirs:
+    - internal/db/gen
+  exclude-files:
+    - ".*\\.gen\\.go$"

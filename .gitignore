@@ -1,0 +1,13 @@
+.env
+node_modules/
+dist/
+tmp/
+coverage/
+*.log
+.DS_Store
+.omc/
+apps/api/tmp/
+apps/api/bin/
+apps/web/dist/
+apps/web/test-results/
+design/screens/*/*.tmp

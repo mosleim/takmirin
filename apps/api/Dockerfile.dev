@@ -1,0 +1,22 @@
+FROM golang:1.23-bookworm
+
+ARG AIR_VERSION=v1.61.5
+
+ENV GOTOOLCHAIN=local \
+    GOPATH=/go \
+    GOCACHE=/gocache \
+    GOFLAGS=-buildvcs=false \
+    HOME=/tmp \
+    PATH=/go/bin:$PATH
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      chromium fonts-liberation fonts-noto-core ca-certificates git \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN go install github.com/air-verse/air@${AIR_VERSION} && rm -rf /go/pkg /gocache
+
+RUN mkdir -p /go/pkg /gocache /data/storage /workspace \
+    && chmod -R 777 /go /gocache /data /workspace
+
+WORKDIR /workspace/apps/api
+CMD ["air", "-c", ".air.toml"]
