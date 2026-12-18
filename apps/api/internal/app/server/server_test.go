@@ -19,7 +19,7 @@ import (
 
 // pendingTags: tag yang belum diimplementasikan (balas 501). Perkecil daftar ini saat modul selesai.
 var pendingTags = map[string]bool{
-	"kas": true, "donors": true, "dashboard": true,
+	"dashboard": true,
 }
 
 type op struct {

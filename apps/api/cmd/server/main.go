@@ -17,6 +17,7 @@ import (
 	"github.com/takmirin/api/internal/app"
 	"github.com/takmirin/api/internal/app/server"
 	"github.com/takmirin/api/internal/config"
+	"github.com/takmirin/api/internal/modules/donors"
 	"github.com/takmirin/api/internal/modules/schedule"
 	"github.com/takmirin/api/internal/platform/push"
 	"github.com/takmirin/api/internal/platform/worker"
@@ -73,6 +74,7 @@ func run(log zerolog.Logger) error {
 	if os.Getenv("WORKER_ENABLED") != "false" {
 		runner := worker.New(pool, log)
 		runner.Register(schedule.H1Job(d))
+		runner.Register(donors.PlansJob(d))
 		go runner.Start(ctx)
 	}
 

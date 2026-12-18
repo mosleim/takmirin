@@ -50,6 +50,7 @@ Org lain: `env.CreateOrg("org-b")`, `env.CreateUserIn(orgB, "anggota")`. Saat mo
 ## Dependensi modul yang diizinkan
 Aturan umum: modul tidak saling impor. Pengecualian terdaftar:
 - `lettersout` (09) → `documents`: hanya `documents.Service` (`NewService(d)`: `CreateForLetterOut`, `Cancel`) dan `documents.RegisterCompletionHook` / `RegisterDeclinedHook` (+ tipe `documents.Document`, `CreateForLetterOutInput`).
+- `donors` (12) → `kas`: hanya `kas.Service` (`kas.NewService(d)`: `CreateFromDonation`, `UpdateFromDonation`, `DeleteFromDonation`; menerima `pgx.Tx` pemanggil (+ `kas.DonationCash`, atau `orgID, donationID` untuk Delete), jadi kas dan donasi satu transaksi DB).
 - Semua modul → `files` (`files.NewService(d)`: `Save`, `Open`, `URL`) dan `platform/*`.
 
 ### Memakai API dokumen dari modul lain

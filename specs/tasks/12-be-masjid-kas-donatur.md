@@ -2,8 +2,8 @@
 id: 12-be
 executor: sonnet
 butuh: [04, 05-core, 08-be, 11-be]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 12-be — MASJID: KAS, DONATUR, DONASI, KWITANSI, LAPORAN — backend + hooks
 
@@ -54,9 +54,20 @@ Aturan hook: tiap hook membungkus hook Orval dari `@/lib/api-generated` (hanya `
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti (perintah -> ringkasan hasil):
+  1. `make test-api` (2x berturut-turut, hijau; juga lewat `make test`) -> paket `kas` (saldo berjalan vs referensi 200 transaksi acak pada banyak halaman/filter/sort; 40 tulis paralel; invarian laporan harian/bulanan/Ramadan + 404 Ramadan tanpa konfigurasi; laporan publik; PDF laporan 90 baris >1 halaman) dan `donors` (injeksi kegagalan via trigger -> donasi/kas/nomor ikut rollback tanpa nomor bolong; 30 donasi paralel -> KW 0001..0030 unik kontigu; sinkron update/hapus kas; kas sumber donasi 409; masking tabel-driven per peran + kas publik; job donasi rutin 3x idempoten, maks 12 pending, jam palsu zona org; terbilang tabel hingga triliunan; kwitansi PDF; RBAC, isolasi org, modul OFF); `TestRoutesMatchSpec` tidak lagi mengecualikan `kas`/`donors`.
+  2. `make test-web` (bagian `make test`): 41 file, 231 tes lulus, termasuk 6 file tes hook baru + `lib/download.test.ts` (mock `navigator.share`).
+  3. `make check` (aturan + tasks-check + lint + typecheck) hijau; `make generate-check` diff nol (setelah commit).
+  4. Sampel: `docs/samples/laporan-kas-bulanan.pdf` (4 halaman) dan `kwitansi-donasi.pdf` (A5 landscape) dibuat ulang dengan `SAMPLES_DIR=/workspace/docs/samples go test ./internal/modules/kas ./internal/modules/donors -run "ReportHTMLAndPDF|ReceiptUses"` (di container api); halaman 1 dirender `pdftoppm` (container tools) dan dilihat: kop, ringkasan, tabel, nomor, terbilang, TTD tampak benar.
 - Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - Kontrak (02) menang atas teks tugas: `CashSummary.month` ("YYYY-MM", bukan `month_label`); `CashReport.by_category` satu larik bertipe in/out; laporan publik menerima `period` opsional (default bulanan bulan berjalan).
+  - Verifikasi teks PDF: font Chromium tersubset sehingga ekstraksi isi pdfcpu hanya memberi glyph id; dipakai (a) pemeriksaan HTML yang dirender (nama, Rp, terbilang, blok TTD Ketua+Bendahara) dan (b) peta ToUnicode font tertanam di PDF, plus `pdftotext` manual pada sampel.
+  - PDF dirender on-demand (tidak disimpan sebagai berkas `receipt`); nomor kwitansi tersimpan di donasi. Tempat cetak tidak ada di data org, jadi tertulis "Dicetak pada {tanggal}, {jam zona org}".
+  - Nama donatur pada donasi adalah snapshot saat dibuat (`donor_name`); deskripsi kas donasi "Donasi {tujuan} dari {nama|Hamba Allah}" (anonim tak menyimpan nama); publik: "Donasi dari Hamba Allah". Donasi anonim juga menyamarkan `donor_id` untuk peran tanpa hak (sekretaris/anggota sebenarnya sudah 403 di RBAC; masker tetap diuji sebagai fungsi).
+  - `received_on` pada update donasi pending ditolak 422 (gunakan konfirmasi); `attachment_file_id: null` pada PATCH kas berarti tidak diubah (tipe hasil generate tak membedakan null/hilang).
+  - Saldo konsisten: semua tulis kas diserialkan dengan `pg_advisory_xact_lock` per org dan `created_at = clock_timestamp()`; laporan dibaca dalam satu snapshot repeatable-read.
+  - Rencana donasi: batas 12 dihitung atas total donasi pending per rencana; job `donors.plans` per jam, satu notifikasi per bendahara per run.
+- Perubahan di luar Kepemilikan (file, alasan): `apps/api/cmd/server/main.go` (mendaftarkan job `donors.PlansJob`); `apps/api/internal/app/server/server_test.go` (hapus `kas`, `donors` dari `pendingTags`); `packages/db/queries/{kas,donors}.sql` hasil generate `internal/db/gen/{kas,donors}.sql.go`; `apps/api/internal/modules/{kas,donors}/module.go` (stub diisi).
+- Yang gagal / belum selesai (wajib bila PARTIAL): tidak ada.
