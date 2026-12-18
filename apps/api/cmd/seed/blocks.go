@@ -16,12 +16,12 @@ import (
 type m = map[string]any
 
 func (s *seeder) profile() error {
-	todo, err := s.empty(`SELECT count(*) FROM organizations WHERE id=$1 AND short_name <> 'AHK'`)
-	if err != nil {
+	// perlu diterapkan bila profil atau pengaturan belum sesuai seed (jumlah pelanggar > 0).
+	pending, err := s.empty(`SELECT (SELECT count(*) FROM organizations WHERE id = $1 AND (short_name <> 'AHK' OR phone = ''))
+		+ (SELECT count(*) FROM organization_settings WHERE org_id = $1 AND NOT (masjid_cash_public AND cardinality(kop_lines) > 0
+			AND logo_file_id IS NOT NULL AND jsonb_array_length(ramadan_ranges) >= 2))`)
+	if err != nil || pending {
 		return err
-	}
-	if todo {
-		return nil
 	}
 	admin, err := s.as("super_admin")
 	if err != nil {
