@@ -1,0 +1,6 @@
+DROP TABLE IF EXISTS position_assignments;
+ALTER TABLE IF EXISTS users DROP CONSTRAINT IF EXISTS users_member_fk;
+DROP INDEX IF EXISTS users_member_idx;
+DROP TABLE IF EXISTS members;
+DROP TABLE IF EXISTS positions;
+DROP TABLE IF EXISTS periods;

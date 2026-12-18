@@ -9,12 +9,12 @@ import (
 	"context"
 )
 
-const ping = `-- name: Ping :one
+const healthPing = `-- name: HealthPing :one
 SELECT 1::int AS ok
 `
 
-func (q *Queries) Ping(ctx context.Context) (int32, error) {
-	row := q.db.QueryRow(ctx, ping)
+func (q *Queries) HealthPing(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, healthPing)
 	var ok int32
 	err := row.Scan(&ok)
 	return ok, err

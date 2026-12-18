@@ -3,3 +3,459 @@
 //   sqlc v1.27.0
 
 package db
+
+import (
+	"net/netip"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type AuditLog struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	ActorUserID *uuid.UUID
+	ActorName   string
+	Action      string
+	EntityType  string
+	EntityID    *uuid.UUID
+	Summary     string
+	Changes     []byte
+	Ip          *netip.Addr
+	UserAgent   *string
+	RequestID   *string
+	CreatedAt   time.Time
+}
+
+type Disposition struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	LetterInID  uuid.UUID
+	FromUserID  uuid.UUID
+	ToUserID    uuid.UUID
+	Instruction string
+	Priority    string
+	DueDate     pgtype.Date
+	Status      string
+	CompletedAt *time.Time
+	Note        string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+}
+
+type Document struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	Title             string
+	Category          string
+	Kind              string
+	SourceLetterOutID *uuid.UUID
+	FileID            uuid.UUID
+	FileSha256        string
+	Status            string
+	LockedAt          *time.Time
+	SignedFileID      *uuid.UUID
+	SignedSha256      *string
+	VerifyCode        string
+	CompletedAt       *time.Time
+	DeclinedReason    *string
+	CreatedBy         *uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	DeletedAt         *time.Time
+}
+
+type DocumentSignature struct {
+	ID              uuid.UUID
+	OrgID           uuid.UUID
+	DocumentID      uuid.UUID
+	SignerUserID    uuid.UUID
+	StepOrder       int32
+	Status          string
+	SignedAt        *time.Time
+	DeclineReason   *string
+	DocSha256       *string
+	SignatureFileID *uuid.UUID
+	Ip              *netip.Addr
+	UserAgent       *string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type File struct {
+	ID           uuid.UUID
+	OrgID        uuid.UUID
+	StorageKey   string
+	OriginalName string
+	MimeType     string
+	SizeBytes    int64
+	Sha256       string
+	Purpose      string
+	IsPublic     bool
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	DeletedAt    *time.Time
+}
+
+type LetterInAttachment struct {
+	LetterInID uuid.UUID
+	FileID     uuid.UUID
+	OrgID      uuid.UUID
+	CreatedAt  time.Time
+}
+
+type LetterNumberCounter struct {
+	OrgID     uuid.UUID
+	ScopeKey  string
+	PeriodKey string
+	LastValue int32
+	UpdatedAt time.Time
+}
+
+type LetterTemplate struct {
+	ID             uuid.UUID
+	OrgID          uuid.UUID
+	Name           string
+	Code           string
+	SubjectDefault string
+	BodyHtml       string
+	IsActive       bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+}
+
+type LettersIn struct {
+	ID           uuid.UUID
+	OrgID        uuid.UUID
+	AgendaNo     string
+	LetterNumber string
+	Sender       string
+	Subject      string
+	LetterDate   pgtype.Date
+	ReceivedDate pgtype.Date
+	Category     string
+	Summary      string
+	Status       string
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	DeletedAt    *time.Time
+}
+
+type LettersOut struct {
+	ID              uuid.UUID
+	OrgID           uuid.UUID
+	TemplateID      *uuid.UUID
+	Code            string
+	Recipient       string
+	Subject         string
+	BodyHtml        string
+	LetterDate      pgtype.Date
+	Status          string
+	ReviewNote      *string
+	SignerIds       []uuid.UUID
+	NumberSeq       *int32
+	NumberText      *string
+	NumberScopeKey  *string
+	NumberPeriodKey *string
+	DocumentID      *uuid.UUID
+	CreatedBy       *uuid.UUID
+	SubmittedAt     *time.Time
+	ApprovedAt      *time.Time
+	PublishedAt     *time.Time
+	VoidedAt        *time.Time
+	VoidReason      *string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
+}
+
+type MasjidCashTransaction struct {
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	OccurredOn       pgtype.Date
+	Type             string
+	Category         string
+	Amount           int64
+	Description      string
+	Source           string
+	DonationID       *uuid.UUID
+	AttachmentFileID *uuid.UUID
+	CreatedBy        *uuid.UUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	DeletedAt        *time.Time
+}
+
+type MasjidDonation struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	DonorID           *uuid.UUID
+	DonorName         string
+	Amount            int64
+	Status            string
+	ReceivedOn        pgtype.Date
+	DueOn             pgtype.Date
+	Method            string
+	Purpose           string
+	IsAnonymous       bool
+	ReceiptNo         *string
+	PlanID            *uuid.UUID
+	CashTransactionID *uuid.UUID
+	Note              string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	DeletedAt         *time.Time
+}
+
+type MasjidDonationPlan struct {
+	ID              uuid.UUID
+	OrgID           uuid.UUID
+	DonorID         uuid.UUID
+	Amount          int64
+	Frequency       string
+	DayOfWeek       *int32
+	DayOfMonth      *int32
+	StartOn         pgtype.Date
+	EndOn           pgtype.Date
+	Purpose         string
+	IsActive        bool
+	LastGeneratedOn pgtype.Date
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
+}
+
+type MasjidDonor struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	Name        string
+	Phone       string
+	Email       string
+	Address     string
+	IsAnonymous bool
+	Notes       string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+}
+
+type MasjidKajian struct {
+	ID              uuid.UUID
+	OrgID           uuid.UUID
+	Title           string
+	SpeakerName     string
+	SpeakerMemberID *uuid.UUID
+	Category        string
+	StartsAt        time.Time
+	EndsAt          *time.Time
+	Location        string
+	Description     string
+	PosterFileID    *uuid.UUID
+	Status          string
+	AttendanceCount *int32
+	AttendanceNotes *string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
+}
+
+type MasjidKajianMaterial struct {
+	KajianID  uuid.UUID
+	FileID    uuid.UUID
+	Title     string
+	OrgID     uuid.UUID
+	CreatedAt time.Time
+}
+
+type MasjidSchedule struct {
+	ID           uuid.UUID
+	OrgID        uuid.UUID
+	StartsAt     time.Time
+	EndsAt       time.Time
+	Kind         string
+	Prayer       string
+	MemberID     *uuid.UUID
+	AssigneeName *string
+	Topic        *string
+	Notes        string
+	Status       string
+	H1NotifiedAt *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	DeletedAt    *time.Time
+}
+
+type MasjidScheduleChange struct {
+	ID           uuid.UUID
+	OrgID        uuid.UUID
+	ScheduleID   uuid.UUID
+	FromMemberID *uuid.UUID
+	FromName     *string
+	ToMemberID   *uuid.UUID
+	ToName       *string
+	Reason       string
+	ChangedBy    *uuid.UUID
+	CreatedAt    time.Time
+}
+
+type Member struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	MemberNo    *string
+	FullName    string
+	Gender      *string
+	BirthDate   pgtype.Date
+	Phone       string
+	Email       string
+	Address     string
+	JoinDate    pgtype.Date
+	Status      string
+	PhotoFileID *uuid.UUID
+	Notes       string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+}
+
+type Notification struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	UserID    uuid.UUID
+	Type      string
+	Title     string
+	Body      string
+	Link      *string
+	ReadAt    *time.Time
+	CreatedAt time.Time
+}
+
+type Organization struct {
+	ID        uuid.UUID
+	Name      string
+	ShortName string
+	Slug      string
+	Kind      string
+	Address   string
+	Phone     string
+	Email     string
+	Website   string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt *time.Time
+}
+
+type OrganizationSetting struct {
+	OrgID              uuid.UUID
+	Timezone           string
+	LogoFileID         *uuid.UUID
+	KopLines           []string
+	KopShowLogo        bool
+	LetterNumberFormat string
+	LetterNumberScope  string
+	LetterNumberReset  string
+	EnabledModules     []string
+	RamadanRanges      []byte
+	MasjidCashPublic   bool
+	PublicSiteEnabled  bool
+	UpdatedAt          time.Time
+}
+
+type Period struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	Name      string
+	StartDate pgtype.Date
+	EndDate   pgtype.Date
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt *time.Time
+}
+
+type Position struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	PeriodID    uuid.UUID
+	ParentID    *uuid.UUID
+	Title       string
+	Description string
+	SortOrder   int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+}
+
+type PositionAssignment struct {
+	ID         uuid.UUID
+	OrgID      uuid.UUID
+	PositionID uuid.UUID
+	MemberID   uuid.UUID
+	StartDate  pgtype.Date
+	EndDate    pgtype.Date
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	DeletedAt  *time.Time
+}
+
+type PublicPage struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	Slug        string
+	Title       string
+	ContentMd   string
+	IsPublished bool
+	ShowInNav   bool
+	SortOrder   int32
+	PublishedAt *time.Time
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+}
+
+type PushSubscription struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	UserID    uuid.UUID
+	Endpoint  string
+	P256dh    string
+	Auth      string
+	UserAgent string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt *time.Time
+}
+
+type RefreshToken struct {
+	ID         uuid.UUID
+	OrgID      uuid.UUID
+	UserID     uuid.UUID
+	FamilyID   uuid.UUID
+	TokenHash  string
+	ExpiresAt  time.Time
+	RevokedAt  *time.Time
+	ReplacedBy *uuid.UUID
+	UserAgent  string
+	Ip         *netip.Addr
+	CreatedAt  time.Time
+}
+
+type User struct {
+	ID              uuid.UUID
+	OrgID           uuid.UUID
+	Email           string
+	PasswordHash    string
+	FullName        string
+	Role            string
+	MemberID        *uuid.UUID
+	IsActive        bool
+	SignatureFileID *uuid.UUID
+	LastLoginAt     *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
+}
