@@ -1,0 +1,108 @@
+/* Konektor bagan organisasi: hanya garis (token --border), tanpa warna literal. */
+
+/* Mobile: pohon bertingkat dengan indentasi dan garis siku. */
+.org-m,
+.org-m ul.org-m-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.org-m ul.org-m-list {
+  margin-left: 1.25rem;
+}
+.org-m li.org-m-node {
+  position: relative;
+  padding-top: 0.5rem;
+}
+.org-m ul.org-m-list > li.org-m-node {
+  padding-left: 1.25rem;
+}
+.org-m ul.org-m-list > li.org-m-node::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--border);
+}
+.org-m ul.org-m-list > li.org-m-node:last-child::before {
+  bottom: auto;
+  height: 2.25rem;
+}
+.org-m ul.org-m-list > li.org-m-node::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2.25rem;
+  width: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+/* Desktop (lg): pohon horizontal. */
+.org-h ul.org-h-list {
+  display: flex;
+  justify-content: center;
+  list-style: none;
+  margin: 0;
+  padding: 1.25rem 0 0;
+  position: relative;
+}
+.org-h > ul.org-h-list {
+  padding-top: 0;
+}
+.org-h li.org-h-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.25rem 0.5rem 0;
+}
+.org-h > ul.org-h-list > li {
+  padding-top: 0;
+}
+.org-h li.org-h-node::before,
+.org-h li.org-h-node::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.org-h li.org-h-node::after {
+  right: auto;
+  left: 50%;
+  border-left: 1px solid var(--border);
+}
+.org-h > ul.org-h-list > li::before,
+.org-h > ul.org-h-list > li::after,
+.org-h li.org-h-node:only-child::before,
+.org-h li.org-h-node:only-child::after {
+  display: none;
+}
+.org-h li.org-h-node:only-child {
+  padding-top: 1.25rem;
+}
+.org-h > ul.org-h-list > li:only-child {
+  padding-top: 0;
+}
+.org-h li.org-h-node:first-child::before,
+.org-h li.org-h-node:last-child::after {
+  border: 0 none;
+}
+.org-h li.org-h-node:last-child::before {
+  border-right: 1px solid var(--border);
+  border-top-right-radius: 0.5rem;
+}
+.org-h li.org-h-node:first-child::after {
+  border-top-left-radius: 0.5rem;
+}
+.org-h ul.org-h-list ul.org-h-list::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 1.25rem;
+  border-left: 1px solid var(--border);
+}

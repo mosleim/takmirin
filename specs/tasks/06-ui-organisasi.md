@@ -2,8 +2,8 @@
 id: 06-ui
 executor: claude-design
 butuh: [06-be, 05-ui]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 06-ui — ORGANISASI — halaman web (anggota, periode, struktur)
 
@@ -45,9 +45,20 @@ Halaman (semua dengan state di URL, loading skeleton, error state, empty state):
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  - K1: `make test-web` -> 43 file, 244 tes hijau; `routes/organisasi/organisasi.test.tsx` (10 tes): kartu 360 px vs tabel 1024 px, filter status ke URL, form validasi (nama, telepon), impor 3 langkah (MSW), org chart lipat/buka, periode di URL, tab di URL, empty state.
+  - K2: `make reset-db && make seed` (data dibuat skrip seed lewat router/handler) lalu `make shot ID=06-ui PATHS=/organisasi/anggota,/organisasi/periode,/organisasi/struktur` (+ detail anggota dan `?tab=jabatan`) -> tanpa baris OVERFLOW pada 360x640 dan 1280x800, terang+gelap; PNG diperiksa visual di `design/screens/06-ui/`; aksi utama di StickyActionBar bawah.
+  - K3: `make shot ROLE=anggota` pada daftar dan detail anggota -> tanpa tombol aksi/filter, hanya nama, foto, jabatan; juga dites (tes "role anggota").
+  - U1: `make check` (rules, tasks-check, lint, typecheck) dan `make build` hijau; `make verify` penuh (e2e) tidak dijalankan di tugas ini.
 - Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - "FAB Tambah" diganti `StickyActionBar` (selaras U3). Tombol Impor CSV ada di header halaman.
+  - Filter "jabatan" tidak ada di kontrak `listMembers` (hanya `status`, `gender`); diganti chips status + jenis kelamin.
+  - Riwayat jabatan: kontrak hanya memberi jabatan aktif per anggota; tab "Jabatan" menampilkan jabatan aktif + tautan ke Struktur.
+  - Foto: `FileDropzone capture="user"` sesuai spek (di sebagian HP langsung membuka kamera).
+  - Tipe domain diturunkan dari hook di `components/organisasi/types.ts` (lint melarang impor `api-generated` dari komponen).
+  - Urutan jabatan naik/turun merenumerasi `sort_order` saudara lewat `updatePosition` (maks. beberapa pembaruan).
+  - Konektor org chart memakai `components/organisasi/OrgTree.css` (hanya var(--border)); pohon horizontal `lg` bergulir di dalam kontainernya bila lebar.
+- Perubahan di luar Kepemilikan (file, alasan): `design/screens/06-ui/*` (bukti `make shot`), file tugas ini.
+- Yang gagal / belum selesai (wajib bila PARTIAL): tidak ada.
