@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { SignerTimeline } from '@/components/dokumen/SignerTimeline'
 import { LetterOutForm } from '@/components/surat-keluar/LetterOutForm'
@@ -114,6 +114,7 @@ function Detail({ letter, refetch }: { letter: LetterOut; refetch: () => void })
   const [approveError, setApproveError] = useState<string | null>(null)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [voidOpen, setVoidOpen] = useState(false)
+  const approving = useRef(false) // penjaga sinkron: dobel klik cepat terjadi sebelum isPending ter-render
   const slow = useSlow(approve.isPending, 10_000)
 
   const { status } = letter
@@ -129,7 +130,8 @@ function Detail({ letter, refetch }: { letter: LetterOut; refetch: () => void })
     if (blob) downloadBlob(blob, filename)
   }
   const onApprove = async () => {
-    if (approve.isPending) return
+    if (approving.current || approve.isPending) return
+    approving.current = true
     setApproveError(null)
     try {
       await approve.mutateAsync({ id: letter.id })
@@ -138,6 +140,8 @@ function Detail({ letter, refetch }: { letter: LetterOut; refetch: () => void })
       // persetujuan bisa saja sudah berhasil di server meski respons gagal: muat ulang status sebelum mencoba lagi
       setApproveError(errorMessage(e))
       refetch()
+    } finally {
+      approving.current = false
     }
   }
   // status berubah (mis. sudah disetujui walau respons gagal) -> tutup dialog
