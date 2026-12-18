@@ -2,8 +2,8 @@
 id: 10-be
 executor: sonnet
 butuh: [04, 05-core]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 10-be — PENGATURAN & WEBSITE PUBLIK — backend + hooks (site)
 
@@ -42,9 +42,17 @@ Aturan hook: tiap hook membungkus hook Orval dari `@/lib/api-generated` (hanya `
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  1. `make test-api` -> hijau, termasuk `modules/site` (RBAC 403/401, draf tak bocor, slug cadangan/duplikat/format/>50.000 ditolak, nav mengikuti modul & `masjid_cash_public`, org-chart tanpa phone/email/address pada JSON mentah, org/slug tak dikenal & `public_site_enabled=false` -> 404, isolasi org, audit) dan `TestRoutesMatchSpec` (tag `site` dikeluarkan dari `pendingTags`).
+  2. `vitest run` untuk 5 file tes hook milik tugas ini (usePublicHooks, usePages, useOrganizationSettings, useUsersAdmin, useNumberingPreview) -> 15 lulus, termasuk invalidasi `getMe` saat `enabled_modules` berubah dan debounce 400 ms. `make test-web` penuh tidak dijalankan: tes `src/components` milik 05-ui yang belum selesai membuat worker vitest kehabisan memori di working tree bersama.
+  3. `make check` (check-rules, tasks-check, go vet, golangci-lint, eslint, tsc) -> hijau. `make verify` penuh (e2e/test-web penuh) tidak dijalankan karena alasan butir 2.
+  4. Tes `TestPublicSiteNavFollowsModulesAndCashFlag`: `PUT /organization/modules/masjid {enabled:false}` lalu `GET /masjid/schedules` -> 404 `MODULE_DISABLED` (bukti lewat tes terintegrasi, bukan curl manual).
 - Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - Bentuk respons mengikuti kontrak OpenAPI (sumber kebenaran), bukan teks tugas: `nav:[{slug,title}]` (Beranda = slug ""), `enabled_modules`, `masjid_cash_public`, `pages:[{slug,title}]`; org-chart `{period_name, positions:[{id,title,sort_order,holders:[{full_name,photo_url:null}],children}]}`.
+  - Batas konten 50.000 karakter ditegakkan di service (kontrak mengizinkan 100.000); slug divalidasi `^[a-z0-9-]{2,60}$` + cadangan.
+  - `enabled_modules` tidak ada di body UpdateOrganizationSettings; modul diubah lewat `useToggleModule` (setModuleEnabled), keduanya menginvalidasi `getMe`.
+  - `useNumberingPreview`: nilai awal langsung dipratinjau, perubahan berikutnya didebounce 400 ms.
+- Perubahan di luar Kepemilikan (file, alasan): `apps/api/internal/app/server/server_test.go` (hapus "site" dari pendingTags, gofmt-rapi); `apps/api/internal/db/gen/site.sql.go` (hasil sqlc).
+- Yang gagal / belum selesai (wajib bila PARTIAL): -
