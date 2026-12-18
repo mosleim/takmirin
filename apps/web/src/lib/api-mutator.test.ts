@@ -39,6 +39,19 @@ describe('apiMutator', () => {
     expect((fetchMock.mock.calls[0][1].headers as Headers).has('Content-Type')).toBe(false)
   })
 
+  it('FormData: header multipart bawaan Orval dihapus agar boundary diisi browser', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { data: 1 }))
+    await apiMutator({
+      url: '/api/v1/x',
+      method: 'POST',
+      data: new FormData(),
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    const headers = fetchMock.mock.calls[0][1].headers as Headers
+    expect(headers.has('Content-Type')).toBe(false)
+    expect(headers.get('X-CSRF-Token')).toBe('abc')
+  })
+
   it('parse problem+json menjadi ApiError', async () => {
     fetchMock.mockResolvedValueOnce(
       json(
