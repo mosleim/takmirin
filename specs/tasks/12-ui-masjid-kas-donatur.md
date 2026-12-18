@@ -2,8 +2,8 @@
 id: 12-ui
 executor: claude-design
 butuh: [12-be, 10-ui, 11-ui]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 12-ui — MASJID: KAS, DONATUR, DONASI, LAPORAN — halaman web
 
@@ -41,9 +41,22 @@ Jangan mengubah path di luar daftar ini. Bila bug nyata di path milik tugas lain
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  - K1 `make test-web` -> 50 file / 353 tes hijau; `src/routes/kas/kas.test.tsx` (12 tes): format Rupiah, daftar + saldo berjalan + lencana Donasi tanpa ubah, filter di URL, MoneyInput 1.250.000 -> 1250000, role tanpa izin tulis, laporan + unduh blob, Ramadan 404, konfirmasi donasi + kwitansi, tab Rutin di URL, publik (saldo, tanpa nama) dan "Tidak tersedia".
+  - K2 `make shot ID=12-ui` (bendahara; /kas, /kas/laporan[?period=daily], /donatur, /donasi[?tab=menunggu|rutin], /p/al-hikmah/laporan-kas) 360x640 dan 1280x800 terang/gelap: 0 OVERFLOW; PNG diperiksa; tambahan peran ketua/anggota di `design/screens/12-ui-ketua`, `12-ui-anggota`; tangkapan alur `flow-*.png`. "+ Pemasukan"/"- Pengeluaran" di sticky bar bawah, nominal bertanda +/- (bukan hanya warna).
+  - Alur nyata Playwright (skrip sekali pakai, sudah dihapus): catat pemasukan/pengeluaran, donasi donatur + anonim, kwitansi KW-00xx diunduh, konfirmasi donasi, donasi rutin dibuat, laporan bulanan + PDF diunduh, tab Ramadan/Harian, halaman publik tanpa sesi tanpa nama donatur; konsol error: 0.
+  - U1 `make check` exit 0 (lint + typecheck + aturan); `make build` sukses.
 - Deviasi / keputusan konservatif yang diambil:
+  - Format Rupiah memakai `formatRupiah` bawaan (tanpa spasi) dibungkus `components/kas/money.ts` menjadi "Rp 1.250.000" (spasi tak-terputus) agar konsisten di semua halaman 12-ui; `lib/format.ts` tidak diubah.
+  - Matriks RBAC: `ketua` tidak punya `kas:write`/`donors:write`, jadi hanya melihat (tombol tulis disembunyikan lewat `useCan`); tulis hanya bendahara/super_admin.
+  - Total donasi per donatur dihitung klien dari donasi diterima hanya bila seluruhnya muat 100 baris (API tak punya agregat); selain itu diganti "-" agar tak keliru.
+  - API donasi tidak mendukung sort menurun; memakai urutan bawaan server.
+  - Rute tambahan `/donatur/:id` (detail + riwayat). Hapus donatur/donasi/rencana/transaksi lewat sheet + ConfirmDialog.
+  - Data dev: seed tidak menerapkan setting org (publik kas OFF, Ramadan kosong) pada reset ini; dipatch via API admin untuk bukti visual (bukan perubahan kode).
 - Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - `apps/web/src/hooks/useDonations.ts`: `useDownloadDonationReceipt` menerima `mode: 'download'` opsional (paksa unduh; bawaan tetap bagikan-bila-didukung) untuk tombol "Unduh kwitansi" terpisah dari "Bagikan".
+  - `apps/web/src/hooks/useCashAttachment.ts` (baru): hook unggah foto nota (`purpose: cash_attachment`) karena belum ada hook-nya.
+  - `design/screens/12-ui*`: bukti visual.
+- Yang gagal / belum selesai: tidak ada.

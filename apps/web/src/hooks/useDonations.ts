@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ApiError } from '@/lib/api-mutator'
-import { shareFileOrDownload } from '@/lib/download'
+import { downloadBlob, shareFileOrDownload } from '@/lib/download'
 import {
   downloadDonationReceipt,
   useCancelDonation,
@@ -54,12 +54,19 @@ export function useDonationMutations() {
   }
 }
 
-/** Ambil kwitansi PDF sebagai Blob lalu bagikan (Web Share) atau unduh. `receiptNo` hanya untuk nama berkas. */
+/**
+ * Ambil kwitansi PDF sebagai Blob lalu bagikan (Web Share) atau unduh. `receiptNo` hanya untuk nama berkas.
+ * `mode: 'download'` memaksa unduh langsung (tanpa lembar bagikan); bawaan 'share' = bagikan bila didukung, jika tidak unduh.
+ */
 export function useDownloadDonationReceipt() {
   return useMutation({
-    mutationFn: async (v: { id: string; receiptNo?: string | null }) => {
+    mutationFn: async (v: { id: string; receiptNo?: string | null; mode?: 'share' | 'download' }) => {
       const blob = await downloadDonationReceipt(v.id)
       const name = `kwitansi-${(v.receiptNo ?? v.id).replace(/[\s/]+/g, '-')}.pdf`
+      if (v.mode === 'download') {
+        downloadBlob(blob, name)
+        return 'downloaded' as const
+      }
       return shareFileOrDownload(blob, name, 'application/pdf')
     },
     onError: (e) => toast.error(errMsg(e)),
