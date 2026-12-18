@@ -11,6 +11,7 @@ import (
 
 // Notification isi satu notifikasi untuk satu user.
 type Notification struct {
+	ID     uuid.UUID // diisi Create (RETURNING id) sebelum OnCreate dipanggil
 	OrgID  uuid.UUID
 	UserID uuid.UUID
 	Type   string
@@ -29,8 +30,8 @@ func Create(ctx context.Context, tx pgx.Tx, n Notification) error {
 	if n.Link != "" {
 		link = &n.Link
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO notifications (org_id, user_id, type, title, body, link) VALUES ($1, $2, $3, $4, $5, $6)`,
-		n.OrgID, n.UserID, n.Type, n.Title, n.Body, link)
+	err := tx.QueryRow(ctx, `INSERT INTO notifications (org_id, user_id, type, title, body, link) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+		n.OrgID, n.UserID, n.Type, n.Title, n.Body, link).Scan(&n.ID)
 	if err != nil {
 		return fmt.Errorf("notify: insert: %w", err)
 	}

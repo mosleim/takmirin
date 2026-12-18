@@ -116,14 +116,14 @@ func TestModulesToggleAndDisabledOperation(t *testing.T) {
 	require.Equal(t, 200, r.Code, r.Body.String())
 	require.Contains(t, r.Body.String(), `"enabled":true`)
 
-	// operasi masjid (stub 501) saat modul ON ...
-	require.Equal(t, 501, admin.GET("/masjid/schedules").Code)
+	// operasi masjid saat modul ON ...
+	require.Equal(t, 200, admin.GET("/masjid/kajian").Code)
 	// ... lalu OFF -> 404 MODULE_DISABLED
 	require.Equal(t, 200, admin.PUT("/organization/modules/masjid", map[string]any{"enabled": false}).Code)
-	resp := admin.GET("/masjid/schedules")
+	resp := admin.GET("/masjid/kajian")
 	testutil.AssertProblem(t, resp, 404, "MODULE_DISABLED")
 	require.Equal(t, 200, admin.PUT("/organization/modules/masjid", map[string]any{"enabled": true}).Code)
-	require.Equal(t, 501, admin.GET("/masjid/schedules").Code)
+	require.Equal(t, 200, admin.GET("/masjid/kajian").Code)
 
 	testutil.AssertProblem(t, admin.PUT("/organization/modules/tidakada", map[string]any{"enabled": true}), 422, "VALIDATION_ERROR")
 }

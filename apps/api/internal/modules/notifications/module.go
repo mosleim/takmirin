@@ -1,10 +1,11 @@
-// Package notifications: stub kerangka (tugas 01). Diisi oleh tugas pemilik modul ini.
+// Package notifications: notifikasi in-app milik user dan langganan Web Push (VAPID).
 package notifications
 
 import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/takmirin/api/internal/app"
+	"github.com/takmirin/api/internal/modules/notifications/api"
 )
 
 // Module adalah modul notifications.
@@ -16,6 +17,11 @@ func New() *Module { return &Module{} }
 // Name nama tag modul.
 func (*Module) Name() string { return "notifications" }
 
-// Register memasang rute. Kosong sampai tag ini punya operasi di openapi.yaml.
-// Setelah ada: panggil api.HandlerWithOptions (paket hasil generate) di sini, jangan r.Get/r.Post manual.
-func (*Module) Register(_ chi.Router, _ *app.Deps) {}
+// Register memasang rute hasil generate. Panic bila konfigurasi VAPID tidak valid (gagal cepat saat start).
+func (*Module) Register(r chi.Router, d *app.Deps) {
+	svc, err := NewService(d)
+	if err != nil {
+		panic(err)
+	}
+	api.HandlerWithOptions(&Handler{svc: svc}, api.ChiServerOptions{BaseRouter: r, BaseURL: "/api/v1"})
+}

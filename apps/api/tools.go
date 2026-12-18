@@ -4,7 +4,6 @@
 package tools
 
 import (
-	_ "github.com/SherClockHolmes/webpush-go"
 	_ "github.com/chromedp/chromedp"
 	_ "github.com/disintegration/imaging"
 	_ "github.com/golang-jwt/jwt/v5"

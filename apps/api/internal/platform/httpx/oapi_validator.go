@@ -41,7 +41,8 @@ func init() {
 		}
 		return str, nil
 	})
-	for _, ct := range []string{"application/pdf", "image/png", "image/jpeg", "image/webp", "text/csv", "application/vnd.ms-excel"} {
+	for _, ct := range []string{"application/pdf", "image/png", "image/jpeg", "image/webp", "text/csv", "application/vnd.ms-excel",
+		"application/vnd.openxmlformats-officedocument.presentationml.presentation"} {
 		openapi3filter.RegisterBodyDecoder(ct, openapi3filter.FileBodyDecoder)
 	}
 }

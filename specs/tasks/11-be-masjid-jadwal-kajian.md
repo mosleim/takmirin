@@ -2,8 +2,8 @@
 id: 11-be
 executor: sonnet
 butuh: [04, 05-core, 06-be]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 11-be — MASJID: JADWAL, KAJIAN, NOTIFIKASI, WORKER, PUSH — backend + hooks
 
@@ -55,9 +55,28 @@ Aturan hook: tiap hook membungkus hook Orval dari `@/lib/api-generated` (hanya `
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti (perintah -> ringkasan hasil; satu baris per kriteria penerimaan):
+  1. `make test-api` (2x berturut-turut, lalu 2x lagi setelah perbaikan tes organization) -> semua paket `ok`. Mencakup: bentrok (a) slot sama & (b) petugas sama prayer berbeda beririsan -> 409 `SCHEDULE_CONFLICT` + `errors[].conflict_schedule_id`; imam+khatib sama pada prayer sama lolos; 20 request paralel slot sama -> tepat 1 x 201 + 19 x 409; swap menulis `masjid_schedule_changes`, mereset `h1_notified_at`, notifikasi ke petugas lama & baru, audit `swap`; job H-1 (jam palsu 15:59 -> 0 notifikasi, 16:00 -> tepat sekali, dijalankan berulang; jadwal 23:30 WIB masuk "besok", 00:30 WIB hari berikutnya tidak); modul OFF -> 404 `MODULE_DISABLED` (semua operasi schedule/kajian + publik); absensi sebelum acara -> 409 `INVALID_STATE`; RBAC (anggota baca saja); isolasi org; rekap bulan memakai zona org (23:30 WIB 31 Mar -> Maret, 00:30 WIB 1 Apr -> April); worker advisory lock (dua Runner -> satu eksekusi, deterministik lewat channel); push palsu: 410/404 -> langganan soft delete, 500 dipertahankan, rollback tidak mengirim; `TestRoutesMatchSpec` tanpa `schedule`/`kajian`/`notifications` di `pendingTags`.
+  2. `make test-web` -> 34 file / 202 tes lulus (hook schedules, kajian, notifications [polling 60 dtk + refetchOnWindowFocus], push [mock PushManager: unsupported/ios-needs-install/default/denied/granted, enable, disable], publik masjid).
+  3. `make check` -> check-rules ok, 23 tugas valid, go vet + golangci-lint + eslint + tsc bersih. `make generate-check` -> diff nol setelah berkas hasil generate dikomit.
+  4. Catatan keterbatasan push iOS (di bawah).
 - Deviasi / keputusan konservatif yang diambil:
+  - `worker` berbentuk `worker.New(pool, log)` -> `Runner.Register(Job)` / `Runner.Start(ctx)` / `Runner.RunOnce` (bukan fungsi paket global) agar tes tidak berbagi registri global; job H-1 dibangun `schedule.H1Job(d)` dan didaftarkan di `cmd/server/main.go`. Env `WORKER_ENABLED=false` membaca langsung di main.go.
+  - Pembersihan push: `push.Default(cfg, log)` = Service tunggal per proses (kunci VAPID sementara dibuat sekali di dev/test dengan peringatan; di luar dev/test tanpa `VAPID_*` -> start gagal/panic di `notifications.Register`). `Dispatcher.OnCreate` non-blocking (maks 16 bersamaan, timeout kirim 5 dtk) dan menunggu barisnya terlihat (commit) sebelum mengirim; rollback -> batal.
+  - `notify.Notification` mendapat field `ID` (RETURNING id) agar dispatcher dapat memverifikasi commit.
+  - `markNotificationRead`/`markAllNotificationsRead` tidak ditulis ke audit (status baca per-user, volume tinggi); subscribe/unsubscribe push diaudit.
+  - `listSchedules`: `from`/`to` wajib (422 bila kosong), rentang inklusif maks 62 hari. Update jadwal: petugas diganti sebagai pasangan (member_id, assignee_name) bila salah satunya dikirim; `topic`/`notes` kosong menghapus. Update kajian tidak dapat mengosongkan `ends_at`/`speaker_member_id` (null = tidak diubah).
+  - Poster: dinormalkan ulang (jpeg/png, maks 1280 px, EXIF dibuang; webp -> png), poster lama di-soft-delete. Materi pptx dikenali dari isi (zip berisi `[Content_Types].xml` + `ppt/presentation.xml`); materi tidak publik.
+  - Anggota tanpa akun user aktif tidak ditandai `h1_notified_at` (tidak ada yang diberi tahu).
 - Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - `apps/api/internal/app/server/server_test.go`: hapus `schedule`, `kajian`, `notifications` dari `pendingTags`.
+  - `apps/api/internal/platform/notify/notify.go`: field `ID` + RETURNING id.
+  - `apps/api/internal/platform/httpx/oapi_validator.go`: daftarkan dekoder berkas untuk MIME pptx (tanpa itu browser yang mengirim pptx ditolak 422 oleh validator multipart).
+  - `apps/api/internal/modules/organization/organization_test.go`: tes toggle modul memakai `/masjid/kajian` yang kini 200, bukan stub 501.
+  - `apps/api/tools.go`: entri `webpush-go` dihapus (kini diimpor kode nyata).
+  - Hasil generate sqlc (`apps/api/internal/db/gen/{schedule,kajian,notifications}.sql.go`).
+  - `sw.ts` tidak diubah (payload `{title, body, url}` sudah cocok).
+- Keterbatasan push di iOS (untuk dipindah `14-qa` ke `docs/OPERATIONS.md`): Web Push di iOS/iPadOS hanya bekerja pada iOS >= 16.4 dan hanya bila aplikasi dipasang ke Layar Utama (PWA standalone); di tab Safari biasa `PushManager` tidak tersedia, hook mengembalikan status `ios-needs-install`. Izin harus diminta lewat gestur pengguna. Langganan hilang bila PWA dihapus/izin dicabut (push service membalas 404/410 -> server soft-delete). Push membutuhkan HTTPS dan `VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT` tetap di produksi (kunci sementara dev berubah tiap restart). Pengiriman bersifat best-effort; notifikasi in-app tetap sumber kebenaran.
+- Yang gagal / belum selesai (wajib bila PARTIAL): tidak ada. `make verify` penuh (e2e) tidak dijalankan; e2e baru ada di 14-qa.

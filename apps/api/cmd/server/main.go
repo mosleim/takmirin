@@ -17,6 +17,9 @@ import (
 	"github.com/takmirin/api/internal/app"
 	"github.com/takmirin/api/internal/app/server"
 	"github.com/takmirin/api/internal/config"
+	"github.com/takmirin/api/internal/modules/schedule"
+	"github.com/takmirin/api/internal/platform/push"
+	"github.com/takmirin/api/internal/platform/worker"
 	"github.com/takmirin/api/internal/spec"
 )
 
@@ -58,6 +61,19 @@ func run(log zerolog.Logger) error {
 	handler, err := server.NewRouter(d)
 	if err != nil {
 		return err
+	}
+
+	sender, err := push.Default(cfg, log)
+	if err != nil {
+		return err
+	}
+	dispatcher := push.NewDispatcher(d.Q, sender, log)
+	dispatcher.Install()
+	defer dispatcher.Wait()
+	if os.Getenv("WORKER_ENABLED") != "false" {
+		runner := worker.New(pool, log)
+		runner.Register(schedule.H1Job(d))
+		go runner.Start(ctx)
 	}
 
 	srv := &http.Server{
