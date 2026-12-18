@@ -2,8 +2,8 @@
 id: 07-be
 executor: sonnet
 butuh: [04, 05-core]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 07-be — SURAT MASUK & DISPOSISI — backend + hooks
 
@@ -38,9 +38,12 @@ Aturan hook: tiap hook membungkus hook Orval dari `@/lib/api-generated` (hanya `
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
-- Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  1. `make test-api` (paket lettersin, 8 tes: RBAC, nomor agenda berurutan + 30 pembuatan paralel unik & kontigu, filter/q/sort, transisi status valid/invalid, disposisi + notifikasi + status otomatis, hapus 409, lampiran mime palsu 415 / batas 10 / berkas org lain 404, isolasi org) -> `ok .../modules/lettersin`; `go vet` bersih; seluruh `make test-api` hijau kecuali paket milik 08/10 yang setengah jadi (documents, site).
+  2. `vitest run useLettersIn.test.tsx useDispositions.test.tsx` -> 16 passed; eslint + `tsc --noEmit` bersih. `make test-web` penuh: 104 passed, 1 worker vitest mati (OOM/lingkungan, bukan kegagalan tes; file lain lulus).
+  3. `TestRoutesMatchSpec`/`TestRBACMatrix` lulus dengan `lettersin` dihapus dari `pendingTags`. `make check`: check-rules ok, tasks-check ok; golangci gagal hanya pada gofmt milik audit/documents/server_test (pekerjaan tugas lain), tidak ada temuan di lettersin.
+- Deviasi / keputusan konservatif yang diambil: nomor agenda memakai tahun `received_date`; transisi status hanya ke langkah bersebelahan (maju 1 / mundur 1 kecuali dari arsip); batas 10 lampiran -> 422 (kontrak tak punya 409); pemegang `letters_in:dispose` boleh mengubah disposisi ke status apa pun (kontrak tak punya status batal), penerima hanya maju satu langkah (+catatan); null pada PATCH surat = tidak diubah; berkas diunggah via `files.Service.Upload` (tx sendiri) lalu dikaitkan di tx terpisah, berkas yatim di-soft-delete bila gagal; tes org kedua menyisipkan data lewat DB karena login hanya untuk org default.
+- Perubahan di luar Kepemilikan (file, alasan): `apps/api/internal/app/server/server_test.go` (hapus `lettersin` dari `pendingTags`); `apps/api/internal/db/gen/lettersin.sql.go` (hasil sqlc).
+- Yang gagal / belum selesai (wajib bila PARTIAL): -

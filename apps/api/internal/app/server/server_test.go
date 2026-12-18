@@ -19,7 +19,7 @@ import (
 
 // pendingTags: tag yang belum diimplementasikan (balas 501). Perkecil daftar ini saat modul selesai.
 var pendingTags = map[string]bool{
-	"lettersin": true, "documents": true, "audit": true, "lettersout": true,
+	"documents": true, "audit": true, "lettersout": true,
 	"site": true, "schedule": true, "kajian": true, "notifications": true, "kas": true, "donors": true, "dashboard": true,
 }
 
