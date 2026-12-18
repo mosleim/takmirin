@@ -2,8 +2,8 @@
 id: 03
 executor: sonnet
 butuh: [01]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 03 — DATABASE (migrasi + sqlc + model data)
 
@@ -123,9 +123,20 @@ Aturan bentrok (service, bukan constraint): satu `member_id` tidak boleh punya d
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  1. `make migrate` (DB kosong) -> 9/u sukses; `make migrate-down` x9 -> 9/d sukses; `make migrate` lagi sukses. Otomatis: `TestMigrationsUpDownUp` (DB scratch, up/down/up, tabel+fungsi 0 setelah down) PASS.
+  2. `sqlc generate` sukses (query `HealthPing`, seluruh schema terbaca di models.go); `make generate-check` -> "ok (diff nol)".
+  3. `TestMigrationConstraints` PASS: audit_logs update/delete ditolak; dokumen terkunci menolak ubah file_sha256/delete/set deleted_at; periods aktif ganda 23505; letters_out.number_text ganda 23505 (juga setelah soft-delete); donations (plan_id,due_on) ganda 23505; amount=0 -> 23514 (donasi & kas).
+  4. `make check-rules` -> "check-rules: ok".
+  5. `TestMigrationColumns` (tabel-driven, 30 tabel, kolom persis sama, tanpa tabel lebih) PASS. `make test-api` hijau.
 - Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - Test migrasi memakai DB scratch (`CREATE DATABASE takmirin_mig_<ts>` dari TEST_DATABASE_URL) dan menjalankan berkas .sql langsung (tanpa dependensi golang-migrate) agar siklus down tidak mengganggu `takmirin_test`.
+  - `down` 000001 tidak men-drop ekstensi (dipakai bersama db-init).
+  - Tambahan di luar spek: fungsi `gen_verify_code()` (default `documents.verify_code`, 12 char base32), `documents_lock_guard()`, check kecil (slug, `ends_at >= starts_at`, `day_of_week 0-6`, `day_of_month 1-28`, `attendance_count >= 0`, `size_bytes >= 0`, `kop_lines <= 5`), index trigram tambahan (letters_out, documents, kajian, donors).
+  - Kolom teks opsional diberi default `''`/NOT NULL kecuali yang spek tulis `null`; tidak ada trigger TRUNCATE di audit_logs (agar pembersihan tes tidak terhalang).
+  - Trigger lock guard tidak melarang mengubah `locked_at` itu sendiri (hanya yang disebut spek).
+  - sqlc: `emit_json_tags: false` (sebelumnya true di skeleton 01), override uuid/timestamptz sesuai spek; query skeleton `Ping` diganti `HealthPing` (tidak ada pemakai Go).
+- Perubahan di luar Kepemilikan (file, alasan): tidak ada. (Komit hanya path milik 03.)
+- Yang gagal / belum selesai: -
