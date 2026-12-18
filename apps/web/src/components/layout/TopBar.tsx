@@ -36,7 +36,7 @@ export function TopBar({ title, userName, roleLabel, notificationCount = 0, onLo
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur">
       <div className="mx-auto flex h-(--size-top-bar) max-w-5xl items-center gap-2 px-4">
-        <Link to="/" className="mr-1 grid size-9 shrink-0 place-items-center rounded-md bg-primary text-lg font-bold text-on-primary lg:hidden" aria-label="Beranda">
+        <Link to="/" className="mr-1 grid size-11 shrink-0 place-items-center rounded-md bg-primary text-lg font-bold text-on-primary lg:hidden" aria-label="Beranda">
           T
         </Link>
         <p className="min-w-0 flex-1 truncate text-lg font-bold">{title}</p>
