@@ -18,9 +18,7 @@ import (
 )
 
 // pendingTags: tag yang belum diimplementasikan (balas 501). Perkecil daftar ini saat modul selesai.
-var pendingTags = map[string]bool{
-	"dashboard": true,
-}
+var pendingTags = map[string]bool{}
 
 type op struct {
 	method, path string

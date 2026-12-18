@@ -2,8 +2,8 @@
 id: 13-be
 executor: sonnet
 butuh: [04, 05-core, 06-be, 07-be, 08-be, 09-be, 10-be, 11-be, 12-be]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 13-be — DASHBOARD (backend) + SEED LENGKAP
 
@@ -56,9 +56,19 @@ Aturan hook: tiap hook membungkus hook Orval dari `@/lib/api-generated` (hanya `
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti (perintah -> ringkasan hasil):
+  1. `make test-api` (2x berturut-turut hijau, 28 paket ok): paket `dashboard` = tabel-driven 5 role x modul masjid ON/OFF (field tidak ada, bukan 0), isi blok (saldo kas, jendela 7 hari, 3 kajian, 10 aktivitas), `my_pending_signatures` hanya dokumen `signing` yang tiba giliran, `my_pending_dispositions` (pending+dibaca), 401 tanpa sesi, isolasi org; `TestRoutesMatchSpec` tidak lagi mengecualikan `dashboard` (`pendingTags` kosong). Semua query `dashboard.sql` memuat `org_id`.
+  2. `make reset-db` ~19 dtk (batas 60); seed dijalankan 2x lagi: hitungan baris semua tabel (termasuk audit_logs, files, refresh_tokens) identik (diff 0). Hitungan: users 5, periods 2, positions 12, anggota 40, surat masuk 8 (3 baru/1 diproses/2 didisposisi/1 selesai/1 arsip), disposisi 4, templat 3, surat keluar 6 (draft/review/signing/2 published/void; nomor 001..004 berurutan, 2 published punya dokumen `signed` + `signed_file_id`), dokumen upload 4, public_pages 3, jadwal 45 + 1 swap, kajian 8 (2 poster, 3 selesai berabsensi), donatur 12 (3 anonim), donasi 30 received + 4 pending, 2 rencana, kas 61 manual (termasuk saldo_awal) + 30 dari donasi, notifikasi tiap user >= 3 belum dibaca. Ringkasan akun, URL, kode verifikasi dokumen, dan nomor surat terakhir dicetak di akhir `make seed`.
+  3. `make test-web`: 42 file, 234 tes lulus; tes `useDashboard` (kunci Orval, tidak mengarang blok, refetch saat fokus, galat 403). `make check` hijau; `make generate-check` diff nol setelah commit (file generate baru `dashboard.sql.go` ikut dikomit). `make verify` penuh tidak dijalankan karena menyertakan e2e (14-qa); komponennya (check, spec-check, generate-check, test) dijalankan terpisah.
 - Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - Seed memakai router yang sama dengan produksi lewat panggilan HTTP in-process (httptest) dari `cmd/seed`, bukan memanggil service satu per satu: invarian (nomor, audit, TTD, kas, kwitansi) terjaga otomatis. Klien login malas, sehingga seed ulang tanpa perubahan tidak menulis apa pun (tidak ada login/audit baru). Tiap blok dilewati bila tabelnya sudah terisi; seed yang gagal di tengah dipulihkan dengan `make reset-db`.
+  - `my_pending_dispositions` bertipe integer di kontrak (bukan jumlah + 3 teratas); dihitung untuk semua role (endpoint `/dispositions/mine` berizin `authenticated`) dengan status `pending` dan `dibaca`.
+  - `upcoming_schedules` dibatasi 20 baris dalam jendela 7 hari (status `scheduled`); `assignee_name` = nama anggota, atau nama bebas.
+  - Nama akun bootstrap diganti nama realistis (ketua `H. Ahmad Fauzi`, dst.) dan ditautkan ke anggota 1-4; `short_name` organisasi `AHK` (dulu `MAH`), diterapkan juga pada DB lama lewat blok profil.
+  - Donasi "periode Ramadan": 6 donasi diterima pada Ramadan 2026 (rentang terisi) karena Ramadan 2027 masih di masa depan; kas manual juga memuat transaksi Ramadan 2026. Dokumen non-PDF = .docx buatan program (dikirim bertipe `application/octet-stream` karena validator OpenAPI menolak tipe docx pada bagian multipart).
+  - Sandi `Password123!` hanya untuk dev/QA; tidak ada kredensial produksi.
+- Perubahan di luar Kepemilikan (file, alasan): `apps/api/internal/app/server/server_test.go` (kosongkan `pendingTags`: `dashboard` sudah diimplementasikan); `specs/tasks/13-be-dashboard-seed.md` (laporan ini); `apps/api/internal/db/gen/dashboard.sql.go` (hasil generate sqlc dari `dashboard.sql`).
+- Yang gagal / belum selesai (wajib bila PARTIAL): tidak ada.
