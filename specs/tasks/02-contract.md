@@ -2,8 +2,8 @@
 id: 02
 executor: sonnet
 butuh: [01]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 02 — CONTRACT (openapi.yaml lengkap)
 
@@ -274,9 +274,22 @@ Enum kategori: masuk `infaq_jumat, donasi, zakat, wakaf, saldo_awal, lainnya`; k
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti:
+  1. `make spec-lint` -> "Your API description is valid"; `make spec-check` -> "check-spec: ok (153 operasi)". Tiga pelanggaran sengaja (salinan di tmp, sudah dihapus) gagal sesuai harapan: operationId duplikat -> "operationId duplikat: getUser"; x-permission ngawur -> "x-permission tidak dikenal: ngawur:perm"; x-module masjid dihapus -> "operasi masjid tanpa x-module: masjid".
+  2. Jumlah operasi = 153 (spec-check membandingkan dengan EXPECTED_OPS=153).
+  3. `make generate` sukses (18 paket api, hook Orval); `go build ./...` + `go vet ./...` OK; `pnpm --filter web build` (tsc + vite), `lint`, `test` (7 lulus) OK; `make generate-check` hijau setelah commit.
+  4. Hook ada di `apps/web/src/lib/api-generated/<tag>/`: mis. `useCreateLetterOut` (lettersout), `useGetCashSummary` (kas), `useListMembers` (members).
+  5. Skema contoh per tag mengikuti tugas 03 (snake_case, enum bernama); tidak ada `password_hash`, `storage_key`, `deleted_at`, `token_hash` di spec (grep).
 - Deviasi / keputusan konservatif yang diambil:
+  - `redocly.yaml`: rule `no-ambiguous-paths` dimatikan (`/public/files/{id}` vs `/public/{orgSlug}/...` memang disengaja).
+  - Semua respons array (termasuk `listModules`, `listDocumentSignatures`, `listSignerCandidates`, `getPublicKajian`) memakai `{data, meta}` + param page/limit/q/sort agar seragam dengan aturan "list wajib meta".
+  - `Member`: field sensitif opsional; `VerifyResult.valid=false` tetap 200; `refreshSession` mengembalikan `OkResult`; `logout`, `changePassword`, DELETE, `unsubscribePush` -> 204; `subscribePush` -> 201.
+  - Bentuk field turunan yang tidak dirinci di tugas (Me, DashboardData blok, CashReport, ScheduleRecap, MemberImportPreview, PublicSite, VerifyResult, dll.) dirancang konservatif; agent modul boleh menyesuaikan lewat perubahan kecil di kontrak.
+  - `scripts/check-spec.sh` menerima argumen path spec opsional (dipakai untuk uji negatif) dan env `EXPECTED_OPS`.
 - Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - `apps/api/go.mod`, `apps/api/go.sum`: `go get github.com/oapi-codegen/runtime@v1.1.1` + `go mod tidy` (kode generate membutuhkannya; dicatat di `docs/VERSIONS.md`).
+  - `apps/web/src/lib/api-mutator.ts`: tambah `responseType?` opsional di `MutatorConfig` (Orval memancarkannya untuk respons biner; tanpa ini `tsc` gagal).
+  - `docs/VERSIONS.md`: satu baris untuk dependensi runtime di atas.
+- Yang gagal / belum selesai (wajib bila PARTIAL): -

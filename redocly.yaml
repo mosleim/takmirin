@@ -5,3 +5,4 @@ rules:
   no-server-example.com: off
   operation-4xx-response: off
   no-unused-components: off
+  no-ambiguous-paths: off # /public/files/{id} vs /public/{orgSlug}/... disengaja (segmen berbeda)

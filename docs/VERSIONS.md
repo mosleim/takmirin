@@ -30,3 +30,4 @@ react 19.0.0 · react-dom 19.0.0 · react-router 7.1.1 · @tanstack/react-query 
 - **Port host dapat diubah** lewat `DB_HOST_PORT`, `API_HOST_PORT`, `WEB_HOST_PORT` di `.env` (default 5433/8080/5173) karena sering bentrok dengan proses lain di mesin dev.
 - **Nama project compose `takmirin-dev` / `takmirin-prod`** agar volume tidak bentrok dengan stack lain bernama `takmirin`.
 - **`-race`** di `scripts/go-test.sh` dilewati otomatis (dengan peringatan) bila ThreadSanitizer tidak didukung (arm64 dengan VMA 39-bit).
+- **oapi-codegen runtime v1.1.1** (`github.com/oapi-codegen/runtime`): dibutuhkan kode hasil generate paket `api` tiap tag (ditambah tugas 02 lewat `go get` + `go mod tidy`).

@@ -37,6 +37,8 @@ export interface MutatorConfig {
   data?: unknown
   headers?: Record<string, string>
   signal?: AbortSignal
+  /** Diisi Orval untuk respons biner; mutator sudah mengembalikan Blob untuk non-JSON. */
+  responseType?: 'blob' | 'json' | 'text'
 }
 
 const API_PREFIX = '/api/v1'

@@ -8,13 +8,8 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
-
-// FieldError defines model for FieldError.
-type FieldError struct {
-	Field   string `json:"field"`
-	Message string `json:"message"`
-}
 
 // Health defines model for Health.
 type Health struct {
@@ -23,15 +18,46 @@ type Health struct {
 	Version string `json:"version"`
 }
 
-// Problem defines model for Problem.
-type Problem struct {
-	Code      string        `json:"code"`
-	Detail    *string       `json:"detail,omitempty"`
-	Errors    *[]FieldError `json:"errors,omitempty"`
-	RequestId *string       `json:"request_id,omitempty"`
-	Status    int           `json:"status"`
-	Title     string        `json:"title"`
-	Type      string        `json:"type"`
+// HealthResponse defines model for HealthResponse.
+type HealthResponse struct {
+	Data Health `json:"data"`
+}
+
+// Position children hanya terisi bila query tree=true.
+type Position struct {
+	Children    *[]Position         `json:"children,omitempty"`
+	Description *string             `json:"description"`
+	Holders     []PositionHolder    `json:"holders"`
+	Id          openapi_types.UUID  `json:"id"`
+	ParentId    *openapi_types.UUID `json:"parent_id"`
+	PeriodId    openapi_types.UUID  `json:"period_id"`
+	SortOrder   int                 `json:"sort_order"`
+	Title       string              `json:"title"`
+}
+
+// PositionHolder defines model for PositionHolder.
+type PositionHolder struct {
+	AssignmentId openapi_types.UUID  `json:"assignment_id"`
+	EndDate      *openapi_types.Date `json:"end_date"`
+	FullName     string              `json:"full_name"`
+	MemberId     openapi_types.UUID  `json:"member_id"`
+	PhotoUrl     *string             `json:"photo_url"`
+	StartDate    openapi_types.Date  `json:"start_date"`
+}
+
+// PublicHolder defines model for PublicHolder.
+type PublicHolder struct {
+	FullName string  `json:"full_name"`
+	PhotoUrl *string `json:"photo_url"`
+}
+
+// PublicPosition Tanpa kontak pribadi.
+type PublicPosition struct {
+	Children  *[]PublicPosition  `json:"children,omitempty"`
+	Holders   []PublicHolder     `json:"holders"`
+	Id        openapi_types.UUID `json:"id"`
+	SortOrder int                `json:"sort_order"`
+	Title     string             `json:"title"`
 }
 
 // ServerInterface represents all server handlers.
