@@ -2,8 +2,8 @@
 id: 08-ui
 executor: claude-design
 butuh: [08-be, 05-ui]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 08-ui — DOKUMEN, TTD, AUDIT, VERIFIKASI — halaman web
 
@@ -52,9 +52,19 @@ Jangan mengubah path di luar daftar ini. Bila bug nyata di path milik tugas lain
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
+- Status akhir: DONE
+- Tanggal: 2026-12-18
 - Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
+  - K1 `make test-web` → 45 file / 283 tes hijau; `routes/dokumen/dokumen.test.tsx` mencakup kanvas TTD (PNG transparan, tanpa fillRect), panel profil (unggah PNG), alur sign/tolak dua sisi (giliran vs bukan giliran, tanpa tanda tangan), unggah + urut naik/turun + ConfirmDialog kunci, verifikasi sah/tidak sah/404, hash lokal via `lib/sha256.ts`, audit (filter URL + sheet detail), guard 403.
+  - K2 `make shot ID=08-ui` (360x640 & 1280x800, terang/gelap) untuk /dokumen, /dokumen/baru, /dokumen/:id (draf, menunggu TTD, selesai, ditolak), /profil, /audit, /verifikasi/{kode} (+ kode tak dikenal) → tanpa OVERFLOW; PNG di `design/screens/08-ui/` sudah dilihat. Alur nyata Playwright (skrip sekali pakai, sudah dihapus; mobile 360 dengan kanvas): ketua & bendahara menggambar TTD di /profil, unggah PDF, atur penandatangan (naik/turun), dialog kunci, TTD berjenjang oleh dua akun bergiliran sampai status Ditandatangani, tolak dengan alasan, audit + detail, verifikasi publik tanpa sesi + cek hash berkas cocok/tidak cocok; 0 galat konsol. Tangkapan `flow-*.png`.
+  - U1 `make check` (rules + tasks + lint + typecheck), `make test-web`, `make build` → hijau.
 - Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+  - Kontrak `VerifyResult` tidak memuat `original_sha256` (hanya `signed_sha256`); cek berkas lokal membandingkan dengan `signed_sha256`.
+  - Pratinjau PDF: `<iframe>` di md+, tombol "Buka PDF" di mobile; tidak ada pratinjau untuk non-PDF (hanya unduh). Chromium headless tidak merender PDF di iframe (kosong di tangkapan desktop).
+  - "FAB unggah" diwujudkan sebagai tombol di StickyActionBar (aturan U3).
+  - Panel TTD di /profil: tombol Hapus/Simpan ada di dalam kartu (halaman profil sudah memiliki bilah lengket untuk form nama).
+  - Cek hash lokal butuh `crypto.subtle` (konteks aman: HTTPS/localhost); di konteks tak aman tampil pesan agar memakai https.
+  - Guard rute: /dokumen & /dokumen/:id `documents:read`, /dokumen/baru `documents:write`, /audit `audit:read`.
+  - Warna: kertas tanda tangan selalu putih (`bg-white`, tinta `neutral-900`) agar PNG transparan terbaca di mode gelap; semua dari token.
+- Perubahan di luar Kepemilikan (file, alasan): `design/screens/08-ui/*` (bukti visual, sesuai protokol). Tidak ada hook/kontrak yang diubah.
+- Yang gagal / belum selesai (wajib bila PARTIAL): -
