@@ -66,6 +66,9 @@ func run(ctx context.Context) error {
 	if cfg.DatabaseURL == "" {
 		return errors.New("DATABASE_URL kosong")
 	}
+	if !cfg.IsDev() && os.Getenv("SEED_ALLOW_NON_DEV") != "1" {
+		return errors.New("seed berisi akun dev berkata sandi publik; ditolak saat APP_ENV bukan dev (set SEED_ALLOW_NON_DEV=1 bila sengaja)")
+	}
 	doc, err := spec.Load()
 	if err != nil {
 		return err
