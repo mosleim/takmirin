@@ -1,0 +1,13 @@
+/* Cetak rekap: sembunyikan cangkang aplikasi (bilah atas, navigasi, bilah aksi); hanya isi rekap yang tercetak. */
+@media print {
+  body.print-rekap header,
+  body.print-rekap aside,
+  body.print-rekap nav,
+  body.print-rekap [data-print-hide] {
+    display: none !important;
+  }
+  body.print-rekap main {
+    max-width: none;
+    padding: 0;
+  }
+}

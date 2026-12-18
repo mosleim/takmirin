@@ -2,8 +2,8 @@
 id: 11-ui
 executor: claude-design
 butuh: [11-be, 10-ui, 06-ui]
-status: TODO
-selesai:
+status: DONE
+selesai: 2026-12-18
 ---
 # 11-ui — MASJID: JADWAL, KAJIAN, NOTIFIKASI — halaman web
 
@@ -43,9 +43,21 @@ Jangan mengubah path di luar daftar ini. Bila bug nyata di path milik tugas lain
 
 ## Laporan akhir (diisi agent saat selesai)
 
-- Status akhir: <!-- DONE | PARTIAL; samakan dengan front-matter -->
-- Tanggal:
-- Bukti (perintah → ringkasan hasil; satu baris per kriteria penerimaan):
-- Deviasi / keputusan konservatif yang diambil:
-- Perubahan di luar Kepemilikan (file, alasan):
-- Yang gagal / belum selesai (wajib bila PARTIAL):
+- Status akhir: DONE
+- Tanggal: 2026-12-18
+- Bukti (perintah -> ringkasan hasil):
+  - K1 `make test-web` -> 341 tes lulus (2x berturut-turut). Tes baru `src/routes/jadwal/jadwal.test.tsx` (10): util zona WIB, agenda + navigasi bulan di URL (`?month=`), anggota tanpa tombol tambah, bentrok 409 inline + tautan + sheet swap terkirim, stepper absensi, panel push (mock `PushManager`: aktifkan -> `subscribePush`; ditolak; iOS belum dipasang; tak didukung), lonceng badge.
+  - K2 `make shot ID=11-ui` (/jadwal, ?view=rekap, /jadwal/kajian, /jadwal/kajian/:id, /notifikasi, /profil, /p/al-hikmah/jadwal, /p/al-hikmah/kajian, /p/al-hikmah; 360x640 dan 1280x800, terang+gelap) -> tanpa OVERFLOW; semua PNG dilihat dan diperbaiki (nama petugas membungkus, pesan bentrok digulirkan ke layar, absensi dinonaktifkan untuk kajian belum mulai). Tampilan role anggota: `design/screens/11-ui-anggota/`. Bukti alur: `design/screens/11-ui/flow-*.png`.
+  - K3 Push: (a) Chromium headless dev: `PushManager` ditiru (SW tidak aktif di dev), klik "Aktifkan notifikasi" -> POST /push/subscriptions berisi endpoint+keys+user_agent. (b) build produksi + `vite preview`, SW `sw.js` terdaftar, CDP `ServiceWorker.deliverPushMessage` -> handler `push` di `sw.ts` memanggil `showNotification` dengan `{title:'Pengingat jadwal', body:'Besok Anda bertugas sebagai Khatib Jumat', url:'/jadwal'}` (dicegat lewat `worker.evaluate`). Di headless `Notification.permission` bernilai denied sehingga tampilan sistem tidak bisa dibuktikan; status "diblokir" terbukti tampil benar.
+  - Alur nyata Playwright (360 px, admin@): buat jadwal (sukses) -> bentrok Khatib Jumat 25 Des (pesan + tautan `/jadwal?month=..&day=..&slot=..` + "Tukar petugas") -> swap sukses dan terlihat di agenda; kajian dibuat lalu absensi (kajian lampau) tersimpan; lonceng 3 -> 0 setelah "Tandai semua dibaca"; publik tanpa sesi: /p/al-hikmah/jadwal, /kajian, widget beranda, navigasi menu publik. Satu-satunya error konsol: 409 yang memang diuji.
+  - U1 `make check` hijau (check-rules ok, tasks-check ok, lint+typecheck); `make build` -> image web & api terbangun. `make verify` bagian e2e belum ada (14-qa).
+- Deviasi / keputusan konservatif:
+  - Aksi "Tambah jadwal/kajian" memakai `StickyActionBar` (aturan keras), bukan FAB.
+  - Jam otomatis per waktu salat memakai tabel bawaan lokal (`components/jadwal/labels.ts`, sama dengan data seed) karena API tak menyediakan waktu salat.
+  - Opsi tukar pada bentrok = "Ganti petugas" jadwal yang bentrok (endpoint swap), petugas dari form diisi otomatis bila slot sama; untuk bentrok petugas-ganda form tetap terbuka.
+  - Daftar jadwal sebulan dibatasi 100 baris (maks API); bila lebih, tampil catatan agar memakai filter.
+  - Pemateri kajian berupa teks bebas (tanpa tautan ke anggota). Halaman publik memakai WIB (payload publik tak memuat zona waktu org).
+  - Absensi dinonaktifkan di UI untuk kajian belum dimulai (server menolak dengan INVALID_STATE).
+  - `TopBar`: `notificationCount` menjadi opsional; bila kosong lonceng membaca hook (komponen `NotificationBell`).
+- Perubahan di luar Kepemilikan: `apps/web/src/test/setup.ts` (`asyncUtilTimeout` 5 dtk) karena 3 tes (termasuk milik 06/10-ui) flaky pada suite penuh; `components/layout/TopBar.tsx` (lonceng hidup, diizinkan). Data dev kini berisi jadwal/kajian uji dari alur manual.
+- Yang gagal / belum selesai: tidak ada.

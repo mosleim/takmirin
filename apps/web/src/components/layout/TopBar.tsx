@@ -1,18 +1,20 @@
-import { Bell, LogOut, User } from 'lucide-react'
+import { LogOut, User } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { BellLink, NotificationBell } from '@/components/notifikasi/NotificationBell'
 import { Avatar } from '@/components/ui/Avatar'
 
 export interface TopBarProps {
   title: string
   userName: string
   roleLabel?: string
+  /** Override jumlah (tes/pratinjau); bila kosong lonceng membaca notifikasi belum dibaca dari server. */
   notificationCount?: number
   onLogout: () => void
 }
 
 /** Bilah atas: judul, lonceng notifikasi, menu profil. Tinggi 56 px. */
-export function TopBar({ title, userName, roleLabel, notificationCount = 0, onLogout }: TopBarProps) {
+export function TopBar({ title, userName, roleLabel, notificationCount, onLogout }: TopBarProps) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -40,18 +42,7 @@ export function TopBar({ title, userName, roleLabel, notificationCount = 0, onLo
           T
         </Link>
         <p className="min-w-0 flex-1 truncate text-lg font-bold">{title}</p>
-        <Link
-          to="/notifikasi"
-          aria-label={notificationCount > 0 ? `Notifikasi, ${notificationCount} belum dibaca` : 'Notifikasi'}
-          className="relative grid size-11 place-items-center rounded-full text-muted hover:bg-primary-soft"
-        >
-          <Bell aria-hidden className="size-6" />
-          {notificationCount > 0 && (
-            <span className="absolute top-1 right-1 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-xs leading-5 font-bold text-white tabular">
-              {notificationCount > 99 ? '99+' : notificationCount}
-            </span>
-          )}
-        </Link>
+        {notificationCount === undefined ? <NotificationBell /> : <BellLink count={notificationCount} />}
         <div ref={box} className="relative">
           <button
             type="button"
