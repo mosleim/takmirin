@@ -617,6 +617,7 @@ func (s *Service) Approve(ctx context.Context, c pauth.Claims, id uuid.UUID) (db
 		data, err := s.d.PDF.HTMLToPDF(ctx, html, pdf.Options{PageSize: "A4"})
 		if err != nil && ctx.Err() == nil {
 			// Chromium sesekali gagal start saat beban tinggi; satu kali coba ulang (masih di dalam transaksi, tanpa nomor bolong).
+			s.d.Log.Warn().Err(err).Str("letter_id", id.String()).Msg("lettersout: render PDF gagal, mencoba ulang sekali")
 			data, err = s.d.PDF.HTMLToPDF(ctx, html, pdf.Options{PageSize: "A4"})
 		}
 		if err != nil {
