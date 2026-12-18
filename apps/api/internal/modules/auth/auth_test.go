@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -156,4 +157,34 @@ func TestChangePassword(t *testing.T) {
 	require.Equal(t, 200, c1.POST("/auth/refresh", nil).Code, "sesi saat ini tetap hidup")
 	testutil.AssertProblem(t, c2.POST("/auth/refresh", nil), 401, "UNAUTHENTICATED")
 	require.Equal(t, 200, env.NewClient().POST("/auth/login", map[string]string{"email": u.Email, "password": "BaruBaru123"}).Code)
+}
+
+func TestRateLimitNotBypassedBySpoofedForwardedFor(t *testing.T) {
+	env := testutil.NewTestEnv(t) // TRUSTED_PROXY kosong: XFF diabaikan
+	u := env.CreateUser("anggota")
+	c := env.NewClient()
+	for i := 0; i < 5; i++ {
+		c.Header.Set("X-Forwarded-For", fmt.Sprintf("203.0.113.%d", i+1))
+		c.Header.Set("X-Real-IP", fmt.Sprintf("203.0.113.%d", i+50))
+		testutil.AssertProblem(t, c.POST("/auth/login", map[string]string{"email": u.Email, "password": "salah-salah"}), 401, "UNAUTHENTICATED")
+	}
+	for i := 5; i < 8; i++ {
+		c.Header.Set("X-Forwarded-For", fmt.Sprintf("203.0.113.%d", i+1))
+		testutil.AssertProblem(t, c.POST("/auth/login", map[string]string{"email": u.Email, "password": "salah-salah"}), 429, "RATE_LIMITED")
+	}
+}
+
+func TestForwardedForHonoredOnlyFromTrustedProxy(t *testing.T) {
+	env := testutil.NewTestEnv(t, testutil.WithTrustedProxy("192.0.2.0/24"))
+	u := env.CreateUser("anggota")
+	c := env.NewClient() // peer 192.0.2.1 = proxy tepercaya
+	for i := 0; i < 5; i++ {
+		c.Header.Set("X-Forwarded-For", "198.51.100.7")
+		testutil.AssertProblem(t, c.POST("/auth/login", map[string]string{"email": u.Email, "password": "salah-salah"}), 401, "UNAUTHENTICATED")
+	}
+	c.Header.Set("X-Forwarded-For", "198.51.100.7")
+	testutil.AssertProblem(t, c.POST("/auth/login", map[string]string{"email": u.Email, "password": u.Password}), 429, "RATE_LIMITED")
+	// klien berbeda di belakang proxy yang sama tidak terkena batas
+	c.Header.Set("X-Forwarded-For", "198.51.100.8")
+	require.Equal(t, 200, c.POST("/auth/login", map[string]string{"email": u.Email, "password": u.Password}).Code)
 }

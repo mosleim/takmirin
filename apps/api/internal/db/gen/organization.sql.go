@@ -172,6 +172,31 @@ func (q *Queries) GetOrganizationSettings(ctx context.Context, orgID uuid.UUID) 
 	return i, err
 }
 
+const getOrganizationSettingsForUpdate = `-- name: GetOrganizationSettingsForUpdate :one
+SELECT org_id, timezone, logo_file_id, kop_lines, kop_show_logo, letter_number_format, letter_number_scope, letter_number_reset, enabled_modules, ramadan_ranges, masjid_cash_public, public_site_enabled, updated_at FROM organization_settings WHERE org_id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetOrganizationSettingsForUpdate(ctx context.Context, orgID uuid.UUID) (OrganizationSetting, error) {
+	row := q.db.QueryRow(ctx, getOrganizationSettingsForUpdate, orgID)
+	var i OrganizationSetting
+	err := row.Scan(
+		&i.OrgID,
+		&i.Timezone,
+		&i.LogoFileID,
+		&i.KopLines,
+		&i.KopShowLogo,
+		&i.LetterNumberFormat,
+		&i.LetterNumberScope,
+		&i.LetterNumberReset,
+		&i.EnabledModules,
+		&i.RamadanRanges,
+		&i.MasjidCashPublic,
+		&i.PublicSiteEnabled,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const setEnabledModules = `-- name: SetEnabledModules :one
 UPDATE organization_settings SET enabled_modules = $1 WHERE org_id = $2
 RETURNING enabled_modules

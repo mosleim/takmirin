@@ -21,7 +21,9 @@ type Config struct {
 	VapidPublic    string
 	VapidPrivate   string
 	VapidSubject   string
-	Version        string
+	// TrustedProxy: daftar IP/CIDR (dipisah koma) proxy yang boleh dipercaya header X-Forwarded-For/X-Real-IP. Kosong = abaikan header.
+	TrustedProxy string
+	Version      string
 }
 
 // IsDev true bila APP_ENV kosong atau "dev".
@@ -41,6 +43,7 @@ func Load() (Config, error) {
 		VapidPublic:    os.Getenv("VAPID_PUBLIC_KEY"),
 		VapidPrivate:   os.Getenv("VAPID_PRIVATE_KEY"),
 		VapidSubject:   os.Getenv("VAPID_SUBJECT"),
+		TrustedProxy:   os.Getenv("TRUSTED_PROXY"),
 		Version:        "dev",
 	}
 	if v := os.Getenv("COOKIE_SECURE"); v != "" {

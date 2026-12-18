@@ -47,8 +47,11 @@ func (r repository) revokeTokens(ctx context.Context, orgID, id uuid.UUID) error
 	return r.q.RevokeUserRefreshTokens(ctx, db.RevokeUserRefreshTokensParams{OrgID: orgID, UserID: id})
 }
 
+// activeSuperAdmins mengunci baris super_admin aktif (FOR UPDATE) lalu menghitungnya, sehingga dua
+// transaksi yang sama-sama menurunkan/menghapus super_admin tidak dapat lolos bersamaan.
 func (r repository) activeSuperAdmins(ctx context.Context, orgID uuid.UUID) (int64, error) {
-	return r.q.CountActiveSuperAdmins(ctx, orgID)
+	ids, err := r.q.LockActiveSuperAdmins(ctx, orgID)
+	return int64(len(ids)), err
 }
 
 func (r repository) memberExists(ctx context.Context, orgID, id uuid.UUID) (bool, error) {

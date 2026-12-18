@@ -195,6 +195,32 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 	return items, nil
 }
 
+const lockActiveSuperAdmins = `-- name: LockActiveSuperAdmins :many
+SELECT id FROM users
+WHERE org_id = $1 AND role = 'super_admin' AND is_active AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) LockActiveSuperAdmins(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockActiveSuperAdmins, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const memberExists = `-- name: MemberExists :one
 SELECT EXISTS (SELECT 1 FROM members WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL)
 `

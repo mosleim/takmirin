@@ -52,3 +52,6 @@ SELECT enabled_modules FROM organization_settings WHERE org_id = $1;
 -- name: SetEnabledModules :one
 UPDATE organization_settings SET enabled_modules = @enabled_modules WHERE org_id = @org_id
 RETURNING enabled_modules;
+
+-- name: GetOrganizationSettingsForUpdate :one
+SELECT * FROM organization_settings WHERE org_id = $1 FOR UPDATE;

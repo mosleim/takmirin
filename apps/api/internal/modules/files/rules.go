@@ -38,7 +38,7 @@ type purposeRule struct {
 var rules = map[string]purposeRule{
 	"logo":              {true, "org:write", "", imageMimes, 1 << 20, true},
 	"signature":         {true, "documents:sign", ownerOnly, []string{mimePNG}, 300 << 10, false},
-	"member_photo":      {true, "members:write", "members:read", imageMimes, 2 << 20, true},
+	"member_photo":      {true, "members:write", "members:read", imageMimes, 2 << 20, false},
 	"letter_attachment": {true, "letters_in:write", "letters_in:read", docMimes, 10 << 20, false},
 	"document":          {true, "documents:write", "documents:read", []string{mimePDF}, 20 << 20, false},
 	"poster":            {true, "kajian:write", "kajian:read", imageMimes, 5 << 20, true},

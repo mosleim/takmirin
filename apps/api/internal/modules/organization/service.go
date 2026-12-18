@@ -320,7 +320,7 @@ func (s *Service) SetModuleEnabled(ctx context.Context, orgID uuid.UUID, key str
 	}
 	err := s.d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		repo := repository{q}
-		st, err := repo.settings(ctx, orgID)
+		st, err := repo.settingsForUpdate(ctx, orgID)
 		if err != nil {
 			return err
 		}

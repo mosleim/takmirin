@@ -45,6 +45,9 @@ type Env struct {
 // Option mengubah konfigurasi tes.
 type Option func(*config.Config)
 
+// WithTrustedProxy mengatur TRUSTED_PROXY.
+func WithTrustedProxy(v string) Option { return func(c *config.Config) { c.TrustedProxy = v } }
+
 // WithCookieSecure mengatur COOKIE_SECURE.
 func WithCookieSecure(v bool) Option { return func(c *config.Config) { c.CookieSecure = v } }
 

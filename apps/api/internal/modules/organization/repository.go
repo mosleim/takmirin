@@ -34,3 +34,7 @@ func (r repository) setModules(ctx context.Context, orgID uuid.UUID, mods []stri
 func (r repository) file(ctx context.Context, orgID, id uuid.UUID) (db.File, error) {
 	return r.q.GetFile(ctx, db.GetFileParams{OrgID: orgID, ID: id})
 }
+
+func (r repository) settingsForUpdate(ctx context.Context, orgID uuid.UUID) (db.OrganizationSetting, error) {
+	return r.q.GetOrganizationSettingsForUpdate(ctx, orgID)
+}

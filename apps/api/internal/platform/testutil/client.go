@@ -21,12 +21,13 @@ import (
 type Client struct {
 	env     *Env
 	cookies map[string]*http.Cookie
-	IP      string // RemoteAddr (default 192.0.2.1)
+	IP      string      // RemoteAddr (default 192.0.2.1)
+	Header  http.Header // header tambahan pada setiap request (mis. X-Forwarded-For)
 }
 
 // NewClient klien tanpa sesi.
 func (e *Env) NewClient() *Client {
-	return &Client{env: e, cookies: map[string]*http.Cookie{}, IP: "192.0.2.1"}
+	return &Client{env: e, cookies: map[string]*http.Cookie{}, IP: "192.0.2.1", Header: http.Header{}}
 }
 
 // Response hasil request.
@@ -69,6 +70,9 @@ func (c *Client) send(req *http.Request) *Response {
 	}
 	if v := c.Cookie(auth.CookieCSRF); v != "" && req.Header.Get(auth.HeaderCSRF) == "" {
 		req.Header.Set(auth.HeaderCSRF, v)
+	}
+	for k, v := range c.Header {
+		req.Header[k] = v
 	}
 	req.RemoteAddr = c.IP + ":1234"
 	rec := httptest.NewRecorder()

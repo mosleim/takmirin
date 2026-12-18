@@ -30,7 +30,7 @@ func NewRouter(d *app.Deps) (http.Handler, error) {
 	}
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
+	r.Use(realIP(d.Cfg.TrustedProxy))
 	r.Use(requestLogger(d.Log))
 	r.Use(httpx.Recoverer(d.Log))
 	r.Use(middleware.Timeout(30 * time.Second))

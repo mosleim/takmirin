@@ -94,3 +94,14 @@ func TestCSVOwnerOnlyAndPublicFlag(t *testing.T) {
 	d.JSON(t, &df)
 	require.False(t, df.Data.IsPublic)
 }
+
+func TestMemberPhotoNeverPublic(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+	sek, _ := env.LoginAs("sekretaris")
+	r := sek.Multipart("POST", "/files", map[string]string{"purpose": "member_photo", "is_public": "true"}, "f.png", "image/png", []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"))
+	require.Equal(t, 201, r.Code, r.Body.String())
+	var f fileBody
+	r.JSON(t, &f)
+	require.False(t, f.Data.IsPublic)
+	testutil.AssertProblem(t, env.NewClient().GET("/public/files/"+f.Data.ID), 404, "NOT_FOUND")
+}

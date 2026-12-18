@@ -59,3 +59,8 @@ WHERE org_id = $1 AND role = 'super_admin' AND is_active AND deleted_at IS NULL;
 
 -- name: MemberExists :one
 SELECT EXISTS (SELECT 1 FROM members WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL);
+
+-- name: LockActiveSuperAdmins :many
+SELECT id FROM users
+WHERE org_id = $1 AND role = 'super_admin' AND is_active AND deleted_at IS NULL
+FOR UPDATE;
