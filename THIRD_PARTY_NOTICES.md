@@ -1,0 +1,276 @@
+# Pemberitahuan pihak ketiga
+
+Takmirin berlisensi AGPL-3.0-only (lihat [`LICENSE`](LICENSE)). Berkas ini mendaftar lisensi dependensi yang dibundel dalam image rilis, dihasilkan dari data nyata pada 2026-12-19 (Go: `go-licenses report ./cmd/server` pada `apps/api`; web: `pnpm --filter web licenses list --prod`). Daftar ini bukan pengganti teks lisensi masing-masing paket; hasilkan ulang bila dependensi berubah. Semua lisensi di bawah kompatibel dengan AGPL-3.0.
+
+## Backend (Go)
+
+### Apache-2.0 (6)
+- github.com/go-openapi/jsonpointer
+- github.com/go-openapi/swag
+- github.com/oapi-codegen/nethttp-middleware
+- github.com/oapi-codegen/runtime
+- github.com/pdfcpu/pdfcpu
+- gopkg.in/yaml.v2
+
+### BSD-2-Clause (1)
+- github.com/pkg/errors
+
+### BSD-3-Clause (12)
+- github.com/google/uuid
+- github.com/gorilla/css/scanner
+- github.com/gorilla/mux
+- github.com/hhrutter/lzw
+- github.com/hhrutter/tiff
+- github.com/microcosm-cc/bluemonday
+- golang.org/x/crypto
+- golang.org/x/image
+- golang.org/x/net/html
+- golang.org/x/sync/semaphore
+- golang.org/x/sys/unix
+- golang.org/x/text
+
+### MIT (32)
+- github.com/SherClockHolmes/webpush-go
+- github.com/apapsch/go-jsonmerge/v2
+- github.com/aymerick/douceur
+- github.com/chromedp/cdproto
+- github.com/chromedp/chromedp
+- github.com/chromedp/sysutil
+- github.com/disintegration/imaging
+- github.com/getkin/kin-openapi
+- github.com/go-chi/chi/v5
+- github.com/gobwas/httphead
+- github.com/gobwas/pool
+- github.com/gobwas/ws
+- github.com/golang-jwt/jwt/v5
+- github.com/golang-migrate/migrate/v4
+- github.com/invopop/yaml
+- github.com/jackc/pgerrcode
+- github.com/jackc/pgpassfile
+- github.com/jackc/pgservicefile
+- github.com/jackc/pgx/v5
+- github.com/jackc/puddle/v2
+- github.com/josharian/intern
+- github.com/mailru/easyjson
+- github.com/mattn/go-colorable
+- github.com/mattn/go-isatty
+- github.com/mattn/go-runewidth
+- github.com/mohae/deepcopy
+- github.com/perimeterx/marshmallow
+- github.com/rivo/uniseg
+- github.com/rs/zerolog
+- github.com/skip2/go-qrcode
+- go.uber.org/atomic
+- gopkg.in/yaml.v3
+
+### MPL-2.0 (2)
+- github.com/hashicorp/errwrap
+- github.com/hashicorp/go-multierror
+
+## Web (dependensi produksi, terbundel ke aplikasi)
+
+### BSD-2-Clause (1)
+- entities@8.1.0
+
+### ISC (4)
+- @ungap/structured-clone@1.4.0
+- idb@7.1.1
+- lucide-react@0.469.0
+- turbo-stream@2.4.0
+
+### MIT (188)
+- @hookform/resolvers@3.9.1
+- @popperjs/core@2.11.8
+- @remirror/core-constants@3.0.0
+- @tanstack/query-core@5.62.9
+- @tanstack/react-query@5.62.11
+- @tiptap/core@2.27.3
+- @tiptap/extension-blockquote@2.27.3
+- @tiptap/extension-bold@2.27.3
+- @tiptap/extension-bubble-menu@2.27.3
+- @tiptap/extension-bullet-list@2.27.3
+- @tiptap/extension-code-block@2.27.3
+- @tiptap/extension-code@2.27.3
+- @tiptap/extension-document@2.27.3
+- @tiptap/extension-dropcursor@2.27.3
+- @tiptap/extension-floating-menu@2.27.3
+- @tiptap/extension-gapcursor@2.27.3
+- @tiptap/extension-hard-break@2.27.3
+- @tiptap/extension-heading@2.27.3
+- @tiptap/extension-history@2.27.3
+- @tiptap/extension-horizontal-rule@2.27.3
+- @tiptap/extension-italic@2.27.3
+- @tiptap/extension-list-item@2.27.3
+- @tiptap/extension-ordered-list@2.27.3
+- @tiptap/extension-paragraph@2.27.3
+- @tiptap/extension-strike@2.27.3
+- @tiptap/extension-table-cell@2.11.5
+- @tiptap/extension-table-header@2.11.5
+- @tiptap/extension-table-row@2.11.5
+- @tiptap/extension-table@2.11.5
+- @tiptap/extension-text-align@2.11.5
+- @tiptap/extension-text-style@2.27.3
+- @tiptap/extension-text@2.27.3
+- @tiptap/extension-underline@2.11.5
+- @tiptap/pm@2.11.5
+- @tiptap/react@2.11.5
+- @tiptap/starter-kit@2.11.5
+- @types/cookie@0.6.0
+- @types/debug@4.1.13
+- @types/estree-jsx@1.0.5
+- @types/estree@1.0.11
+- @types/hast@3.0.5
+- @types/mdast@4.0.4
+- @types/ms@2.1.0
+- @types/react@19.0.2
+- @types/unist@2.0.11
+- @types/unist@3.0.3
+- @types/use-sync-external-store@0.0.6
+- bail@2.0.2
+- ccount@2.0.1
+- character-entities-html4@2.1.0
+- character-entities-legacy@3.0.0
+- character-entities@2.0.2
+- character-reference-invalid@2.0.1
+- clsx@2.1.1
+- comma-separated-tokens@2.0.3
+- cookie@1.1.1
+- crelt@1.0.7
+- csstype@3.2.4
+- debug@4.4.3
+- decode-named-character-reference@1.3.0
+- dequal@2.0.3
+- devlop@1.1.0
+- escape-string-regexp@4.0.0
+- escape-string-regexp@5.0.0
+- estree-util-is-identifier-name@3.0.0
+- extend@3.0.2
+- fast-deep-equal@3.1.3
+- hast-util-sanitize@5.0.2
+- hast-util-to-jsx-runtime@2.3.7
+- hast-util-whitespace@3.0.0
+- html-url-attributes@3.0.1
+- inline-style-parser@0.2.9
+- is-alphabetical@2.0.1
+- is-alphanumerical@2.0.1
+- is-decimal@2.0.1
+- is-hexadecimal@2.0.1
+- is-plain-obj@4.1.0
+- linkify-it@6.1.2
+- longest-streak@3.1.0
+- markdown-it@15.1.0
+- markdown-table@3.1.0
+- mdast-util-find-and-replace@3.0.5
+- mdast-util-from-markdown@2.1.0
+- mdast-util-gfm-autolink-literal@2.1.2
+- mdast-util-gfm-footnote@2.1.0
+- mdast-util-gfm-strikethrough@2.0.1
+- mdast-util-gfm-table@2.0.1
+- mdast-util-gfm-task-list-item@2.0.1
+- mdast-util-gfm@3.1.0
+- mdast-util-mdx-expression@2.0.1
+- mdast-util-mdx-jsx@3.2.2
+- mdast-util-mdxjs-esm@2.0.1
+- mdast-util-phrasing@4.1.0
+- mdast-util-to-hast@13.2.2
+- mdast-util-to-markdown@2.2.6
+- mdast-util-to-string@4.0.0
+- mdurl@2.1.0
+- micromark-core-commonmark@2.0.4
+- micromark-extension-gfm-autolink-literal@2.1.0
+- micromark-extension-gfm-footnote@2.1.0
+- micromark-extension-gfm-strikethrough@2.1.0
+- micromark-extension-gfm-table@2.1.2
+- micromark-extension-gfm-tagfilter@2.0.0
+- micromark-extension-gfm-task-list-item@2.1.0
+- micromark-extension-gfm@3.0.0
+- micromark-factory-destination@2.0.1
+- micromark-factory-label@2.0.1
+- micromark-factory-space@2.1.0
+- micromark-factory-title@2.0.1
+- micromark-factory-whitespace@2.0.1
+- micromark-util-character@2.1.1
+- micromark-util-chunked@2.0.1
+- micromark-util-classify-character@2.0.1
+- micromark-util-combine-extensions@2.0.1
+- micromark-util-decode-numeric-character-reference@2.0.2
+- micromark-util-decode-string@2.0.1
+- micromark-util-edit-map@1.0.0
+- micromark-util-encode@2.0.1
+- micromark-util-html-tag-name@2.0.1
+- micromark-util-normalize-identifier@2.0.1
+- micromark-util-resolve-all@2.0.1
+- micromark-util-sanitize-uri@2.0.1
+- micromark-util-subtokenize@2.1.0
+- micromark-util-symbol@2.0.1
+- micromark-util-types@2.0.3
+- micromark@4.0.3
+- ms@2.1.3
+- orderedmap@2.1.1
+- parse-entities@4.0.2
+- property-information@7.2.0
+- prosemirror-changeset@2.4.7
+- prosemirror-collab@1.3.1
+- prosemirror-commands@1.7.2
+- prosemirror-dropcursor@1.8.4
+- prosemirror-gapcursor@1.4.1
+- prosemirror-history@1.5.3
+- prosemirror-inputrules@1.7.0
+- prosemirror-keymap@1.2.3
+- prosemirror-markdown@1.14.3
+- prosemirror-menu@1.3.2
+- prosemirror-model@1.25.13
+- prosemirror-schema-basic@1.2.5
+- prosemirror-schema-list@1.6.1
+- prosemirror-state@1.4.4
+- prosemirror-tables@1.8.5
+- prosemirror-trailing-node@3.0.0
+- prosemirror-transform@1.13.0
+- prosemirror-view@1.44.4
+- punycode.js@2.3.1
+- react-dom@19.0.0
+- react-hook-form@7.54.2
+- react-markdown@9.0.3
+- react-router@7.1.1
+- react@19.0.0
+- rehype-sanitize@6.0.0
+- remark-gfm@4.0.0
+- remark-parse@11.0.0
+- remark-rehype@11.1.2
+- remark-stringify@11.0.0
+- rope-sequence@1.3.4
+- scheduler@0.25.0
+- set-cookie-parser@2.7.3
+- sonner@1.7.1
+- space-separated-tokens@2.0.2
+- stringify-entities@4.0.5
+- style-to-object@2.0.2
+- tailwind-merge@3.0.1
+- tippy.js@6.3.7
+- trim-lines@3.0.1
+- trough@2.2.0
+- uc.micro@3.0.0
+- unified@11.0.5
+- unist-util-is@6.0.1
+- unist-util-position@5.0.0
+- unist-util-stringify-position@4.0.0
+- unist-util-visit-parents@6.1.0
+- unist-util-visit@5.2.0
+- use-sync-external-store@1.7.0
+- vfile-message@4.0.4
+- vfile@6.0.3
+- w3c-keyname@2.2.8
+- workbox-core@7.3.0
+- workbox-expiration@7.3.0
+- workbox-precaching@7.3.0
+- workbox-routing@7.3.0
+- workbox-strategies@7.3.0
+- zod@3.24.1
+- zwitch@2.0.4
+
+### PSF-2.0 (1)
+- argparse@3.0.4
+
+## Aset di image Docker
+- Chromium dan pustaka sistem dari Debian bookworm (paket `chromium`; berbagai lisensi bebas, dengan teks di `/usr/share/doc/<paket>/copyright` dalam image).
+- Font `fonts-liberation` (SIL OFL 1.1) dan `fonts-noto-core` (SIL OFL 1.1), paket Debian.

@@ -1,5 +1,7 @@
 # Takmirin
 
+[![Lisensi: AGPL-3.0-only](https://img.shields.io/badge/lisensi-AGPL--3.0--only-blue.svg)](LICENSE) `SPDX-License-Identifier: AGPL-3.0-only`
+
 > **EN (ringkas):** Takmirin is a modular organization-management app (incoming/outgoing letters, documents with e-signatures, members/structure, public site, optional mosque module). It ships as **one Docker image** (Go API + built React PWA + Chromium for PDF) at `ghcr.io/mosleim/takmirin`; PostgreSQL is an external dependency (`DATABASE_URL`). See [Self-hosting](#self-hosting) below (Indonesian). UI and docs are in Indonesian.
 
 Aplikasi manajemen organisasi modular (surat masuk/keluar, dokumen & tanda tangan elektronik, struktur & anggota, website publik) dengan modul opsional **masjid** (jadwal imam/khatib, kajian, kas, donatur/donasi). Backend Go + frontend React PWA, mobile-first (360 px), UI berbahasa Indonesia.
@@ -137,6 +139,13 @@ Workflow `.github/workflows/release.yml` membangun image multi-arch, mendorongny
 - [`docs/VERSIONS.md`](docs/VERSIONS.md): versi dipin dan alasannya.
 - [`docs/samples/`](docs/samples/): contoh kwitansi donasi dan laporan kas bulanan (PDF hasil render).
 - [`specs/00-OVERVIEW.md`](specs/00-OVERVIEW.md): keputusan final, konvensi API, RBAC.
+
+## Lisensi
+Takmirin dirilis di bawah **GNU Affero General Public License v3.0 saja** (`AGPL-3.0-only`); teks lengkap ada di [`LICENSE`](LICENSE). Copyright (C) 2026 mosleim.
+
+Ringkas untuk self-hosting: Anda boleh memakai dan memodifikasi Takmirin untuk organisasi Anda. Bila Anda menawarkan versi yang dimodifikasi kepada pengguna lewat jaringan, lisensi mewajibkan Anda menyediakan kode sumber versi tersebut kepada pengguna itu, di bawah lisensi yang sama. Ini bukan nasihat hukum; syarat yang mengikat hanyalah teks `LICENSE`. Lisensi dependensi pihak ketiga: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+> **EN:** Licensed under the GNU AGPL v3.0 only (`AGPL-3.0-only`); see [`LICENSE`](LICENSE).
 
 ## Status proyek
 Semua tugas `01`-`14` selesai (`make tasks`). Ringkasan: 153 operasi OpenAPI berimplementasi penuh (tanpa stub), 18 modul backend (satu per tag OpenAPI), 14 fitur web, PWA dengan prompt pembaruan, seed lengkap, suite e2e Playwright (mobile + desktop). Risiko dan batasan yang diketahui ada di `docs/OPERATIONS.md` bagian "Batasan yang diketahui"; ringkasan akhir proyek di `specs/tasks/14-qa-e2e-docs.md` bagian "Laporan akhir".

@@ -32,6 +32,7 @@ ARG REVISION=unknown
 LABEL org.opencontainers.image.title="Takmirin" \
       org.opencontainers.image.description="Manajemen organisasi dan masjid (Go API + React PWA dalam satu image; Postgres eksternal)" \
       org.opencontainers.image.source="https://github.com/mosleim/takmirin" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 RUN apt-get update && apt-get install -y --no-install-recommends \
