@@ -10,7 +10,7 @@ GEN_PATHS := apps/api/internal/spec/openapi.yaml apps/api/internal/db/gen apps/w
 .DEFAULT_GOAL := help
 .PHONY: help dev up down logs psql generate generate-check migrate migrate-down migrate-new seed reset-db \
         test test-api test-web lint check check-rules spec-lint spec-check e2e build verify \
-        tasks tasks-next tasks-check shot tools-image
+        tasks tasks-next tasks-check shot tools-image image image-smoke
 
 .env:
 	cp .env.example .env
@@ -18,7 +18,7 @@ GEN_PATHS := apps/api/internal/spec/openapi.yaml apps/api/internal/db/gen apps/w
 
 help:
 	@echo "dev up down logs psql | generate generate-check | migrate migrate-down migrate-new name=x seed reset-db"
-	@echo "test test-api test-web | lint check spec-lint spec-check | build verify e2e"
+	@echo "test test-api test-web | lint check spec-lint spec-check | build verify e2e | image image-smoke"
 	@echo "tasks tasks-next tasks-check | shot ID=<id> PATHS=/a,/b [ROLE=admin] [VIEWPORTS=360x640,1280x800] [THEMES=light,dark]"
 
 ## ---- siklus hidup
@@ -121,8 +121,18 @@ e2e: .env
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test -c e2e/playwright.config.ts $(E2E_ARGS)
 	$(if $(E2E_ARGS),,$(TOOLS) e2e/check-pdfs.sh)
 
-build: .env
-	docker compose -f docker-compose.prod.yml build
+# Image tunggal (API + web + Chromium; tanpa DB). VERSION diisi ke health `version` dan label OCI.
+IMAGE   ?= takmirin:local
+VERSION ?= dev
+REVISION ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+image:
+	docker build -t $(IMAGE) --build-arg VERSION=$(VERSION) --build-arg REVISION=$(REVISION) .
+
+# Menjalankan image + Postgres dari docker-compose.prod.yml, lalu memeriksa health, SPA, header cache, bootstrap.
+image-smoke: image
+	scripts/smoke-image.sh $(IMAGE)
+
+build: image
 
 verify: check spec-check generate-check test e2e
 

@@ -20,8 +20,9 @@ const schema = z.object({
   password: z.string().min(1, 'Kata sandi wajib diisi'),
 })
 
-// Slug organisasi bawaan (DEFAULT_ORG_SLUG di .env.example); halaman publik tidak butuh login.
-const PUBLIC_SITE = '/p/al-hikmah'
+// Slug organisasi bawaan saat build (VITE_DEFAULT_ORG_SLUG); kosong = tautan situs publik disembunyikan (image generik).
+const DEFAULT_SLUG = (import.meta.env.VITE_DEFAULT_ORG_SLUG as string | undefined) ?? ''
+const PUBLIC_SITE = DEFAULT_SLUG ? `/p/${DEFAULT_SLUG}` : ''
 
 export function Component() {
   const [params] = useSearchParams()
@@ -105,13 +106,15 @@ export function Component() {
               </FormField>
             </form>
 
-            <Link
-              to={PUBLIC_SITE}
-              className="mt-5 flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-primary"
-            >
-              <Globe aria-hidden className="size-4" />
-              Lihat website publik
-            </Link>
+            {PUBLIC_SITE && (
+              <Link
+                to={PUBLIC_SITE}
+                className="mt-5 flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-primary"
+              >
+                <Globe aria-hidden className="size-4" />
+                Lihat website publik
+              </Link>
+            )}
           </Card>
 
           <StickyActionBar className="mt-auto lg:mt-6">

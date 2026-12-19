@@ -14,3 +14,27 @@ func TestLoad_JWTSecretRequiredOutsideDev(t *testing.T) {
 		t.Fatalf("dev tanpa JWT_SECRET harus lolos: %v", err)
 	}
 }
+
+func TestLoad_RejectsWeakOrPlaceholderSecretsInProduction(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	t.Setenv("APP_ENV", "production")
+	good := "0123456789abcdef0123456789abcdef"
+	for _, tc := range []struct{ name, jwt, vapid string }{
+		{"jwt pendek", "pendek", ""},
+		{"jwt placeholder", "GANTI-dengan-hasil-openssl-rand-hex-32", ""},
+		{"vapid placeholder", good, "GANTI-kunci"},
+	} {
+		t.Setenv("JWT_SECRET", tc.jwt)
+		t.Setenv("VAPID_PUBLIC_KEY", tc.vapid)
+		t.Setenv("VAPID_PRIVATE_KEY", tc.vapid)
+		if _, err := Load(); err == nil {
+			t.Fatalf("%s: harus ditolak", tc.name)
+		}
+	}
+	t.Setenv("JWT_SECRET", good)
+	t.Setenv("VAPID_PUBLIC_KEY", "")
+	t.Setenv("VAPID_PRIVATE_KEY", "")
+	if _, err := Load(); err != nil {
+		t.Fatalf("secret kuat harus lolos: %v", err)
+	}
+}

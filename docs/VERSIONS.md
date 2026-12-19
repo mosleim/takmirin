@@ -10,7 +10,8 @@ Sumber kebenaran: `apps/api/go.mod`, `pnpm-lock.yaml`, `docker/Dockerfile.tools`
 | pnpm | 9.15.0 | dipasang via `npm i -g`, bukan corepack |
 | PostgreSQL | `postgres:16-alpine` | ekstensi `citext btree_gist pgcrypto` |
 | Playwright (service `e2e`) | `mcr.microsoft.com/playwright:v1.49.1-jammy` + `playwright-core@1.49.1` | versi paket harus sama dengan image |
-| nginx (prod web) | `nginx:1.27-alpine` | |
+| Postgres (compose prod) | `postgres:16-alpine` | DB eksternal bagi image; nginx tidak dipakai lagi |
+| golang-migrate (library, di biner server) | `v4.18.1` | `server migrate` / `AUTO_MIGRATE` |
 
 ## Perkakas (image `takmirin/tools`)
 oapi-codegen v2.4.1 · sqlc v1.27.0 · golang-migrate v4.18.1 (tag `postgres`; `migrate -version` mencetak `dev` karena build `go install`) · golangci-lint v1.62.2 · yq v4.44.6 (mikefarah) · @redocly/cli 1.25.15 · sharp-cli 5.1.0 · air v1.61.5 (image api) · jq, poppler-utils, psql dari apt.

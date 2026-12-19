@@ -3,27 +3,30 @@
 Panduan menjalankan Takmirin di produksi. Untuk pengembangan lokal lihat `README.md`.
 
 ## 1. Variabel lingkungan
-Dibaca dari `.env` (dev: `docker-compose.yml`) atau berkas `ENV_FILE` (prod). Contoh siap pakai: `.env.example` (dev) dan `docs/samples/env.prod.example` (prod, hanya contoh).
+Dibaca dari `.env` (dev: `docker-compose.yml`) atau berkas `ENV_FILE` (prod: `docker-compose.prod.yml`, image tunggal `ghcr.io/mosleim/takmirin`). Contoh siap pakai: `.env.example` (dev) dan `docs/samples/env.prod.example` (prod, hanya contoh).
 
 | Variabel | Wajib di produksi | Keterangan |
 |---|---|---|
 | `APP_ENV` | ya (`production`) | `dev`/kosong = mode dev (kunci VAPID sementara, seed diizinkan); `test` untuk tes |
 | `DATABASE_URL` | ya | `postgres://user:sandi@db:5432/takmirin?sslmode=disable` |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | ya | untuk kontainer `db`; samakan dengan `DATABASE_URL` |
-| `JWT_SECRET` | ya | rahasia penandatangan JWT akses; acak, >= 32 byte (`openssl rand -hex 32`). Api menolak start bila kosong di luar dev |
+| `JWT_SECRET` | ya | rahasia penandatangan JWT akses; acak, >= 32 karakter (`openssl rand -hex 32`). App menolak start bila kosong, < 32 karakter, atau berisi placeholder (GANTI/CHANGE-ME/EXAMPLE) di luar dev/test |
 | `COOKIE_SECURE` | ya (`true`) | cookie `Secure`; wajib `true` di belakang HTTPS |
 | `PUBLIC_BASE_URL` | ya | URL publik `https://...` (dipakai tautan/QR verifikasi dan pembuat tautan) |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | **ya** | api **gagal start** di luar dev/test bila kosong. Lihat bagian 2 |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | **ya** | app **gagal start** di luar dev/test bila kosong atau berisi placeholder. Lihat bagian 2 |
 | `VAPID_SUBJECT` | disarankan | `mailto:` kontak admin untuk push service |
-| `TRUSTED_PROXY` | **ya** di belakang proxy | IP/CIDR (pisah koma) proxy yang boleh dipercaya header `X-Real-IP`/`X-Forwarded-For`. Di compose prod, nginx web adalah proxy: isi subnet jaringan Docker, mis. `172.16.0.0/12`. Kosong = header diabaikan sehingga semua klien tampak berasal dari IP nginx dan pembatas laju login (5 gagal/menit per IP+email) menjadi per-proxy, bukan per-klien |
+| `TRUSTED_PROXY` | **ya** di belakang proxy | IP/CIDR (pisah koma) proxy yang boleh dipercaya header `X-Real-IP`/`X-Forwarded-For`. Isi IP/CIDR reverse proxy Anda (Caddy/nginx/Traefik; di jaringan Docker mis. `172.16.0.0/12`); tanpa proxy biarkan kosong. Kosong di belakang proxy = semua klien tampak berasal dari IP proxy dan pembatas laju login (5 gagal/menit per IP+email) menjadi per-proxy, bukan per-klien |
 | `STORAGE_DIR` | tidak (`/data/storage`) | direktori berkas (volume `storage`) |
 | `CHROME_BIN` | tidak (`/usr/bin/chromium`) | Chromium untuk render PDF |
-| `DEFAULT_ORG_SLUG` | tidak (`al-hikmah`) | slug organisasi bawaan |
+| `DEFAULT_ORG_SLUG` | disarankan (`organisasi`) | slug organisasi yang dipakai login dan situs publik `/p/<slug>`; `bootstrap` membuat organisasi dengan slug ini |
+| `AUTO_MIGRATE` | tidak | `true` = terapkan migrasi saat start (kunci advisory Postgres; aman bila beberapa instans start bersamaan) |
+| `MIGRATIONS_DIR` / `WEB_DIR` | tidak | sudah diset di image (`/app/migrations`, `/app/web`); jangan ubah kecuali membangun image sendiri |
+| `BOOTSTRAP_ORG_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | hanya untuk `bootstrap` | opsional `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ORG_KIND` (`umum`\|`masjid`). Sandi >= 12 karakter; berikan lewat `run -e`, jangan simpan di `.env` |
 | `HTTP_ADDR` | tidak (`:8080`) | alamat dengar api |
 | `WORKER_ENABLED` | tidak | `false` mematikan worker (pengingat jadwal, donasi rutin) di proses ini |
 | `TZ` | tidak (`Asia/Jakarta`) | zona waktu proses; zona organisasi diatur di pengaturan |
-| `ENV_FILE`, `WEB_PORT` | tidak | hanya compose prod: berkas env dan port host web (default `.env`, `80`) |
-| `SEED_ALLOW_NON_DEV` | jangan | `make seed` / `cmd/seed` menolak jalan bila `APP_ENV` bukan `dev`; `=1` memaksa (akun demo berkata sandi publik: jangan di produksi) |
+| `ENV_FILE`, `APP_PORT`, `TAKMIRIN_TAG`, `TAKMIRIN_IMAGE` | tidak | hanya compose prod: berkas env (default `.env`), port host (`8080`), tag image (`latest`), nama image (`ghcr.io/mosleim/takmirin`) |
+| `SEED_ALLOW_NON_DEV` | jangan | hanya dev: `make seed` menolak jalan bila `APP_ENV` bukan `dev`. Biner seed tidak ikut image |
 
 ## 2. Kunci VAPID (Web Push)
 Satu pasangan kunci per deployment; **ganti kunci = semua langganan push lama tidak berlaku**. Buat dengan `openssl` (tersedia di image tools):
@@ -40,27 +43,28 @@ Salin kedua baris ke `.env` produksi (kunci publik 87 karakter, privat 43 karakt
 ### Catatan push di iOS
 Web Push di iOS/iPadOS hanya bekerja pada iOS >= 16.4 dan **hanya setelah aplikasi dipasang ke Layar Utama** (PWA standalone); di tab Safari biasa `PushManager` tidak tersedia dan aplikasi menampilkan petunjuk "Pasang aplikasi ke Layar Utama dulu". Izin harus diminta lewat gestur pengguna (tombol "Aktifkan notifikasi"). Langganan hilang bila PWA dihapus atau izin dicabut (push service membalas 404/410 sehingga server menghapus langganan itu). Push membutuhkan HTTPS. Pengiriman bersifat best-effort; notifikasi in-app (tabel `notifications`) tetap sumber kebenaran.
 
-## 3. Menjalankan produksi
-Arsitektur: `web` (nginx, statis + proxy `/api/` ke `api`), `api` (Go + Chromium), `db` (PostgreSQL 16), volume `pgdata` dan `storage`. TLS **tidak** diakhiri di compose: taruh reverse proxy TLS (Caddy, nginx, Traefik, Cloudflare Tunnel) di depan port `WEB_PORT`.
+## 3. Menjalankan produksi (image tunggal)
+Arsitektur: satu image `ghcr.io/mosleim/takmirin` (`app`: Go API + aset web + Chromium; pekerja latar satu proses, `WORKER_ENABLED`) dan Postgres (`db`, **di luar image**; di compose memakai `postgres:16-alpine` dengan volume `pgdata`; berkas di volume `storage`). Tanpa nginx. TLS **tidak** diakhiri aplikasi: taruh reverse proxy (Caddy, nginx, Traefik, Cloudflare Tunnel) di depan `APP_PORT` bila perlu HTTPS (cookie `Secure` dan push butuh HTTPS).
 
 ```bash
-cp docs/samples/env.prod.example .env      # ubah semua nilai GANTI, APP_ENV=production, COOKIE_SECURE=true
-make build                                  # = docker compose -f docker-compose.prod.yml build
+cp docs/samples/env.prod.example .env      # ganti semua GANTI-..., APP_ENV=production, COOKIE_SECURE=true
+export TAKMIRIN_TAG=1.0.0                  # pin versi
 docker compose -f docker-compose.prod.yml up -d
 ```
-Ringkasan tindakan awal:
-1. **Migrasi** (compose prod tidak menjalankan migrasi sendiri; sebelum dimigrasi worker mencatat galat "relation ... does not exist" dan login belum bisa; terverifikasi pada uji asap 14-qa). Dari repo, dengan image tools menuju jaringan prod:
+1. **Migrasi**: `AUTO_MIGRATE=true` (contoh env) menerapkannya saat start. Manual: `docker compose -f docker-compose.prod.yml run --rm app migrate`. Biner membaca `/app/migrations` (disalin dari `packages/db/migrations` saat build); tabel versi `schema_migrations` sama dengan `make migrate` di dev.
+2. **Organisasi dan admin pertama**: seed demo tidak ada di image. Jalankan sekali:
    ```bash
-   docker compose --profile tools build tools
-   docker run --rm --network takmirin-prod_default -v "$PWD":/workspace -w /workspace \
-     -e DATABASE_URL="postgres://USER:SANDI@db:5432/takmirin?sslmode=disable" takmirin/tools:latest \
-     scripts/migrate.sh DATABASE_URL up
+   docker compose -f docker-compose.prod.yml run --rm -e BOOTSTRAP_ORG_NAME="Nama Org" \
+     -e BOOTSTRAP_ADMIN_EMAIL=admin@contoh.org -e BOOTSTRAP_ADMIN_PASSWORD='sandi-minimal-12-karakter' app bootstrap
    ```
-2. **Organisasi pertama**: `make seed` **tidak** boleh dipakai di produksi (akun demo berkata sandi publik). Buat organisasi/pengguna awal lewat SQL (`organizations`, `organization_settings`, `users` dengan hash Argon2id) atau jalankan seed sekali di lingkungan staging lalu ubah sandi; setelah itu kelola pengguna lewat menu Pengguna.
-3. **Reverse proxy** (contoh Caddy): `takmirin.example.org { reverse_proxy 127.0.0.1:8081 }`. Teruskan `X-Forwarded-For`/`X-Forwarded-Proto`; set `TRUSTED_PROXY` ke subnet yang memuat alamat nginx web **dan** sumber proxy bila api terjangkau langsung dari proxy tersebut. Nginx web sudah menyetel `sw.js` dan `manifest.webmanifest` `Cache-Control: no-cache` serta `/assets/` immutable; jangan menimpa header itu di proxy depan (service worker tidak akan memperbarui diri).
-4. **Uji asap**: `curl -s http://127.0.0.1:$WEB_PORT/api/v1/health` -> `{"data":{"db":"ok",...}}`; `/login` terbuka; `curl -sI .../sw.js | grep -i cache-control` -> `no-cache`.
+   Membuat organisasi (slug = `DEFAULT_ORG_SLUG`) dan satu `super_admin` dalam satu transaksi dengan catatan audit; **hanya bila tabel `users` kosong** (kedua kali = no-op). Sandi tidak dicatat di log. Setelah masuk, ganti sandi dan buat pengguna lain lewat menu Pengguna.
+3. **Reverse proxy** (contoh Caddy): `takmirin.example.org { reverse_proxy 127.0.0.1:8080 }`. Set `TRUSTED_PROXY` ke IP/CIDR proxy (alamat sumber koneksi proxy ke kontainer; di Docker biasanya subnet bridge, mis. `172.16.0.0/12`). Aplikasi sendiri menyetel `Cache-Control: no-cache` untuk `index.html`, `sw.js`, `manifest.webmanifest`, `offline.html` dan `immutable` untuk `/assets/*`; jangan menimpa header itu di proxy (service worker tidak akan memperbarui diri).
+4. **Uji asap**: `curl -s http://127.0.0.1:8080/api/v1/health` -> `{"data":{"db":"ok",...,"version":"<tag>"}}`; `/login` terbuka; `curl -sI .../sw.js | grep -i cache-control` -> `no-cache`. Dari repo: `make image-smoke` menjalankan semuanya terhadap image lokal + Postgres.
 
-Pembaruan versi: `git pull && make build && docker compose -f docker-compose.prod.yml up -d` lalu jalankan migrasi (langkah 1). Pengguna menerima toast "Versi baru tersedia" di PWA; tidak ada reload otomatis.
+Pembaruan versi: ubah `TAKMIRIN_TAG`, `docker compose -f docker-compose.prod.yml pull && ... up -d` (cadangkan DB dulu; migrasi hanya maju, rollback = tag lama + pulihkan cadangan). Pengguna menerima toast "Versi baru tersedia" di PWA; tidak ada reload otomatis. Healthcheck kontainer memakai `server healthcheck` (GET `/api/v1/health`).
+
+### Rilis (maintainer)
+`git tag v1.2.3 && git push origin v1.2.3` memicu `.github/workflows/release.yml`: build multi-arch (amd64+arm64), push ke GHCR (`1.2.3`, `1.2`, `1`, `latest`; pra-rilis hanya tag penuh), lalu GitHub Release dengan catatan otomatis. Hanya `GITHUB_TOKEN` (job image: `packages: write`; job release: `contents: write`). Sekali setelah rilis pertama, ubah visibilitas paket ke **Public** (Package settings) agar dapat ditarik tanpa login. CI (`ci.yml`) pada push/PR ke `main` menjalankan `make check` dan `make image-smoke` tanpa secret. Disarankan: proteksi tag `v*` (Settings > Rules) agar hanya maintainer dapat membuatnya.
 
 ## 4. Backup dan pemulihan
 Dua hal yang harus dicadangkan bersama: basis data **dan** volume berkas (PDF surat, TTD, lampiran). Simpan keduanya dari saat yang sama.
@@ -68,10 +72,10 @@ Dua hal yang harus dicadangkan bersama: basis data **dan** volume berkas (PDF su
 # DB
 docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > takmirin-$(date +%F).dump
 # Volume storage
-docker run --rm -v takmirin-prod_storage:/data -v "$PWD":/backup alpine tar czf /backup/storage-$(date +%F).tgz -C /data .
+docker run --rm -v takmirin_storage:/data -v "$PWD":/backup alpine tar czf /backup/storage-$(date +%F).tgz -C /data .
 # Pulihkan
 docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < takmirin-YYYY-MM-DD.dump
-docker run --rm -v takmirin-prod_storage:/data -v "$PWD":/backup alpine tar xzf /backup/storage-YYYY-MM-DD.tgz -C /data
+docker run --rm -v takmirin_storage:/data -v "$PWD":/backup alpine tar xzf /backup/storage-YYYY-MM-DD.tgz -C /data
 ```
 Jadwalkan harian (cron) dan uji pemulihan berkala di mesin lain. Hash berkas (`file_sha256`/`signed_sha256`) pada tabel `documents` memungkinkan memeriksa bahwa berkas hasil pulih utuh.
 

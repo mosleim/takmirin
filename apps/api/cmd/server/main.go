@@ -4,6 +4,8 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -19,7 +21,10 @@ import (
 	"github.com/takmirin/api/internal/config"
 	"github.com/takmirin/api/internal/modules/donors"
 	"github.com/takmirin/api/internal/modules/schedule"
+	"github.com/takmirin/api/internal/platform/bootstrap"
+	"github.com/takmirin/api/internal/platform/migrate"
 	"github.com/takmirin/api/internal/platform/push"
+	"github.com/takmirin/api/internal/platform/webui"
 	"github.com/takmirin/api/internal/platform/worker"
 	"github.com/takmirin/api/internal/spec"
 )
@@ -27,11 +32,100 @@ import (
 // version diisi lewat -ldflags "-X main.version=<git sha>".
 var version = "dev"
 
+// Subcommand: (kosong)/serve = jalankan server; migrate = terapkan migrasi; bootstrap = buat org + super_admin
+// pertama (hanya bila belum ada pengguna); healthcheck = untuk HEALTHCHECK Docker.
 func main() {
 	log := zerolog.New(os.Stdout).With().Timestamp().Logger()
-	if err := run(log); err != nil {
-		log.Fatal().Err(err).Msg("server berhenti dengan error")
+	cmd := "serve"
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
 	}
+	var err error
+	switch cmd {
+	case "serve":
+		err = run(log)
+	case "migrate":
+		err = runMigrate(log)
+	case "bootstrap":
+		err = runBootstrap(log)
+	case "healthcheck":
+		err = runHealthcheck()
+	default:
+		err = fmt.Errorf("subcommand tidak dikenal %q (serve|migrate|bootstrap|healthcheck)", cmd)
+	}
+	if err != nil {
+		log.Fatal().Err(err).Str("cmd", cmd).Msg("berhenti dengan error")
+	}
+}
+
+func migrationsDir() string {
+	if v := os.Getenv("MIGRATIONS_DIR"); v != "" {
+		return v
+	}
+	return "/app/migrations"
+}
+
+func runMigrate(log zerolog.Logger) error {
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		return errors.New("DATABASE_URL wajib diisi")
+	}
+	if err := migrate.Up(migrationsDir(), url); err != nil {
+		return err
+	}
+	log.Info().Msg("migrasi selesai")
+	return nil
+}
+
+// runBootstrap membaca BOOTSTRAP_* dari env; sandi tidak dicatat. No-op bila sudah ada pengguna.
+func runBootstrap(log zerolog.Logger) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	pool, err := pgxpool.New(context.Background(), cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	created, err := bootstrap.Run(context.Background(), pool, bootstrap.Params{
+		OrgName:  os.Getenv("BOOTSTRAP_ORG_NAME"),
+		OrgSlug:  cfg.DefaultOrgSlug,
+		OrgKind:  os.Getenv("BOOTSTRAP_ORG_KIND"),
+		Email:    os.Getenv("BOOTSTRAP_ADMIN_EMAIL"),
+		FullName: os.Getenv("BOOTSTRAP_ADMIN_NAME"),
+		Password: os.Getenv("BOOTSTRAP_ADMIN_PASSWORD"),
+	})
+	if err != nil {
+		return err
+	}
+	if created {
+		log.Info().Msg("bootstrap selesai: organisasi dan super_admin pertama dibuat; ganti sandi setelah login")
+	} else {
+		log.Info().Msg("bootstrap dilewati: sudah ada pengguna")
+	}
+	return nil
+}
+
+func runHealthcheck() error {
+	addr := os.Getenv("HTTP_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return err
+	}
+	c := http.Client{Timeout: 4 * time.Second}
+	resp, err := c.Get("http://127.0.0.1:" + port + "/api/v1/health")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("health status %d", resp.StatusCode)
+	}
+	return nil
 }
 
 func run(log zerolog.Logger) error {
@@ -55,6 +149,13 @@ func run(log zerolog.Logger) error {
 	}
 	defer pool.Close()
 
+	if os.Getenv("AUTO_MIGRATE") == "true" {
+		if err := migrate.Up(migrationsDir(), cfg.DatabaseURL); err != nil {
+			return err
+		}
+		log.Info().Msg("auto-migrate selesai")
+	}
+
 	d, err := app.NewDeps(cfg, pool, log, doc)
 	if err != nil {
 		return err
@@ -62,6 +163,9 @@ func run(log zerolog.Logger) error {
 	handler, err := server.NewRouter(d)
 	if err != nil {
 		return err
+	}
+	if dir := os.Getenv("WEB_DIR"); dir != "" { // image tunggal: API + aset web; dev memakai Vite sehingga kosong
+		handler = webui.Mux(handler, dir)
 	}
 
 	sender, err := push.Default(cfg, log)

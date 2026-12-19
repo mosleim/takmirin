@@ -1,11 +1,13 @@
 # Takmirin
 
+> **EN (ringkas):** Takmirin is a modular organization-management app (incoming/outgoing letters, documents with e-signatures, members/structure, public site, optional mosque module). It ships as **one Docker image** (Go API + built React PWA + Chromium for PDF) at `ghcr.io/mosleim/takmirin`; PostgreSQL is an external dependency (`DATABASE_URL`). See [Self-hosting](#self-hosting) below (Indonesian). UI and docs are in Indonesian.
+
 Aplikasi manajemen organisasi modular (surat masuk/keluar, dokumen & tanda tangan elektronik, struktur & anggota, website publik) dengan modul opsional **masjid** (jadwal imam/khatib, kajian, kas, donatur/donasi). Backend Go + frontend React PWA, mobile-first (360 px), UI berbahasa Indonesia.
 
 ## Prasyarat
 Hanya **Docker** (dengan plugin `compose`) dan **make**. Semua perintah (build, tes, generate, e2e) berjalan di dalam kontainer; jangan memasang Go/Node di host.
 
-## Mulai cepat
+## Mulai cepat (pengembangan)
 ```bash
 cp .env.example .env        # dibuat otomatis oleh make bila belum ada; ubah *_HOST_PORT bila port bentrok
 make dev                    # db + migrasi + api (:8080) + web (:5173), hot reload
@@ -38,7 +40,7 @@ Halaman publik: `/p/al-hikmah` (jadwal, kajian, struktur, laporan kas `/p/al-hik
 | `make lint` / `spec-lint` / `spec-check` | go vet + golangci-lint + eslint + tsc / redocly / konsistensi spek |
 | `make e2e` | suite Playwright penuh (mereset DB dev); `E2E_ARGS="--project=desktop tests/pwa.spec.ts"` untuk sebagian |
 | `make verify` | `check` + `spec-check` + `generate-check` + `test` + `e2e` |
-| `make build` | membangun image produksi (`docker-compose.prod.yml`) |
+| `make image` / `image-smoke` / `build` | membangun image tunggal `takmirin:local` / + uji asap dengan Postgres / alias `image` |
 | `make psql` / `shot ID=<id> PATHS=/a,/b` | shell DB / tangkapan layar bukti visual |
 | `make tasks` / `tasks-next` / `tasks-check` | antrean tugas agent (`specs/tasks/`) |
 
@@ -49,12 +51,82 @@ apps/web            React + Vite PWA (src/routes/<fitur>, src/hooks, src/lib/api
 packages/openapi    openapi.yaml - satu-satunya kontrak API (153 operasi)
 packages/db         migrations/, queries/ (sqlc), sqlc.yaml
 e2e                 Playwright (tests/, support/, fixtures/)
-docker/             Dockerfile.tools, nginx.conf, db-init
+Dockerfile          image tunggal (API + web + Chromium); docker-compose.prod.yml = app + Postgres
+docker/             Dockerfile.tools, db-init (dev)
+.github/workflows   ci.yml (check + uji asap image), release.yml (tag vX.Y.Z -> GHCR + GitHub Release)
 docs/               ARCHITECTURE.md, OPERATIONS.md, VERSIONS.md, samples/ (PDF contoh)
 scripts/            check-rules.sh, gen-*.sh, tasks.sh, shot.mjs
 specs/              00-OVERVIEW.md (keputusan final) + tasks/ (satu berkas per tugas agent)
 design/             brief visual + tangkapan layar bukti
 ```
+
+## Self-hosting
+Takmirin dirilis sebagai **satu image Docker** `ghcr.io/mosleim/takmirin` (linux/amd64 dan linux/arm64): API Go, aset web (PWA) yang sudah dibangun, dan Chromium untuk PDF. **Database tidak ada di dalam image**; pakai PostgreSQL milik sendiri (diuji dengan 16) atau yang ada di compose di bawah. Nginx/Caddy tidak wajib; reverse proxy TLS di depan bersifat opsional tetapi disarankan.
+
+### Mulai cepat (Docker Compose + Postgres)
+Prasyarat: Docker dengan plugin `compose`.
+```bash
+mkdir takmirin && cd takmirin
+curl -fsSLO https://raw.githubusercontent.com/mosleim/takmirin/main/docker-compose.prod.yml
+curl -fsSL  https://raw.githubusercontent.com/mosleim/takmirin/main/docs/samples/env.prod.example -o .env
+# 1) Edit .env: ganti semua nilai GANTI-..., isi PUBLIC_BASE_URL, DEFAULT_ORG_SLUG, VAPID_* (cara membuat: docs/OPERATIONS.md)
+#    JWT_SECRET:  openssl rand -hex 32
+# 2) Pin versi (disarankan) lalu jalankan; AUTO_MIGRATE=true menerapkan migrasi saat start
+export TAKMIRIN_TAG=1.0.0
+docker compose -f docker-compose.prod.yml up -d
+# 3) Buat organisasi + super_admin pertama (hanya jalan bila belum ada pengguna; sandi tidak dicatat di log)
+docker compose -f docker-compose.prod.yml run --rm \
+  -e BOOTSTRAP_ORG_NAME="Nama Organisasi Anda" \
+  -e BOOTSTRAP_ADMIN_EMAIL=admin@contoh.org \
+  -e BOOTSTRAP_ADMIN_PASSWORD='sandi-minimal-12-karakter' \
+  app bootstrap
+```
+Buka `http://localhost:8080` (port: `APP_PORT`) dan masuk dengan email/sandi tadi; segera ganti sandi di menu profil dan buat pengguna lain lewat menu Pengguna. Tanpa `AUTO_MIGRATE=true`, jalankan migrasi manual: `docker compose -f docker-compose.prod.yml run --rm app migrate`.
+
+Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `bootstrap`, `healthcheck`. Biner dan akun demo/seed **tidak** ada di image.
+
+### Variabel lingkungan
+| Variabel | Wajib | Keterangan |
+|---|---|---|
+| `DATABASE_URL` | ya | `postgres://user:sandi@host:5432/db?sslmode=disable` (Postgres eksternal) |
+| `JWT_SECRET` | ya | acak >= 32 karakter; app menolak start bila kosong, pendek, atau placeholder |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | ya | kunci Web Push; ditolak bila kosong/placeholder |
+| `COOKIE_SECURE` | ya (`true`) | wajib `true` di belakang HTTPS |
+| `PUBLIC_BASE_URL` | ya | URL publik `https://...` |
+| `DEFAULT_ORG_SLUG` | disarankan | slug organisasi untuk login dan situs publik `/p/<slug>` (default `organisasi`) |
+| `TRUSTED_PROXY` | bila di belakang proxy | IP/CIDR reverse proxy yang dipercaya untuk `X-Forwarded-For` |
+| `AUTO_MIGRATE` | opsional | `true` = migrasi saat start |
+| `WORKER_ENABLED` | opsional | `false` mematikan pekerja latar (pengingat, donasi rutin) |
+| `POSTGRES_USER/PASSWORD/DB` | compose | untuk kontainer Postgres bawaan compose |
+| `BOOTSTRAP_ORG_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | saat `bootstrap` | opsional: `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ORG_KIND=umum\|masjid` |
+
+Daftar lengkap, VAPID, backup, dan catatan keamanan: [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
+
+### Upgrade dan rollback
+```bash
+export TAKMIRIN_TAG=1.1.0            # versi baru
+docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d   # AUTO_MIGRATE menerapkan migrasi
+```
+**Cadangkan database sebelum upgrade** (lihat OPERATIONS). Migrasi hanya maju: rollback = pasang kembali tag lama **dan** pulihkan cadangan DB sebelum upgrade (image lama tidak selalu cocok dengan skema yang lebih baru). Tag tersedia: `X.Y.Z` (disarankan), `X.Y`, `X`, `latest` (rilis stabil terbaru); pra-rilis (`X.Y.Z-rc.1`) hanya bertag penuh.
+
+### Reverse proxy / TLS
+Contoh Caddy: `takmirin.example.org { reverse_proxy 127.0.0.1:8080 }`. Isi `TRUSTED_PROXY` dengan alamat proxy dan `COOKIE_SECURE=true`. Jangan menimpa header cache `sw.js`/`index.html` (service worker tidak akan memperbarui diri).
+
+### Catatan iOS push
+Web Push di iOS hanya bekerja setelah aplikasi dipasang ke Layar Utama (iOS >= 16.4) dan butuh HTTPS.
+
+### Memverifikasi image
+```bash
+docker buildx imagetools inspect ghcr.io/mosleim/takmirin:1.0.0    # digest, platform, atestasi provenance/SBOM
+docker inspect ghcr.io/mosleim/takmirin:1.0.0 --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}'   # commit sumber
+```
+Pakai digest (`image@sha256:...`) pada compose bila ingin pin tak-berubah.
+
+### Untuk maintainer: rilis
+```bash
+git tag v1.2.3 && git push origin v1.2.3
+```
+Workflow `.github/workflows/release.yml` membangun image multi-arch, mendorongnya ke GHCR (`1.2.3`, `1.2`, `1`, `latest`; pra-rilis `v1.2.3-rc.1` hanya `1.2.3-rc.1`), lalu membuat GitHub Release dengan catatan otomatis. Hanya memakai `GITHUB_TOKEN`. Setelah rilis pertama: **GitHub > Packages > takmirin > Package settings > Change visibility > Public** (sekali; tidak bisa dari workflow) agar image dapat ditarik tanpa login; label `org.opencontainers.image.source` sudah menautkan paket ke repo. Build lokal: `make image` / `make image-smoke`.
 
 ## Dokumentasi
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): alur request, penomoran & TTD, modul masjid & worker, keputusan final, deviasi.

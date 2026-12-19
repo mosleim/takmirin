@@ -6,7 +6,7 @@ Sumber kebenaran keputusan: `specs/00-OVERVIEW.md`. Dokumen ini merangkum cara k
 
 ```mermaid
 flowchart LR
-  B[Browser / PWA] -->|/api/v1/*| N[nginx prod / Vite proxy dev]
+  B[Browser / PWA] -->|/api/v1/*| N[webui di proses API (prod, SPA fallback untuk non-/api) / Vite proxy dev]
   N --> R[chi Router]
   R --> M1[RequestID, realIP, logger, Recoverer, Timeout 30s, Compress, batas body]
   M1 --> M2[audit.Middleware]

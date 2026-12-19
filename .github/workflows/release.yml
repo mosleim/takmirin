@@ -1,0 +1,124 @@
+name: Release
+
+# Terpicu hanya oleh tag baru vX.Y.Z (atau vX.Y.Z-prerelease) yang didorong. Satu-satunya kredensial: GITHUB_TOKEN.
+# Tidak ada trigger pull_request/pull_request_target, jadi tidak dapat dipicu dari fork.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/mosleim/takmirin
+
+jobs:
+  image:
+    name: Build dan push image (amd64 + arm64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Validasi nama tag (semver ketat)
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::tag '$TAG' bukan semver vX.Y.Z[-pre]"; exit 1; }
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6c12d2833863392 # v3.6.0
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+
+      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # v1.2.3 -> 1.2.3, 1.2, 1, latest.  v1.2.3-rc.1 -> hanya 1.2.3-rc.1 (tanpa 1.2, 1, latest).
+      - id: meta
+        uses: docker/metadata-action@902fa8ec7d6ecbf8d84d538b9b233a880e428804 # v5.7.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref_name, 'v0.') }}
+          flavor: |
+            latest=auto
+          labels: |
+            org.opencontainers.image.title=Takmirin
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+      - id: build
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Ringkasan
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Image terbit"
+            echo "Digest: \`$DIGEST\`"
+            echo
+            echo "Tag:"
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+            echo "Verifikasi: \`docker buildx imagetools inspect $IMAGE@$DIGEST\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: GitHub Release
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Buat atau perbarui Release (catatan otomatis dari commit/PR)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+          VERSION: ${{ needs.image.outputs.version }}
+        run: |
+          pre=(); latest=(--latest)
+          if [[ "$TAG" == *-* ]]; then pre=(--prerelease); latest=(--latest=false); fi
+          notes="Image: \`docker pull ${IMAGE}:${VERSION}\` (digest \`${DIGEST}\`, linux/amd64 + linux/arm64)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG sudah ada; tidak ditimpa."
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes --notes "$notes" "${pre[@]}" "${latest[@]}"
+          fi

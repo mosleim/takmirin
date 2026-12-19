@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Config berisi seluruh pengaturan runtime. Nilai berasal dari env (lihat .env.example).
@@ -39,7 +40,7 @@ func Load() (Config, error) {
 		StorageDir:     get("STORAGE_DIR", "/data/storage"),
 		ChromeBin:      get("CHROME_BIN", "/usr/bin/chromium"),
 		PublicBaseURL:  get("PUBLIC_BASE_URL", "http://localhost:5173"),
-		DefaultOrgSlug: get("DEFAULT_ORG_SLUG", "al-hikmah"),
+		DefaultOrgSlug: get("DEFAULT_ORG_SLUG", "organisasi"),
 		VapidPublic:    os.Getenv("VAPID_PUBLIC_KEY"),
 		VapidPrivate:   os.Getenv("VAPID_PRIVATE_KEY"),
 		VapidSubject:   os.Getenv("VAPID_SUBJECT"),
@@ -59,7 +60,26 @@ func Load() (Config, error) {
 	if c.JWTSecret == "" && !c.IsDev() {
 		return c, errors.New("JWT_SECRET wajib diisi di luar dev")
 	}
+	if !c.IsDev() && c.AppEnv != "test" {
+		if len(c.JWTSecret) < 32 || isPlaceholder(c.JWTSecret) {
+			return c, errors.New("JWT_SECRET minimal 32 karakter dan bukan nilai contoh/placeholder (buat: openssl rand -hex 32)")
+		}
+		if isPlaceholder(c.VapidPublic) || isPlaceholder(c.VapidPrivate) {
+			return c, errors.New("VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY masih berisi placeholder; buat pasangan kunci sendiri (docs/OPERATIONS.md)")
+		}
+	}
 	return c, nil
+}
+
+// isPlaceholder true bila nilai tampak sebagai contoh yang belum diganti (mengandung GANTI/CHANGE-ME/CHANGEME/EXAMPLE).
+func isPlaceholder(v string) bool {
+	u := strings.ToUpper(v)
+	for _, m := range []string{"GANTI", "CHANGE-ME", "CHANGEME", "EXAMPLE"} {
+		if strings.Contains(u, m) {
+			return true
+		}
+	}
+	return false
 }
 
 func get(k, def string) string {
