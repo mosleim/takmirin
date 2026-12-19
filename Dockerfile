@@ -42,6 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=api /out/server /usr/local/bin/server
 COPY --from=web /src/apps/web/dist /app/web
 COPY packages/db/migrations /app/migrations
+COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/takmirin/
 USER app
 ENV APP_ENV=production CHROME_BIN=/usr/bin/chromium STORAGE_DIR=/data/storage TZ=Asia/Jakarta \
     WEB_DIR=/app/web MIGRATIONS_DIR=/app/migrations HTTP_ADDR=:8080
