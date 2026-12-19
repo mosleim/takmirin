@@ -54,8 +54,9 @@ docker compose -f docker-compose.prod.yml up -d
 1. **Migrasi**: `AUTO_MIGRATE=true` (contoh env) menerapkannya saat start. Manual: `docker compose -f docker-compose.prod.yml run --rm app migrate`. Biner membaca `/app/migrations` (disalin dari `packages/db/migrations` saat build); tabel versi `schema_migrations` sama dengan `make migrate` di dev.
 2. **Organisasi dan admin pertama**: seed demo tidak ada di image. Jalankan sekali:
    ```bash
+   read -rs -p "Sandi admin: " BOOTSTRAP_ADMIN_PASSWORD; echo; export BOOTSTRAP_ADMIN_PASSWORD   # jangan lewat argumen: terlihat di ps/riwayat
    docker compose -f docker-compose.prod.yml run --rm -e BOOTSTRAP_ORG_NAME="Nama Org" \
-     -e BOOTSTRAP_ADMIN_EMAIL=admin@contoh.org -e BOOTSTRAP_ADMIN_PASSWORD='sandi-minimal-12-karakter' app bootstrap
+     -e BOOTSTRAP_ADMIN_EMAIL=admin@contoh.org -e BOOTSTRAP_ADMIN_PASSWORD app bootstrap; unset BOOTSTRAP_ADMIN_PASSWORD
    ```
    Membuat organisasi (slug = `DEFAULT_ORG_SLUG`) dan satu `super_admin` dalam satu transaksi dengan catatan audit; **hanya bila tabel `users` kosong** (kedua kali = no-op). Sandi tidak dicatat di log. Setelah masuk, ganti sandi dan buat pengguna lain lewat menu Pengguna.
 3. **Reverse proxy** (contoh Caddy): `takmirin.example.org { reverse_proxy 127.0.0.1:8080 }`. Set `TRUSTED_PROXY` ke IP/CIDR proxy (alamat sumber koneksi proxy ke kontainer; di Docker biasanya subnet bridge, mis. `172.16.0.0/12`). Aplikasi sendiri menyetel `Cache-Control: no-cache` untuk `index.html`, `sw.js`, `manifest.webmanifest`, `offline.html` dan `immutable` untuk `/assets/*`; jangan menimpa header itu di proxy (service worker tidak akan memperbarui diri).

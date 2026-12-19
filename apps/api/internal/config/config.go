@@ -64,8 +64,8 @@ func Load() (Config, error) {
 		if len(c.JWTSecret) < 32 || isPlaceholder(c.JWTSecret) {
 			return c, errors.New("JWT_SECRET minimal 32 karakter dan bukan nilai contoh/placeholder (buat: openssl rand -hex 32)")
 		}
-		if isPlaceholder(c.VapidPublic) || isPlaceholder(c.VapidPrivate) {
-			return c, errors.New("VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY masih berisi placeholder; buat pasangan kunci sendiri (docs/OPERATIONS.md)")
+		if c.VapidPublic == "" || c.VapidPrivate == "" || isPlaceholder(c.VapidPublic) || isPlaceholder(c.VapidPrivate) {
+			return c, errors.New("VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY wajib diisi dan tidak boleh placeholder; buat pasangan kunci sendiri (docs/OPERATIONS.md)")
 		}
 	}
 	return c, nil

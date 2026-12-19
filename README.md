@@ -75,13 +75,16 @@ curl -fsSL  https://raw.githubusercontent.com/mosleim/takmirin/main/docs/samples
 export TAKMIRIN_TAG=1.0.0
 docker compose -f docker-compose.prod.yml up -d
 # 3) Buat organisasi + super_admin pertama (hanya jalan bila belum ada pengguna; sandi tidak dicatat di log)
+#    Sandi dibaca dari variabel shell (bukan argumen) agar tidak muncul di `ps`/riwayat shell:
+read -rs -p "Sandi admin (min 12 karakter): " BOOTSTRAP_ADMIN_PASSWORD; echo; export BOOTSTRAP_ADMIN_PASSWORD
 docker compose -f docker-compose.prod.yml run --rm \
   -e BOOTSTRAP_ORG_NAME="Nama Organisasi Anda" \
   -e BOOTSTRAP_ADMIN_EMAIL=admin@contoh.org \
-  -e BOOTSTRAP_ADMIN_PASSWORD='sandi-minimal-12-karakter' \
+  -e BOOTSTRAP_ADMIN_PASSWORD \
   app bootstrap
+unset BOOTSTRAP_ADMIN_PASSWORD
 ```
-Buka `http://localhost:8080` (port: `APP_PORT`) dan masuk dengan email/sandi tadi; segera ganti sandi di menu profil dan buat pengguna lain lewat menu Pengguna. Tanpa `AUTO_MIGRATE=true`, jalankan migrasi manual: `docker compose -f docker-compose.prod.yml run --rm app migrate`.
+Buka `http://localhost:8080` (port: `APP_PORT`; tanpa HTTPS, cookie `Secure` hanya diterima browser untuk `localhost` - untuk uji lewat alamat lain tanpa HTTPS set `COOKIE_SECURE=false` sementara, jangan di produksi) dan masuk dengan email/sandi tadi; segera ganti sandi di menu profil dan buat pengguna lain lewat menu Pengguna. Tanpa `AUTO_MIGRATE=true`, jalankan migrasi manual: `docker compose -f docker-compose.prod.yml run --rm app migrate`.
 
 Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `bootstrap`, `healthcheck`. Biner dan akun demo/seed **tidak** ada di image.
 

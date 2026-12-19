@@ -23,6 +23,7 @@ func TestLoad_RejectsWeakOrPlaceholderSecretsInProduction(t *testing.T) {
 		{"jwt pendek", "pendek", ""},
 		{"jwt placeholder", "GANTI-dengan-hasil-openssl-rand-hex-32", ""},
 		{"vapid placeholder", good, "GANTI-kunci"},
+		{"vapid kosong", good, ""},
 	} {
 		t.Setenv("JWT_SECRET", tc.jwt)
 		t.Setenv("VAPID_PUBLIC_KEY", tc.vapid)
@@ -32,8 +33,8 @@ func TestLoad_RejectsWeakOrPlaceholderSecretsInProduction(t *testing.T) {
 		}
 	}
 	t.Setenv("JWT_SECRET", good)
-	t.Setenv("VAPID_PUBLIC_KEY", "")
-	t.Setenv("VAPID_PRIVATE_KEY", "")
+	t.Setenv("VAPID_PUBLIC_KEY", "BKunciPublikAsli")
+	t.Setenv("VAPID_PRIVATE_KEY", "KunciPrivatAsli")
 	if _, err := Load(); err != nil {
 		t.Fatalf("secret kuat harus lolos: %v", err)
 	}
