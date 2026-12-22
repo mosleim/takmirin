@@ -21,7 +21,7 @@ export function Component() {
   )
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 md:py-12">
+    <div className="mx-auto max-w-3xl px-4 py-8 md:py-12 lg:max-w-6xl">
       <h1 className="text-3xl font-bold tracking-tight">Struktur pengurus</h1>
       {chart && <p className="mt-1 text-base text-muted">Periode {chart.period_name}</p>}
       <div className="mt-6">

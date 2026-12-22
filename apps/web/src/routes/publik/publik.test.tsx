@@ -151,6 +151,85 @@ describe('situs publik (tanpa sesi)', () => {
   })
 })
 
+describe('struktur publik berkelompok', () => {
+  const holder = (full_name: string, note = '') => ({ full_name, photo_url: null, note })
+  const node = (id: string, title: string, category: string, holders: object[] = [], children: object[] = []) => ({
+    id,
+    title,
+    category,
+    sort_order: 1,
+    holders,
+    children,
+  })
+  const chart = (positions: object[]) =>
+    server.use(
+      http.get('/api/v1/public/al-hikmah/org-chart', () =>
+        HttpResponse.json({ data: { period_name: '2025-2028', positions } }),
+      ),
+    )
+  const three = [
+    node('d1', 'Pembina', 'dewan', [holder('Nama Kembar', 'Ketua RW 01'), holder('Nama Kembar', 'Ketua RW 02')]),
+    node(
+      'h1',
+      'Ketua',
+      'harian',
+      [holder('Budi Contoh')],
+      [node('h2', 'Sekretaris', 'harian'), node('s1', 'Seksi Dakwah', 'seksi')],
+    ),
+  ]
+  const desktop = () =>
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: true,
+      media: q,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }))
+
+  beforeEach(() => {
+    server.use(
+      http.get('/api/v1/auth/me', unauthorized),
+      http.get('/api/v1/public/al-hikmah/site', () => HttpResponse.json(site())),
+    )
+  })
+
+  it('ponsel: judul kelompok, nomor, keterangan, tanpa chip dan tombol kelola; nama kembar aman', async () => {
+    const errors = vi.spyOn(console, 'error')
+    chart(three)
+    open('/p/al-hikmah/struktur')
+    expect(await screen.findByText('Ketua RW 01')).toBeInTheDocument()
+    expect(screen.getByText('Ketua RW 02')).toBeInTheDocument()
+    for (const name of ['Dewan', 'Pengurus harian', 'Seksi'])
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
+    expect(screen.getByText('2.')).toBeInTheDocument()
+    expect(screen.getAllByTestId('public-position')).toHaveLength(4)
+    expect(screen.queryByRole('button', { name: /Kelola/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Semua' })).toBeNull()
+    expect(screen.queryByText(/Garis utuh/)).toBeNull()
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key|unique "key"/)
+    errors.mockRestore()
+  })
+
+  it('desktop: tiga blok bagan dan keterangan garis', async () => {
+    desktop()
+    chart(three)
+    open('/p/al-hikmah/struktur')
+    expect(await screen.findByText('Garis utuh: komando. Garis putus-putus: nasihat.')).toBeInTheDocument()
+    const block = (name: string) => within(screen.getByRole('list', { name }))
+    expect(block('Dewan').getByText('Pembina')).toBeInTheDocument()
+    expect(block('Pengurus harian').getByText('Sekretaris')).toBeInTheDocument()
+    expect(block('Seksi').getByText('Seksi Dakwah')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Kelola/ })).toBeNull()
+  })
+
+  it('desktop hanya pengurus harian: tanpa keterangan garis', async () => {
+    desktop()
+    chart([node('h1', 'Ketua', 'harian')])
+    open('/p/al-hikmah/struktur')
+    expect(await screen.findByText('Ketua')).toBeInTheDocument()
+    expect(screen.queryByText(/Garis utuh/)).toBeNull()
+  })
+})
+
 describe('SafeMarkdown', () => {
   it('membuang <script>, atribut event, dan URL javascript:; mempertahankan format aman', () => {
     renderWithProviders(
