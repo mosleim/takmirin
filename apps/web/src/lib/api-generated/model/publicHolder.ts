@@ -9,6 +9,8 @@
 export interface PublicHolder {
   /** @maxLength 200 */
   full_name: string
+  /** @maxLength 200 */
+  note: string
   /**
    * @maxLength 500
    * @nullable

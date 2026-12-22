@@ -394,12 +394,15 @@ type PositionAssignment struct {
 	ID         uuid.UUID
 	OrgID      uuid.UUID
 	PositionID uuid.UUID
-	MemberID   uuid.UUID
+	MemberID   *uuid.UUID
 	StartDate  pgtype.Date
 	EndDate    pgtype.Date
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	DeletedAt  *time.Time
+	HolderName *string
+	Note       string
+	SortOrder  int32
 }
 
 type PublicPage struct {

@@ -15,12 +15,16 @@ export interface PositionHolder {
   end_date: string | null
   /** @maxLength 200 */
   full_name: string
-  member_id: string
+  /** @nullable */
+  member_id: string | null
+  /** @maxLength 200 */
+  note: string
   /**
    * @maxLength 500
    * @nullable
    */
   photo_url: string | null
+  sort_order: number
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   start_date: string
 }

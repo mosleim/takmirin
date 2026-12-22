@@ -163,10 +163,26 @@ func TestPublicOrgChartHasNoPersonalContact(t *testing.T) {
 	_, err := pool.Exec(ctx, `INSERT INTO position_assignments (org_id,position_id,member_id,start_date) VALUES ($1,$2,$3,'2026-01-01')`, env.OrgID, ketua, member)
 	require.NoError(t, err)
 
+	_, err = pool.Exec(ctx, `INSERT INTO position_assignments (org_id,position_id,holder_name,note,sort_order,start_date) VALUES ($1,$2,'Kepala KUA Contoh','Camat',1,'2026-01-01')`, env.OrgID, ketua)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE position_assignments SET sort_order=2, note='Ketua RW 04' WHERE member_id=$1`, member)
+	require.NoError(t, err)
+	// org lain: pemegang nama saja tidak boleh bocor
+	orgB := env.CreateOrg("org-b")
+	var periodB, posB string
+	require.NoError(t, pool.QueryRow(ctx, `INSERT INTO periods (org_id,name,start_date,end_date,is_active) VALUES ($1,'B','2026-01-01','2029-12-31',true) RETURNING id`, orgB).Scan(&periodB))
+	require.NoError(t, pool.QueryRow(ctx, `INSERT INTO positions (org_id,period_id,title) VALUES ($1,$2,'Ketua B') RETURNING id`, orgB, periodB).Scan(&posB))
+	_, err = pool.Exec(ctx, `INSERT INTO position_assignments (org_id,position_id,holder_name,start_date) VALUES ($1,$2,'Luar Org B','2026-01-01')`, orgB, posB)
+	require.NoError(t, err)
+
 	r := anon.GET("/public/al-hikmah/org-chart")
 	require.Equal(t, 200, r.Code, r.Body.String())
 	raw := r.Body.String()
 	require.Contains(t, raw, "Budi Santoso")
+	require.Contains(t, raw, `"full_name":"Kepala KUA Contoh","note":"Camat"`)
+	require.Contains(t, raw, `"note":"Ketua RW 04"`)
+	require.Less(t, strings.Index(raw, "Kepala KUA Contoh"), strings.Index(raw, "Budi Santoso"))
+	require.NotContains(t, raw, "Luar Org B")
 	require.Contains(t, raw, "2026-2029")
 	require.Contains(t, raw, "Wakil")
 	require.Contains(t, raw, `"category":"harian"`)

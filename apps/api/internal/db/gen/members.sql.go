@@ -21,7 +21,7 @@ WHERE pa.org_id = $1 AND pa.member_id = $2 AND pa.deleted_at IS NULL AND p.delet
 
 type CountMemberActiveAssignmentsParams struct {
 	OrgID    uuid.UUID
-	MemberID uuid.UUID
+	MemberID *uuid.UUID
 }
 
 func (q *Queries) CountMemberActiveAssignments(ctx context.Context, arg CountMemberActiveAssignmentsParams) (int64, error) {
@@ -211,7 +211,7 @@ type ListMemberPositionsParams struct {
 }
 
 type ListMemberPositionsRow struct {
-	MemberID   uuid.UUID
+	MemberID   *uuid.UUID
 	PositionID uuid.UUID
 	Title      string
 }

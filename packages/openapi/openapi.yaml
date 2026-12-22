@@ -5252,6 +5252,8 @@ components:
         - photo_url
         - start_date
         - end_date
+        - note
+        - sort_order
       properties:
         assignment_id:
           type: string
@@ -5259,6 +5261,7 @@ components:
         member_id:
           type: string
           format: uuid
+          nullable: true
         full_name:
           type: string
           maxLength: 200
@@ -5275,6 +5278,11 @@ components:
           format: date
           pattern: ^\d{4}-\d{2}-\d{2}$
           nullable: true
+        note:
+          type: string
+          maxLength: 200
+        sort_order:
+          type: integer
     Position:
       type: object
       required:
@@ -5370,6 +5378,9 @@ components:
         - id
         - position_id
         - member_id
+        - holder_name
+        - note
+        - sort_order
         - start_date
         - end_date
         - created_at
@@ -5384,6 +5395,16 @@ components:
         member_id:
           type: string
           format: uuid
+          nullable: true
+        holder_name:
+          type: string
+          maxLength: 200
+          nullable: true
+        note:
+          type: string
+          maxLength: 200
+        sort_order:
+          type: integer
         start_date:
           type: string
           format: date
@@ -5405,6 +5426,17 @@ components:
         member_id:
           type: string
           format: uuid
+        holder_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        note:
+          type: string
+          maxLength: 200
+        sort_order:
+          type: integer
+          minimum: 0
+          maximum: 100000
         start_date:
           type: string
           format: date
@@ -5416,11 +5448,22 @@ components:
           nullable: true
       additionalProperties: false
       required:
-        - member_id
         - start_date
+      description: Isi tepat satu dari member_id atau holder_name. sort_order kosong = paling akhir.
     UpdateAssignmentRequest:
       type: object
       properties:
+        holder_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        note:
+          type: string
+          maxLength: 200
+        sort_order:
+          type: integer
+          minimum: 0
+          maximum: 100000
         start_date:
           type: string
           format: date
@@ -5432,6 +5475,7 @@ components:
           nullable: true
       additionalProperties: false
       minProperties: 1
+      description: holder_name hanya untuk penetapan nama saja.
     OrgChart:
       type: object
       required:
@@ -5450,6 +5494,7 @@ components:
       required:
         - full_name
         - photo_url
+        - note
       properties:
         full_name:
           type: string
@@ -5458,6 +5503,9 @@ components:
           type: string
           maxLength: 500
           nullable: true
+        note:
+          type: string
+          maxLength: 200
     PublicPosition:
       type: object
       required:

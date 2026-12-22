@@ -225,7 +225,8 @@ func (s *Service) holdersByPosition(ctx context.Context, orgID, periodID uuid.UU
 	out := map[uuid.UUID][]api.PositionHolder{}
 	for _, h := range rows {
 		out[h.PositionID] = append(out[h.PositionID], api.PositionHolder{AssignmentId: h.AssignmentID, MemberId: h.MemberID,
-			FullName: h.FullName, PhotoUrl: photoURL(h.PhotoFileID), StartDate: apiDate(h.StartDate), EndDate: apiDatePtr(h.EndDate)})
+			FullName: h.FullName, Note: h.Note, SortOrder: int(h.SortOrder), PhotoUrl: photoURL(h.PhotoFileID),
+			StartDate: apiDate(h.StartDate), EndDate: apiDatePtr(h.EndDate)})
 	}
 	return out, nil
 }
@@ -524,12 +525,38 @@ func (s *Service) DeletePosition(ctx context.Context, c pauth.Claims, id uuid.UU
 // ---- penugasan
 
 func toAssignment(a db.PositionAssignment) api.Assignment {
-	return api.Assignment{Id: a.ID, PositionId: a.PositionID, MemberId: a.MemberID, StartDate: apiDate(a.StartDate),
+	return api.Assignment{Id: a.ID, PositionId: a.PositionID, MemberId: a.MemberID, HolderName: a.HolderName,
+		Note: a.Note, SortOrder: int(a.SortOrder), StartDate: apiDate(a.StartDate),
 		EndDate: apiDatePtr(a.EndDate), CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
 }
 
 func assignmentView(a db.PositionAssignment) map[string]any {
-	return map[string]any{"position_id": a.PositionID, "member_id": a.MemberID, "start_date": dateString(a.StartDate), "end_date": dateString(a.EndDate)}
+	return map[string]any{"position_id": a.PositionID, "member_id": a.MemberID, "holder_name": a.HolderName, "note": a.Note,
+		"sort_order": a.SortOrder, "start_date": dateString(a.StartDate), "end_date": dateString(a.EndDate)}
+}
+
+// cleanHolderName men-trim nama pemegang; skema hanya menolak string kosong, bukan yang berisi spasi saja.
+func cleanHolderName(name string) (string, error) {
+	if name = strings.TrimSpace(name); name == "" {
+		return "", fieldErr("holder_name", "Nama wajib diisi")
+	}
+	return name, nil
+}
+
+// checkDuplicateHolder menolak (409) anggota atau nama yang masih menjabat pada jabatan yang sama.
+func checkDuplicateHolder(ctx context.Context, repo repository, orgID, positionID uuid.UUID, memberID *uuid.UUID, name *string, exclude uuid.UUID) error {
+	if name != nil {
+		dup, err := repo.ActiveNameAssignmentExists(ctx, db.ActiveNameAssignmentExistsParams{OrgID: orgID, PositionID: positionID, HolderName: *name, ExcludeID: exclude})
+		if err == nil && dup {
+			return httpx.Conflict("Nama sudah menjabat pada jabatan ini")
+		}
+		return err
+	}
+	dup, err := repo.ActiveAssignmentExists(ctx, db.ActiveAssignmentExistsParams{OrgID: orgID, PositionID: positionID, MemberID: memberID, ExcludeID: exclude})
+	if err == nil && dup {
+		return httpx.Conflict("Anggota sudah menjabat pada jabatan ini")
+	}
+	return err
 }
 
 // isOpen true bila penugasan masih berlaku hari ini.
@@ -541,8 +568,8 @@ func isOpen(end *time.Time) bool {
 	return !end.Before(time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
 }
 
-// CreateAssignment menetapkan anggota pada jabatan. Satu anggota boleh memegang banyak jabatan;
-// penugasan aktif ganda pada jabatan yang sama ditolak (409).
+// CreateAssignment menetapkan anggota atau nama saja (tepat satu) pada jabatan. Satu orang boleh memegang
+// banyak jabatan; penugasan aktif ganda pada jabatan yang sama ditolak (409).
 func (s *Service) CreateAssignment(ctx context.Context, c pauth.Claims, positionID uuid.UUID, req api.CreateAssignmentRequest) (db.PositionAssignment, error) {
 	var out db.PositionAssignment
 	err := s.d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
@@ -550,12 +577,27 @@ func (s *Service) CreateAssignment(ctx context.Context, c pauth.Claims, position
 		if _, err := repo.GetPosition(ctx, db.GetPositionParams{OrgID: c.OrgID, ID: positionID}); err != nil {
 			return err
 		}
-		ok, err := repo.MemberExists(ctx, db.MemberExistsParams{OrgID: c.OrgID, ID: req.MemberId})
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return fieldErr("member_id", "Anggota tidak ditemukan")
+		p := db.CreateAssignmentParams{OrgID: c.OrgID, PositionID: positionID, MemberID: req.MemberId,
+			StartDate: pgDate(req.StartDate), EndDate: pgDatePtr(req.EndDate)}
+		switch {
+		case req.MemberId != nil && req.HolderName != nil:
+			return fieldErr("holder_name", "Isi anggota atau nama, tidak keduanya")
+		case req.HolderName != nil:
+			name, err := cleanHolderName(*req.HolderName)
+			if err != nil {
+				return err
+			}
+			p.HolderName = &name
+		case req.MemberId != nil:
+			ok, err := repo.MemberExists(ctx, db.MemberExistsParams{OrgID: c.OrgID, ID: *req.MemberId})
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return fieldErr("member_id", "Anggota tidak ditemukan")
+			}
+		default:
+			return fieldErr("member_id", "Pilih anggota atau isi nama")
 		}
 		if req.EndDate != nil {
 			if err := checkRange(req.StartDate.Time, req.EndDate.Time); err != nil {
@@ -567,16 +609,24 @@ func (s *Service) CreateAssignment(ctx context.Context, c pauth.Claims, position
 			end = &req.EndDate.Time
 		}
 		if isOpen(end) {
-			dup, err := repo.ActiveAssignmentExists(ctx, db.ActiveAssignmentExistsParams{OrgID: c.OrgID, PositionID: positionID, MemberID: req.MemberId, ExcludeID: uuid.Nil})
+			if err := checkDuplicateHolder(ctx, repo, c.OrgID, positionID, p.MemberID, p.HolderName, uuid.Nil); err != nil {
+				return err
+			}
+		}
+		if req.Note != nil {
+			p.Note = strings.TrimSpace(*req.Note)
+		}
+		if req.SortOrder != nil {
+			p.SortOrder = int32(*req.SortOrder)
+		} else {
+			next, err := repo.NextAssignmentOrder(ctx, db.NextAssignmentOrderParams{OrgID: c.OrgID, PositionID: positionID})
 			if err != nil {
 				return err
 			}
-			if dup {
-				return httpx.Conflict("Anggota sudah menjabat pada jabatan ini")
-			}
+			p.SortOrder = next
 		}
-		out, err = repo.CreateAssignment(ctx, db.CreateAssignmentParams{OrgID: c.OrgID, PositionID: positionID, MemberID: req.MemberId,
-			StartDate: pgDate(req.StartDate), EndDate: pgDatePtr(req.EndDate)})
+		var err error
+		out, err = repo.CreateAssignment(ctx, p)
 		if err != nil {
 			return err
 		}
@@ -586,7 +636,7 @@ func (s *Service) CreateAssignment(ctx context.Context, c pauth.Claims, position
 	return out, err
 }
 
-// UpdateAssignment mengubah tanggal mulai/selesai. endSet=true berarti end_date dikirim (null = berlaku kembali).
+// UpdateAssignment mengubah tanggal, keterangan, urutan, dan nama (khusus penetapan nama saja). endSet=true berarti end_date dikirim (null = berlaku kembali).
 func (s *Service) UpdateAssignment(ctx context.Context, c pauth.Claims, id uuid.UUID, req api.UpdateAssignmentRequest, endSet bool) (db.PositionAssignment, error) {
 	var out db.PositionAssignment
 	err := s.d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
@@ -595,7 +645,24 @@ func (s *Service) UpdateAssignment(ctx context.Context, c pauth.Claims, id uuid.
 		if err != nil {
 			return err
 		}
-		p := db.UpdateAssignmentParams{OrgID: c.OrgID, ID: id, StartDate: old.StartDate, EndDate: old.EndDate}
+		p := db.UpdateAssignmentParams{OrgID: c.OrgID, ID: id, HolderName: old.HolderName, Note: old.Note, SortOrder: old.SortOrder,
+			StartDate: old.StartDate, EndDate: old.EndDate}
+		if req.HolderName != nil {
+			if old.HolderName == nil {
+				return fieldErr("holder_name", "Penetapan anggota tidak bisa diberi nama lain")
+			}
+			name, err := cleanHolderName(*req.HolderName)
+			if err != nil {
+				return err
+			}
+			p.HolderName = &name
+		}
+		if req.Note != nil {
+			p.Note = strings.TrimSpace(*req.Note)
+		}
+		if req.SortOrder != nil {
+			p.SortOrder = int32(*req.SortOrder)
+		}
 		if req.StartDate != nil {
 			p.StartDate = pgDate(*req.StartDate)
 		}
@@ -612,12 +679,8 @@ func (s *Service) UpdateAssignment(ctx context.Context, c pauth.Claims, id uuid.
 			end = &p.EndDate.Time
 		}
 		if isOpen(end) {
-			dup, err := repo.ActiveAssignmentExists(ctx, db.ActiveAssignmentExistsParams{OrgID: c.OrgID, PositionID: old.PositionID, MemberID: old.MemberID, ExcludeID: id})
-			if err != nil {
+			if err := checkDuplicateHolder(ctx, repo, c.OrgID, old.PositionID, old.MemberID, p.HolderName, id); err != nil {
 				return err
-			}
-			if dup {
-				return httpx.Conflict("Anggota sudah menjabat pada jabatan ini")
 			}
 		}
 		out, err = repo.UpdateAssignment(ctx, p)

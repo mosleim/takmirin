@@ -291,7 +291,7 @@ func (s *Service) PublicOrgChart(ctx context.Context, orgSlug string) (api.Publi
 	}
 	holders := map[uuid.UUID][]api.PublicHolder{}
 	for _, h := range hs {
-		holders[h.PositionID] = append(holders[h.PositionID], api.PublicHolder{FullName: h.FullName})
+		holders[h.PositionID] = append(holders[h.PositionID], api.PublicHolder{FullName: h.FullName, Note: h.Note})
 	}
 	nodes := make(map[uuid.UUID]*api.PublicPosition, len(poss))
 	for _, p := range poss {

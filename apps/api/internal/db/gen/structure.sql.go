@@ -24,7 +24,7 @@ SELECT EXISTS (
 type ActiveAssignmentExistsParams struct {
 	OrgID      uuid.UUID
 	PositionID uuid.UUID
-	MemberID   uuid.UUID
+	MemberID   *uuid.UUID
 	ExcludeID  uuid.UUID
 }
 
@@ -33,6 +33,34 @@ func (q *Queries) ActiveAssignmentExists(ctx context.Context, arg ActiveAssignme
 		arg.OrgID,
 		arg.PositionID,
 		arg.MemberID,
+		arg.ExcludeID,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const activeNameAssignmentExists = `-- name: ActiveNameAssignmentExists :one
+SELECT EXISTS (
+  SELECT 1 FROM position_assignments
+  WHERE org_id = $1 AND position_id = $2 AND lower(holder_name) = lower($3::text) AND deleted_at IS NULL
+    AND (end_date IS NULL OR end_date >= CURRENT_DATE)
+    AND id <> $4
+)
+`
+
+type ActiveNameAssignmentExistsParams struct {
+	OrgID      uuid.UUID
+	PositionID uuid.UUID
+	HolderName string
+	ExcludeID  uuid.UUID
+}
+
+func (q *Queries) ActiveNameAssignmentExists(ctx context.Context, arg ActiveNameAssignmentExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, activeNameAssignmentExists,
+		arg.OrgID,
+		arg.PositionID,
+		arg.HolderName,
 		arg.ExcludeID,
 	)
 	var exists bool
@@ -127,15 +155,18 @@ func (q *Queries) CountPositionsPage(ctx context.Context, arg CountPositionsPage
 }
 
 const createAssignment = `-- name: CreateAssignment :one
-INSERT INTO position_assignments (org_id, position_id, member_id, start_date, end_date)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, org_id, position_id, member_id, start_date, end_date, created_at, updated_at, deleted_at
+INSERT INTO position_assignments (org_id, position_id, member_id, holder_name, note, sort_order, start_date, end_date)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, org_id, position_id, member_id, start_date, end_date, created_at, updated_at, deleted_at, holder_name, note, sort_order
 `
 
 type CreateAssignmentParams struct {
 	OrgID      uuid.UUID
 	PositionID uuid.UUID
-	MemberID   uuid.UUID
+	MemberID   *uuid.UUID
+	HolderName *string
+	Note       string
+	SortOrder  int32
 	StartDate  pgtype.Date
 	EndDate    pgtype.Date
 }
@@ -145,6 +176,9 @@ func (q *Queries) CreateAssignment(ctx context.Context, arg CreateAssignmentPara
 		arg.OrgID,
 		arg.PositionID,
 		arg.MemberID,
+		arg.HolderName,
+		arg.Note,
+		arg.SortOrder,
 		arg.StartDate,
 		arg.EndDate,
 	)
@@ -159,6 +193,9 @@ func (q *Queries) CreateAssignment(ctx context.Context, arg CreateAssignmentPara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.HolderName,
+		&i.Note,
+		&i.SortOrder,
 	)
 	return i, err
 }
@@ -257,7 +294,7 @@ func (q *Queries) DeactivateOtherPeriods(ctx context.Context, arg DeactivateOthe
 }
 
 const getAssignment = `-- name: GetAssignment :one
-SELECT id, org_id, position_id, member_id, start_date, end_date, created_at, updated_at, deleted_at FROM position_assignments WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL
+SELECT id, org_id, position_id, member_id, start_date, end_date, created_at, updated_at, deleted_at, holder_name, note, sort_order FROM position_assignments WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
 type GetAssignmentParams struct {
@@ -278,6 +315,9 @@ func (q *Queries) GetAssignment(ctx context.Context, arg GetAssignmentParams) (P
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.HolderName,
+		&i.Note,
+		&i.SortOrder,
 	)
 	return i, err
 }
@@ -358,15 +398,15 @@ func (q *Queries) GetPosition(ctx context.Context, arg GetPositionParams) (Posit
 }
 
 const listHoldersByPeriod = `-- name: ListHoldersByPeriod :many
-SELECT pa.id AS assignment_id, pa.position_id, pa.member_id, pa.start_date, pa.end_date,
-       m.full_name, m.photo_file_id
+SELECT pa.id AS assignment_id, pa.position_id, pa.member_id, pa.start_date, pa.end_date, pa.note, pa.sort_order,
+       COALESCE(m.full_name, pa.holder_name, '')::text AS full_name, m.photo_file_id
 FROM position_assignments pa
 JOIN positions p ON p.id = pa.position_id AND p.org_id = pa.org_id
-JOIN members m ON m.id = pa.member_id AND m.org_id = pa.org_id
+LEFT JOIN members m ON m.id = pa.member_id AND m.org_id = pa.org_id AND m.deleted_at IS NULL
 WHERE pa.org_id = $1 AND p.period_id = $2 AND p.deleted_at IS NULL
-  AND pa.deleted_at IS NULL AND m.deleted_at IS NULL
+  AND pa.deleted_at IS NULL AND (pa.member_id IS NULL OR m.id IS NOT NULL)
   AND (pa.end_date IS NULL OR pa.end_date >= CURRENT_DATE)
-ORDER BY pa.start_date, m.full_name, pa.id
+ORDER BY pa.sort_order, pa.start_date, full_name, pa.id
 `
 
 type ListHoldersByPeriodParams struct {
@@ -377,9 +417,11 @@ type ListHoldersByPeriodParams struct {
 type ListHoldersByPeriodRow struct {
 	AssignmentID uuid.UUID
 	PositionID   uuid.UUID
-	MemberID     uuid.UUID
+	MemberID     *uuid.UUID
 	StartDate    pgtype.Date
 	EndDate      pgtype.Date
+	Note         string
+	SortOrder    int32
 	FullName     string
 	PhotoFileID  *uuid.UUID
 }
@@ -399,6 +441,8 @@ func (q *Queries) ListHoldersByPeriod(ctx context.Context, arg ListHoldersByPeri
 			&i.MemberID,
 			&i.StartDate,
 			&i.EndDate,
+			&i.Note,
+			&i.SortOrder,
 			&i.FullName,
 			&i.PhotoFileID,
 		); err != nil {
@@ -597,6 +641,23 @@ func (q *Queries) LockPeriod(ctx context.Context, arg LockPeriodParams) (Period,
 	return i, err
 }
 
+const nextAssignmentOrder = `-- name: NextAssignmentOrder :one
+SELECT LEAST(COALESCE(max(sort_order), 0) + 1, 100000)::int FROM position_assignments
+WHERE org_id = $1 AND position_id = $2 AND deleted_at IS NULL
+`
+
+type NextAssignmentOrderParams struct {
+	OrgID      uuid.UUID
+	PositionID uuid.UUID
+}
+
+func (q *Queries) NextAssignmentOrder(ctx context.Context, arg NextAssignmentOrderParams) (int32, error) {
+	row := q.db.QueryRow(ctx, nextAssignmentOrder, arg.OrgID, arg.PositionID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const setPeriodActive = `-- name: SetPeriodActive :one
 UPDATE periods SET is_active = true
 WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL
@@ -680,20 +741,27 @@ func (q *Queries) SoftDeletePosition(ctx context.Context, arg SoftDeletePosition
 }
 
 const updateAssignment = `-- name: UpdateAssignment :one
-UPDATE position_assignments SET start_date = $1, end_date = $2
-WHERE org_id = $3 AND id = $4 AND deleted_at IS NULL
-RETURNING id, org_id, position_id, member_id, start_date, end_date, created_at, updated_at, deleted_at
+UPDATE position_assignments SET holder_name = $1, note = $2, sort_order = $3,
+  start_date = $4, end_date = $5
+WHERE org_id = $6 AND id = $7 AND deleted_at IS NULL
+RETURNING id, org_id, position_id, member_id, start_date, end_date, created_at, updated_at, deleted_at, holder_name, note, sort_order
 `
 
 type UpdateAssignmentParams struct {
-	StartDate pgtype.Date
-	EndDate   pgtype.Date
-	OrgID     uuid.UUID
-	ID        uuid.UUID
+	HolderName *string
+	Note       string
+	SortOrder  int32
+	StartDate  pgtype.Date
+	EndDate    pgtype.Date
+	OrgID      uuid.UUID
+	ID         uuid.UUID
 }
 
 func (q *Queries) UpdateAssignment(ctx context.Context, arg UpdateAssignmentParams) (PositionAssignment, error) {
 	row := q.db.QueryRow(ctx, updateAssignment,
+		arg.HolderName,
+		arg.Note,
+		arg.SortOrder,
 		arg.StartDate,
 		arg.EndDate,
 		arg.OrgID,
@@ -710,6 +778,9 @@ func (q *Queries) UpdateAssignment(ctx context.Context, arg UpdateAssignmentPara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.HolderName,
+		&i.Note,
+		&i.SortOrder,
 	)
 	return i, err
 }

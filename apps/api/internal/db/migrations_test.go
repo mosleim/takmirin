@@ -212,7 +212,7 @@ func TestMigrationColumns(t *testing.T) {
 		"periods":                  std + " name start_date end_date is_active",
 		"positions":                std + " period_id parent_id title description sort_order category",
 		"members":                  std + " member_no full_name gender birth_date phone email address join_date status photo_file_id notes",
-		"position_assignments":     std + " position_id member_id start_date end_date",
+		"position_assignments":     std + " position_id member_id start_date end_date holder_name note sort_order",
 		"letters_in":               std + " agenda_no letter_number sender subject letter_date received_date category summary status created_by",
 		"letter_in_attachments":    "letter_in_id file_id org_id created_at",
 		"dispositions":             std + " letter_in_id from_user_id to_user_id instruction priority due_date status completed_at note",
@@ -265,4 +265,64 @@ func TestMigrationColumns(t *testing.T) {
 		}
 		require.Len(t, got, len(want), "%s: kolom tidak sama persis", tbl)
 	}
+}
+
+// Turun 000011 harus gagal dengan pesan jelas selama masih ada pemegang nama saja; baris terhapus dibuang.
+func TestMigrationHolderNameDown(t *testing.T) {
+	ctx, conn := scratchDB(t)
+	execFiles(t, ctx, conn, migrationFiles(t, ".up.sql"))
+	var down []string
+	for _, f := range migrationFiles(t, ".down.sql") {
+		if strings.Contains(f, "000011_") {
+			down = []string{f}
+		}
+	}
+	require.Len(t, down, 1)
+	sqlText, err := os.ReadFile(down[0])
+	require.NoError(t, err)
+
+	var org, period, pos, asg string
+	require.NoError(t, conn.QueryRow(ctx, `INSERT INTO organizations (name,short_name,slug,kind) VALUES ('Org','Org','org','masjid') RETURNING id::text`).Scan(&org))
+	require.NoError(t, conn.QueryRow(ctx, `INSERT INTO periods (org_id,name,start_date,end_date) VALUES ($1,'P','2026-01-01','2027-01-01') RETURNING id::text`, org).Scan(&period))
+	require.NoError(t, conn.QueryRow(ctx, `INSERT INTO positions (org_id,period_id,title) VALUES ($1,$2,'Ketua') RETURNING id::text`, org, period).Scan(&pos))
+	require.NoError(t, conn.QueryRow(ctx, `INSERT INTO position_assignments (org_id,position_id,holder_name,start_date) VALUES ($1,$2,'Nama Rekaan','2026-01-01') RETURNING id::text`, org, pos).Scan(&asg))
+
+	_, err = conn.Exec(ctx, string(sqlText))
+	require.ErrorContains(t, err, "masih ada pemegang jabatan tanpa data anggota")
+
+	_, err = conn.Exec(ctx, `UPDATE position_assignments SET deleted_at = now() WHERE id=$1`, asg)
+	require.NoError(t, err)
+	_, err = conn.Exec(ctx, string(sqlText))
+	require.NoError(t, err)
+}
+
+// Naik 000011 mengisi sort_order data lama mengikuti urutan tampil sebelumnya (tanggal mulai, nama) per jabatan.
+func TestMigrationHolderOrderBackfill(t *testing.T) {
+	ctx, conn := scratchDB(t)
+	var before, rest []string
+	for _, f := range migrationFiles(t, ".up.sql") {
+		if filepath.Base(f) < "000011_" {
+			before = append(before, f)
+		} else {
+			rest = append(rest, f)
+		}
+	}
+	execFiles(t, ctx, conn, before)
+
+	var org, period, pos string
+	require.NoError(t, conn.QueryRow(ctx, `INSERT INTO organizations (name,short_name,slug,kind) VALUES ('Org','Org','org','masjid') RETURNING id::text`).Scan(&org))
+	require.NoError(t, conn.QueryRow(ctx, `INSERT INTO periods (org_id,name,start_date,end_date) VALUES ($1,'P','2026-01-01','2027-01-01') RETURNING id::text`, org).Scan(&period))
+	require.NoError(t, conn.QueryRow(ctx, `INSERT INTO positions (org_id,period_id,title) VALUES ($1,$2,'Ketua') RETURNING id::text`, org, period).Scan(&pos))
+	for _, h := range [][2]string{{"Citra", "2026-02-01"}, {"Budi", "2026-02-01"}, {"Dewi", "2026-01-01"}} {
+		var member string
+		require.NoError(t, conn.QueryRow(ctx, `INSERT INTO members (org_id,full_name) VALUES ($1,$2) RETURNING id::text`, org, h[0]).Scan(&member))
+		_, err := conn.Exec(ctx, `INSERT INTO position_assignments (org_id,position_id,member_id,start_date) VALUES ($1,$2,$3,$4)`, org, pos, member, h[1])
+		require.NoError(t, err)
+	}
+	execFiles(t, ctx, conn, rest)
+
+	var got string
+	require.NoError(t, conn.QueryRow(ctx, `SELECT string_agg(m.full_name || ':' || pa.sort_order, ',' ORDER BY pa.sort_order)
+		FROM position_assignments pa JOIN members m ON m.id = pa.member_id`).Scan(&got))
+	require.Equal(t, "Dewi:1,Budi:2,Citra:3", got)
 }

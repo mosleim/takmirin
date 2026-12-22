@@ -71,10 +71,10 @@ WHERE org_id = @org_id AND period_id = @period_id AND deleted_at IS NULL
 ORDER BY sort_order, title, id;
 
 -- name: ListPublicHolders :many
-SELECT pa.position_id, m.full_name
+SELECT pa.position_id, pa.note, COALESCE(m.full_name, pa.holder_name, '')::text AS full_name
 FROM position_assignments pa
-JOIN members m ON m.id = pa.member_id AND m.org_id = pa.org_id AND m.deleted_at IS NULL
+LEFT JOIN members m ON m.id = pa.member_id AND m.org_id = pa.org_id AND m.deleted_at IS NULL
 JOIN positions p ON p.id = pa.position_id AND p.org_id = pa.org_id
-WHERE pa.org_id = @org_id AND p.period_id = @period_id AND pa.deleted_at IS NULL
+WHERE pa.org_id = @org_id AND p.period_id = @period_id AND pa.deleted_at IS NULL AND (pa.member_id IS NULL OR m.id IS NOT NULL)
   AND pa.start_date <= CURRENT_DATE AND (pa.end_date IS NULL OR pa.end_date >= CURRENT_DATE)
-ORDER BY pa.start_date, m.full_name, pa.id;
+ORDER BY pa.sort_order, pa.start_date, full_name, pa.id;

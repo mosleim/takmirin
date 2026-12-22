@@ -150,8 +150,10 @@ type PositionHolder struct {
 	AssignmentId openapi_types.UUID  `json:"assignment_id"`
 	EndDate      *openapi_types.Date `json:"end_date"`
 	FullName     string              `json:"full_name"`
-	MemberId     openapi_types.UUID  `json:"member_id"`
+	MemberId     *openapi_types.UUID `json:"member_id"`
+	Note         string              `json:"note"`
 	PhotoUrl     *string             `json:"photo_url"`
+	SortOrder    int                 `json:"sort_order"`
 	StartDate    openapi_types.Date  `json:"start_date"`
 }
 
@@ -169,6 +171,7 @@ type Problem struct {
 // PublicHolder defines model for PublicHolder.
 type PublicHolder struct {
 	FullName string  `json:"full_name"`
+	Note     string  `json:"note"`
 	PhotoUrl *string `json:"photo_url"`
 }
 
