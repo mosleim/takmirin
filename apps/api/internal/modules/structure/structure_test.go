@@ -303,3 +303,65 @@ func TestStructureIsolatedByOrg(t *testing.T) {
 	testutil.AssertProblem(t, c.POST("/positions", map[string]any{"period_id": periodB, "title": "X"}), 422, "VALIDATION_ERROR")
 	testutil.AssertProblem(t, c.POST("/positions", map[string]any{"period_id": own, "title": "X", "parent_id": posB}), 422, "VALIDATION_ERROR")
 }
+
+func TestPositionCategory(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+	c, _ := env.LoginAs("sekretaris")
+	period := newPeriod(t, c, "P1")
+	require.Equal(t, 200, c.POST("/periods/"+period+"/activate", nil).Code)
+
+	type catBody struct {
+		Data struct {
+			ID       string `json:"id"`
+			Title    string `json:"title"`
+			Category string `json:"category"`
+		} `json:"data"`
+	}
+	create := func(body map[string]any) catBody {
+		body["period_id"] = period
+		r := c.POST("/positions", body)
+		require.Equal(t, 201, r.Code, r.Body.String())
+		var b catBody
+		r.JSON(t, &b)
+		return b
+	}
+	require.Equal(t, "harian", create(map[string]any{"title": "Ketua", "sort_order": 1}).Data.Category)
+	require.Equal(t, "dewan", create(map[string]any{"title": "Pembina", "category": "dewan", "sort_order": 2}).Data.Category)
+	seksi := create(map[string]any{"title": "Seksi", "category": "seksi", "sort_order": 3})
+	require.Equal(t, "seksi", seksi.Data.Category)
+
+	testutil.AssertProblem(t, c.POST("/positions", map[string]any{"period_id": period, "title": "X", "category": "lain"}), 422, "VALIDATION_ERROR")
+	testutil.AssertProblem(t, c.PATCH("/positions/"+seksi.Data.ID, map[string]any{"category": "lain"}), 422, "VALIDATION_ERROR")
+
+	// PATCH tanpa category tidak mengembalikannya ke harian
+	r := c.PATCH("/positions/"+seksi.Data.ID, map[string]any{"title": "X"})
+	require.Equal(t, 200, r.Code, r.Body.String())
+	var got catBody
+	r.JSON(t, &got)
+	require.Equal(t, "X", got.Data.Title)
+	require.Equal(t, "seksi", got.Data.Category)
+
+	// PATCH category tersimpan dan tercatat di audit
+	r = c.PATCH("/positions/"+seksi.Data.ID, map[string]any{"category": "dewan"})
+	require.Equal(t, 200, r.Code, r.Body.String())
+	r.JSON(t, &got)
+	require.Equal(t, "dewan", got.Data.Category)
+	var n int
+	require.NoError(t, env.Pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM audit_logs WHERE org_id=$1 AND entity_type='position' AND entity_id=$2 AND changes::text LIKE '%category%dewan%'`,
+		env.OrgID, seksi.Data.ID).Scan(&n))
+	require.Equal(t, 1, n)
+
+	var chart struct {
+		Data struct {
+			Positions []struct {
+				Category string `json:"category"`
+			} `json:"positions"`
+		} `json:"data"`
+	}
+	r = c.GET("/org-chart")
+	require.Equal(t, 200, r.Code, r.Body.String())
+	r.JSON(t, &chart)
+	require.Len(t, chart.Data.Positions, 3)
+	require.Equal(t, []string{"harian", "dewan", "dewan"}, []string{chart.Data.Positions[0].Category, chart.Data.Positions[1].Category, chart.Data.Positions[2].Category})
+}

@@ -387,6 +387,7 @@ type Position struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	DeletedAt   *time.Time
+	Category    string
 }
 
 type PositionAssignment struct {

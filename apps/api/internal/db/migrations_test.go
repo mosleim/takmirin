@@ -210,7 +210,7 @@ func TestMigrationColumns(t *testing.T) {
 		"refresh_tokens":           "id org_id user_id family_id token_hash expires_at revoked_at replaced_by user_agent ip created_at",
 		"files":                    "id org_id storage_key original_name mime_type size_bytes sha256 purpose is_public created_by created_at deleted_at",
 		"periods":                  std + " name start_date end_date is_active",
-		"positions":                std + " period_id parent_id title description sort_order",
+		"positions":                std + " period_id parent_id title description sort_order category",
 		"members":                  std + " member_no full_name gender birth_date phone email address join_date status photo_file_id notes",
 		"position_assignments":     std + " position_id member_id start_date end_date",
 		"letters_in":               std + " agenda_no letter_number sender subject letter_date received_date category summary status created_by",

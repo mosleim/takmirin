@@ -5,12 +5,14 @@
  * Kontrak API Takmirin (satu-satunya sumber kebenaran). Respons sukses dibungkus {data} (list: {data, meta}); error application/problem+json.
  * OpenAPI spec version: 1.0.0
  */
+import type { PositionCategory } from './positionCategory'
 import type { PositionHolder } from './positionHolder'
 
 /**
  * children hanya terisi bila query tree=true.
  */
 export interface Position {
+  category: PositionCategory
   children?: Position[]
   /**
    * @maxLength 1000

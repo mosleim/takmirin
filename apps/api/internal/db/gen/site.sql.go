@@ -339,7 +339,7 @@ func (q *Queries) ListPublicHolders(ctx context.Context, arg ListPublicHoldersPa
 }
 
 const listPublicPositions = `-- name: ListPublicPositions :many
-SELECT id, parent_id, title, sort_order FROM positions
+SELECT id, parent_id, title, sort_order, category FROM positions
 WHERE org_id = $1 AND period_id = $2 AND deleted_at IS NULL
 ORDER BY sort_order, title, id
 `
@@ -354,6 +354,7 @@ type ListPublicPositionsRow struct {
 	ParentID  *uuid.UUID
 	Title     string
 	SortOrder int32
+	Category  string
 }
 
 func (q *Queries) ListPublicPositions(ctx context.Context, arg ListPublicPositionsParams) ([]ListPublicPositionsRow, error) {
@@ -370,6 +371,7 @@ func (q *Queries) ListPublicPositions(ctx context.Context, arg ListPublicPositio
 			&i.ParentID,
 			&i.Title,
 			&i.SortOrder,
+			&i.Category,
 		); err != nil {
 			return nil, err
 		}

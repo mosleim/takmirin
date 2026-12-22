@@ -18,6 +18,13 @@ const (
 	CookieAuthScopes = "cookieAuth.Scopes"
 )
 
+// Defines values for PositionCategory.
+const (
+	Dewan  PositionCategory = "dewan"
+	Harian PositionCategory = "harian"
+	Seksi  PositionCategory = "seksi"
+)
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	Field   string `json:"field"`
@@ -65,6 +72,7 @@ type OkResultResponse struct {
 
 // Position children hanya terisi bila query tree=true.
 type Position struct {
+	Category    PositionCategory    `json:"category"`
 	Children    *[]Position         `json:"children,omitempty"`
 	Description *string             `json:"description"`
 	Holders     []PositionHolder    `json:"holders"`
@@ -74,6 +82,9 @@ type Position struct {
 	SortOrder   int                 `json:"sort_order"`
 	Title       string              `json:"title"`
 }
+
+// PositionCategory defines model for PositionCategory.
+type PositionCategory string
 
 // PositionHolder defines model for PositionHolder.
 type PositionHolder struct {
@@ -104,6 +115,7 @@ type PublicHolder struct {
 
 // PublicPosition Tanpa kontak pribadi.
 type PublicPosition struct {
+	Category  PositionCategory   `json:"category"`
 	Children  *[]PublicPosition  `json:"children,omitempty"`
 	Holders   []PublicHolder     `json:"holders"`
 	Id        openapi_types.UUID `json:"id"`

@@ -55,6 +55,13 @@ const (
 	UsersManage      Permission = "users:manage"
 )
 
+// Defines values for PositionCategory.
+const (
+	Dewan  PositionCategory = "dewan"
+	Harian PositionCategory = "harian"
+	Seksi  PositionCategory = "seksi"
+)
+
 // Defines values for Role.
 const (
 	Anggota    Role = "anggota"
@@ -124,6 +131,7 @@ type Permission string
 
 // Position children hanya terisi bila query tree=true.
 type Position struct {
+	Category    PositionCategory    `json:"category"`
 	Children    *[]Position         `json:"children,omitempty"`
 	Description *string             `json:"description"`
 	Holders     []PositionHolder    `json:"holders"`
@@ -133,6 +141,9 @@ type Position struct {
 	SortOrder   int                 `json:"sort_order"`
 	Title       string              `json:"title"`
 }
+
+// PositionCategory defines model for PositionCategory.
+type PositionCategory string
 
 // PositionHolder defines model for PositionHolder.
 type PositionHolder struct {
@@ -163,6 +174,7 @@ type PublicHolder struct {
 
 // PublicPosition Tanpa kontak pribadi.
 type PublicPosition struct {
+	Category  PositionCategory   `json:"category"`
 	Children  *[]PublicPosition  `json:"children,omitempty"`
 	Holders   []PublicHolder     `json:"holders"`
 	Id        openapi_types.UUID `json:"id"`
