@@ -1,0 +1,159 @@
+import { useState, type ReactNode } from 'react'
+import { FilterChips } from '@/components/ui/FilterChips'
+import { useIsLg } from '@/components/ui/useMediaQuery'
+import { cn } from '@/lib/cn'
+import { CATEGORY_LABEL, groupPositions, type Groupable, type PositionCategory } from '@/lib/groupPositions'
+import './OrgTree.css'
+
+type ChartNode<T> = Groupable<T>
+/** `compact` = kartu selebar tetap untuk bagan desktop. */
+type RenderCard<T> = (p: T, compact: boolean) => ReactNode
+
+/** Anak sudah disaring dan diurutkan oleh `groupPositions`. */
+function DesktopNode<T extends ChartNode<T>>({ p, renderCard }: { p: T; renderCard: RenderCard<T> }) {
+  const kids = p.children ?? []
+  return (
+    <li className="org-h-node">
+      {renderCard(p, true)}
+      {kids.length > 0 && (
+        <ul className="org-h-list">
+          {kids.map((c) => (
+            <DesktopNode key={c.id} p={c} renderCard={renderCard} />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+function DesktopTree<T extends ChartNode<T>>({
+  roots,
+  label,
+  renderCard,
+  dashed,
+}: {
+  roots: T[]
+  label: string
+  renderCard: RenderCard<T>
+  dashed?: boolean
+}) {
+  return (
+    <div className={cn('org-h mx-auto w-max', dashed && 'org-dashed')}>
+      <ul className="org-h-list" aria-label={label}>
+        {roots.map((p) => (
+          <DesktopNode key={p.id} p={p} renderCard={renderCard} />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+const flatten = <T extends ChartNode<T>>(nodes: T[]): T[] =>
+  nodes.flatMap((p) => [p, ...flatten(p.children ?? [])])
+
+const CHIPS: { value: PositionCategory; label: string }[] = [
+  { value: 'dewan', label: 'Dewan' },
+  { value: 'harian', label: 'Harian' },
+  { value: 'seksi', label: 'Seksi' },
+]
+
+function MobileList<T extends ChartNode<T>>({
+  groups,
+  grouped,
+  filterable,
+  renderCard,
+}: {
+  groups: Record<PositionCategory, T[]>
+  grouped: boolean
+  filterable?: boolean
+  renderCard: RenderCard<T>
+}) {
+  const [filter, setFilter] = useState('')
+  const active = grouped && filterable ? filter : ''
+  const shown = CHIPS.map((c) => c.value).filter((k) =>
+    active ? k === active : groups[k].length > 0,
+  )
+  return (
+    <div className="space-y-5">
+      {grouped && filterable && (
+        <FilterChips options={CHIPS} value={active} onChange={setFilter} label="Saring kelompok" />
+      )}
+      {shown.map((k) => (
+        <section key={k}>
+          {grouped && <h2 className="mb-2 text-base font-bold">{CATEGORY_LABEL[k]}</h2>}
+          {groups[k].length === 0 ? (
+            <p className="text-sm text-muted">Belum ada jabatan di kelompok ini.</p>
+          ) : (
+            <ul className="space-y-2" aria-label={CATEGORY_LABEL[k]}>
+              {flatten(groups[k]).map((p) => (
+                <li key={p.id} className="flex">
+                  {renderCard(p, false)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
+  )
+}
+
+export interface OrgChartProps<T> {
+  positions: T[]
+  renderCard: RenderCard<T>
+  /** Chip saring kelompok pada daftar ponsel. */
+  filterable?: boolean
+}
+
+/** Susunan bagan: daftar berkelompok di ponsel, bagan hirarki (dewan, harian, seksi) di `lg`. */
+export function OrgChart<T extends ChartNode<T>>({ positions, renderCard, filterable }: OrgChartProps<T>) {
+  const isLg = useIsLg()
+  const groups = groupPositions(positions)
+  const { dewan, harian, seksi } = groups
+  if (!isLg) {
+    return (
+      <MobileList
+        groups={groups}
+        grouped={dewan.length > 0 || seksi.length > 0}
+        filterable={filterable}
+        renderCard={renderCard}
+      />
+    )
+  }
+  return (
+    <>
+      <div
+        className={cn(
+          'overflow-x-auto rounded-lg border border-border bg-surface/50 p-4',
+          dewan.length > 0 && 'org-legend',
+        )}
+      >
+        {dewan.length > 0 && (
+          <DesktopTree roots={dewan} label={CATEGORY_LABEL.dewan} renderCard={renderCard} dashed />
+        )}
+        {dewan.length > 0 && (harian.length > 0 || seksi.length > 0) && (
+          <div aria-hidden className="org-link org-dashed" />
+        )}
+        {harian.length > 0 && (
+          <DesktopTree roots={harian} label={CATEGORY_LABEL.harian} renderCard={renderCard} />
+        )}
+        {harian.length > 0 && seksi.length > 0 && <div aria-hidden className="org-link" />}
+        {seksi.length > 0 && (
+          <ul
+            className={cn('org-row', harian.length > 0 && 'org-row-linked')}
+            aria-label={CATEGORY_LABEL.seksi}
+          >
+            {seksi.map((p) => (
+              <li key={p.id} className="flex">
+                {renderCard(p, true)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {dewan.length > 0 && (
+        <p className="mt-2 text-sm text-muted">Garis utuh: komando. Garis putus-putus: nasihat.</p>
+      )}
+    </>
+  )
+}
