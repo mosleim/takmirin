@@ -171,25 +171,154 @@ describe('/organisasi/struktur', () => {
   const holder = { assignment_id: 'a1', member_id: 'm1', full_name: 'H. Ahmad', photo_url: null, start_date: '2026-01-01', end_date: null }
   const pos = (id: string, title: string, children: unknown[] = [], holders: unknown[] = []) => ({
     id, title, children, holders, parent_id: null, period_id: 'per1', sort_order: 0, description: null,
+    category: 'harian',
   })
   const period = { id: 'per1', name: 'Periode 2026-2028', start_date: '2026-01-01', end_date: '2028-12-31', is_active: true, created_at: '', updated_at: '' }
 
-  it('pohon bertingkat di mobile dapat dilipat/dibuka', async () => {
-    mockMedia(false)
-    mockMe('sekretaris')
+  const chart = (positions: unknown[]) =>
     server.use(
       http.get('/api/v1/periods', () => HttpResponse.json({ data: [period], meta: { page: 1, limit: 100, total: 1 } })),
-      http.get('/api/v1/org-chart', () =>
-        HttpResponse.json({ data: { period, positions: [pos('p1', 'Ketua Takmir', [pos('p2', 'Sekretaris')], [holder])] } }),
-      ),
+      http.get('/api/v1/org-chart', () => HttpResponse.json({ data: { period, positions } })),
     )
+  const h = (n: number, full_name: string, note = '') => ({ ...holder, assignment_id: `a${n}`, member_id: `m${n}`, full_name, note })
+  const node = (id: string, title: string, category: string, extra = {}) => ({ ...pos(id, title), category, ...extra })
+  const three = [
+    node('d1', 'Pelindung', 'dewan', { children: [node('d2', 'Pengawas', 'dewan')] }),
+    node('p1', 'Ketua', 'harian', {
+      sort_order: 1,
+      holders: [h(1, 'H. Ahmad', 'Ketua RW 04')],
+      children: [
+        node('s1', 'Seksi Dakwah', 'seksi', { holders: [h(2, 'Budi Contoh'), h(3, 'Candra Contoh', 'Koordinator')] }),
+        node('p2', 'Sekretaris', 'harian'),
+      ],
+    }),
+    node('s2', 'Seksi Sarana', 'seksi', { sort_order: 2 }),
+  ]
+  const titles = () => screen.getAllByRole('heading', { level: 3 }).map((e) => e.textContent)
+
+  it('semua harian: tanpa judul kelompok, chip, atau keterangan garis', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    chart([pos('p1', 'Ketua Takmir', [pos('p2', 'Sekretaris')], [holder])])
     open('/organisasi/struktur')
     expect(await screen.findByText('Sekretaris')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Lipat Ketua Takmir' }))
-    expect(screen.queryByText('Sekretaris')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Buka Ketua Takmir' }))
-    expect(screen.getByText('Sekretaris')).toBeInTheDocument()
+    expect(titles()).toEqual(['Ketua Takmir', 'Sekretaris'])
+    expect(screen.queryByRole('heading', { level: 2, name: 'Pengurus harian' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Semua' })).toBeNull()
+    expect(screen.queryByText(/Garis utuh/)).toBeNull()
+    // satu pemegang: tanpa nomor
+    expect(screen.queryByText('1.')).toBeNull()
     expect(screen.getByRole('button', { name: /Kelola jabatan Ketua Takmir/ })).toBeInTheDocument()
+  })
+
+  it('ponsel: daftar berkelompok, chip saring, nomor, dan keterangan', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    chart(three)
+    open('/organisasi/struktur')
+    await screen.findByText('Seksi Dakwah')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((e) => e.textContent)).toEqual(['Dewan', 'Pengurus harian', 'Seksi'])
+    expect(titles()).toEqual(['Pelindung', 'Pengawas', 'Ketua', 'Sekretaris', 'Seksi Dakwah', 'Seksi Sarana'])
+    expect(screen.getByText('Ketua RW 04')).toBeInTheDocument()
+    expect(screen.getByText('Koordinator')).toBeInTheDocument()
+    expect(screen.getByText('1.')).toBeInTheDocument()
+    expect(screen.getByText('2.')).toBeInTheDocument()
+
+    const chips = within(screen.getByRole('group', { name: 'Saring kelompok' }))
+    expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual(['Semua', 'Dewan', 'Harian', 'Seksi'])
+    await userEvent.click(chips.getByRole('button', { name: 'Seksi' }))
+    expect(titles()).toEqual(['Seksi Dakwah', 'Seksi Sarana'])
+    await userEvent.click(chips.getByRole('button', { name: 'Harian' }))
+    expect(titles()).toEqual(['Ketua', 'Sekretaris'])
+    await userEvent.click(chips.getByRole('button', { name: 'Semua' }))
+    expect(titles()).toHaveLength(6)
+  })
+
+  it('ponsel: kelompok kosong yang disaring diberi keterangan', async () => {
+    mockMedia(false)
+    mockMe('anggota')
+    chart([node('s1', 'Seksi Dakwah', 'seksi')])
+    open('/organisasi/struktur')
+    await screen.findByText('Seksi Dakwah')
+    await userEvent.click(screen.getByRole('button', { name: 'Dewan' }))
+    expect(screen.getByText('Belum ada jabatan di kelompok ini.')).toBeInTheDocument()
+  })
+
+  it('desktop: tiga blok bagan dan keterangan garis', async () => {
+    mockMedia(true)
+    mockMe('sekretaris')
+    chart(three)
+    open('/organisasi/struktur')
+    await screen.findByText('Seksi Dakwah')
+    expect(screen.getByText('Garis utuh: komando. Garis putus-putus: nasihat.')).toBeInTheDocument()
+    const block = (name: string) => within(screen.getByRole('list', { name }))
+    expect(block('Dewan').getByText('Pengawas')).toBeInTheDocument()
+    expect(block('Pengurus harian').getByText('Sekretaris')).toBeInTheDocument()
+    expect(block('Pengurus harian').queryByText('Seksi Dakwah')).toBeNull()
+    expect(block('Seksi').getByText('Seksi Dakwah')).toBeInTheDocument()
+    expect(block('Seksi').getByText('Seksi Sarana')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Semua' })).toBeNull()
+  })
+
+  it('desktop tanpa dewan: tanpa keterangan garis', async () => {
+    mockMedia(true)
+    mockMe('sekretaris')
+    chart([node('p1', 'Ketua', 'harian'), node('s1', 'Seksi Dakwah', 'seksi')])
+    open('/organisasi/struktur')
+    await screen.findByText('Seksi Dakwah')
+    expect(screen.queryByText(/Garis utuh/)).toBeNull()
+  })
+
+  it('naik/turun memakai saudara sekelompok, termasuk seksi dari induk berbeda', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    document.cookie = 'csrf_token=t; path=/'
+    chart(three)
+    const sent: [string, unknown][] = []
+    server.use(
+      http.patch('/api/v1/positions/:id', async ({ request, params }) => {
+        sent.push([params.id as string, await request.json()])
+        return HttpResponse.json({ data: {} })
+      }),
+    )
+    open('/organisasi/struktur')
+    await screen.findByText('Seksi Dakwah')
+    const manage = (t: string) => userEvent.click(screen.getByRole('button', { name: `Kelola jabatan ${t}` }))
+    const item = (name: string) => screen.findByRole('button', { name })
+
+    // Ketua satu-satunya akar harian walau akar lain (dewan, seksi) ada di sekitarnya
+    await manage('Ketua')
+    expect(await item('Naikkan urutan')).toBeDisabled()
+    expect(await item('Turunkan urutan')).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Tutup' }))
+
+    await manage('Seksi Sarana')
+    expect(await item('Turunkan urutan')).toBeDisabled()
+    await userEvent.click(await item('Naikkan urutan'))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent).toEqual([
+      ['s2', { sort_order: 0 }],
+      ['s1', { sort_order: 1 }],
+    ])
+  })
+
+  it('jabatan baru ditaruh sesudah urutan terbesar di seluruh pohon', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    document.cookie = 'csrf_token=t; path=/'
+    chart([node('p1', 'Ketua', 'harian', { children: [node('s1', 'Seksi Dakwah', 'seksi', { sort_order: 4 })] })])
+    let body: Record<string, unknown> = {}
+    server.use(
+      http.post('/api/v1/positions', async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({ data: {} }, { status: 201 })
+      }),
+    )
+    open('/organisasi/struktur')
+    await userEvent.click(await screen.findByRole('button', { name: /Tambah jabatan/ }))
+    await userEvent.type(await screen.findByLabelText(/Nama jabatan/), 'Seksi Sarana')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(body.sort_order).toBe(5))
   })
 
   it('periode di URL diteruskan ke API', async () => {
@@ -360,7 +489,7 @@ describe('/organisasi/struktur: kelola kelompok dan pemegang', () => {
   it('ubah pemegang: keterangan untuk anggota, nama hanya untuk jabatan luar', async () => {
     const sent = await setup([holder(1, { note: 'Ketua RW 01' }), luar(2)])
     await openHolders()
-    expect(await screen.findByText('Ketua RW 01')).toBeInTheDocument()
+    expect(within(await screen.findByRole('listitem', { name: 'Anggota 1' })).getByText('Ketua RW 01')).toBeInTheDocument()
 
     await userEvent.click(within(row('Anggota 1')).getByRole('button', { name: 'Ubah Anggota 1' }))
     expect(within(row('Anggota 1')).queryByLabelText(/Nama atau jabatan/)).toBeNull()

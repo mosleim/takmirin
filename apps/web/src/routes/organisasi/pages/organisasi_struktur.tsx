@@ -22,18 +22,21 @@ import { usePeriods } from '@/hooks/usePeriods'
 import { useDeletePosition, useUpdatePosition } from '@/hooks/usePositions'
 import type { Position } from '@/components/organisasi/types'
 import { formatDate } from '@/lib/format'
+import { groupPositions } from '@/lib/groupPositions'
 
-const byOrder = (a: Position, b: Position) => a.sort_order - b.sort_order
-
-/** Cari jabatan beserta daftar saudaranya (urut) di dalam pohon. */
+/** Cari jabatan beserta daftar saudaranya di dalam pohon satu kelompok (sudah urut). */
 function locate(tree: Position[], id: string): { node: Position; siblings: Position[] } | null {
-  const siblings = [...tree].sort(byOrder)
   for (const n of tree) {
-    if (n.id === id) return { node: n, siblings }
+    if (n.id === id) return { node: n, siblings: tree }
     const found = locate(n.children ?? [], id)
     if (found) return found
   }
   return null
+}
+
+/** Urutan jabatan baru: sesudah yang terbesar di seluruh pohon, jadi paling akhir di kelompok mana pun. */
+function nextSortOrder(tree: Position[]): number {
+  return tree.reduce((max, p) => Math.max(max, p.sort_order + 1, nextSortOrder(p.children ?? [])), 0)
 }
 
 type Sheet =
@@ -58,9 +61,13 @@ export function Component() {
   const periodList = periods.data?.data ?? []
   const selected = periodParam || data?.period.id || ''
 
-  const current = sheet && 'id' in sheet ? locate(tree, sheet.id) : null
-  const rootOrder = (list: Position[]) =>
-    list.length === 0 ? 0 : Math.max(...list.map((p) => p.sort_order)) + 1
+  // saudara = sesama kelompok seperti yang tampil di bagan, bukan sekadar sesama parent_id
+  const id = sheet && 'id' in sheet ? sheet.id : null
+  const current = id
+    ? (Object.values(groupPositions(tree))
+        .map((group) => locate(group, id))
+        .find((found) => found) ?? null)
+    : null
 
   const move = async (dir: -1 | 1) => {
     if (!current) return
@@ -78,15 +85,14 @@ export function Component() {
 
   const onAction = (a: PositionAction) => {
     if (!current) return
-    const { node, siblings } = current
+    const { node } = current
     if (a === 'assign') setSheet({ kind: 'assign', id: node.id })
     else if (a === 'add-child')
-      setSheet({ kind: 'form', parent: node, nextOrder: rootOrder(node.children ?? []) })
+      setSheet({ kind: 'form', parent: node, nextOrder: nextSortOrder(tree) })
     else if (a === 'edit') setSheet({ kind: 'form', parent: null, edit: node, nextOrder: 0 })
     else if (a === 'delete') setSheet({ kind: 'delete', id: node.id })
     else if (a === 'up') void move(-1)
     else if (a === 'down') void move(1)
-    void siblings
   }
 
   const actionsIndex = current ? current.siblings.findIndex((s) => s.id === current.node.id) : 0
@@ -166,7 +172,7 @@ export function Component() {
               size="lg"
               block
               className="md:w-auto"
-              onClick={() => setSheet({ kind: 'form', parent: null, nextOrder: rootOrder(tree) })}
+              onClick={() => setSheet({ kind: 'form', parent: null, nextOrder: nextSortOrder(tree) })}
             >
               <Plus aria-hidden className="size-5" />
               Tambah jabatan

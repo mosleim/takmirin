@@ -9,7 +9,8 @@ import { Textarea } from '@/components/ui/Textarea'
 import { applyApiErrors } from '@/form/applyApiErrors'
 import { useZodForm } from '@/form/useZodForm'
 import { useCreatePosition, useUpdatePosition } from '@/hooks/usePositions'
-import type { Position, PositionCategory } from './types'
+import { CATEGORY_LABEL } from '@/lib/groupPositions'
+import type { Position } from './types'
 
 const schema = z.object({
   title: z.string().trim().min(1, 'Nama jabatan wajib diisi').max(200, 'Maksimal 200 karakter'),
@@ -17,11 +18,6 @@ const schema = z.object({
   category: z.enum(['dewan', 'harian', 'seksi']),
 })
 const FORM_ID = 'position-form'
-const CATEGORY_LABEL: Record<PositionCategory, string> = {
-  dewan: 'Dewan',
-  harian: 'Pengurus harian',
-  seksi: 'Seksi',
-}
 
 export interface PositionFormSheetProps {
   open: boolean
