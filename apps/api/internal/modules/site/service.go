@@ -211,6 +211,12 @@ func ptrNonEmpty(s string) *string {
 	return &s
 }
 
+// DefaultSite slug org bawaan (DEFAULT_ORG_SLUG); org tak ada atau situs publik mati -> 404.
+func (s *Service) DefaultSite(ctx context.Context) (api.PublicDefaultSite, error) {
+	o, err := s.publicOrg(ctx, s.d.Cfg.DefaultOrgSlug)
+	return api.PublicDefaultSite{OrgSlug: o.Slug}, err
+}
+
 // PublicSite profil, navigasi, modul aktif, dan halaman terbit.
 func (s *Service) PublicSite(ctx context.Context, orgSlug string) (api.PublicSite, error) {
 	o, err := s.publicOrg(ctx, orgSlug)

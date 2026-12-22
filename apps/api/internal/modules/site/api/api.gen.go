@@ -104,6 +104,16 @@ type Problem struct {
 	Type      string        `json:"type"`
 }
 
+// PublicDefaultSite defines model for PublicDefaultSite.
+type PublicDefaultSite struct {
+	OrgSlug string `json:"org_slug"`
+}
+
+// PublicDefaultSiteResponse defines model for PublicDefaultSiteResponse.
+type PublicDefaultSiteResponse struct {
+	Data PublicDefaultSite `json:"data"`
+}
+
 // PublicHolder defines model for PublicHolder.
 type PublicHolder struct {
 	FullName string  `json:"full_name"`
@@ -286,6 +296,9 @@ type ServerInterface interface {
 	// Ubah halaman situs
 	// (PATCH /pages/{id})
 	UpdatePage(w http.ResponseWriter, r *http.Request, id IdPath)
+	// Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi
+	// (GET /public/default-site)
+	GetPublicDefaultSite(w http.ResponseWriter, r *http.Request)
 	// Bagan organisasi publik (periode aktif, tanpa kontak pribadi)
 	// (GET /public/{orgSlug}/org-chart)
 	GetPublicOrgChart(w http.ResponseWriter, r *http.Request, orgSlug OrgSlug)
@@ -328,6 +341,12 @@ func (_ Unimplemented) GetPage(w http.ResponseWriter, r *http.Request, id IdPath
 // Ubah halaman situs
 // (PATCH /pages/{id})
 func (_ Unimplemented) UpdatePage(w http.ResponseWriter, r *http.Request, id IdPath) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi
+// (GET /public/default-site)
+func (_ Unimplemented) GetPublicDefaultSite(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -519,6 +538,20 @@ func (siw *ServerInterfaceWrapper) UpdatePage(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdatePage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPublicDefaultSite operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicDefaultSite(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicDefaultSite(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -739,6 +772,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/pages/{id}", wrapper.UpdatePage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/public/default-site", wrapper.GetPublicDefaultSite)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/public/{orgSlug}/org-chart", wrapper.GetPublicOrgChart)

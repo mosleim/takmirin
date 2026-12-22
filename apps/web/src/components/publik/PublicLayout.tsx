@@ -1,5 +1,6 @@
 import { Globe, Mail, MapPin, Menu, Phone } from 'lucide-react'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet, useParams } from 'react-router'
 import { BrandMark } from '@/components/more/BrandMark'
 import { Button } from '@/components/ui/Button'
@@ -96,9 +97,17 @@ function Footer({ org }: { org: PublicOrg }) {
   )
 }
 
-function Shell({ orgSlug, org, nav }: { orgSlug: string; org: PublicOrg; nav: PublicNavItem[] }) {
+interface ShellProps {
+  orgSlug: string
+  org: PublicOrg
+  nav: PublicNavItem[]
+  homeTo: string
+  children: ReactNode
+}
+
+function Shell({ orgSlug, org, nav, homeTo, children }: ShellProps) {
   const [open, setOpen] = useState(false)
-  const to = (n: PublicNavItem) => publicPath(orgSlug, n.slug)
+  const to = (n: PublicNavItem) => (n.slug ? publicPath(orgSlug, n.slug) : homeTo)
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -109,7 +118,7 @@ function Shell({ orgSlug, org, nav }: { orgSlug: string; org: PublicOrg; nav: Pu
       </a>
       <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
         <div className="mx-auto flex h-(--size-top-bar) max-w-5xl items-center gap-3 px-4">
-          <Link to={publicPath(orgSlug)} className="flex min-w-0 flex-1 items-center gap-3">
+          <Link to={homeTo} className="flex min-w-0 flex-1 items-center gap-3">
             <Logo org={org} className="size-9" />
             <span className="truncate text-base font-bold">{org.name}</span>
           </Link>
@@ -162,16 +171,20 @@ function Shell({ orgSlug, org, nav }: { orgSlug: string; org: PublicOrg; nav: Pu
       </Dialog>
 
       <main id="isi" className="min-w-0 flex-1">
-        <Outlet />
+        {children}
       </main>
       <Footer org={org} />
     </div>
   )
 }
 
-/** Layout situs publik `/p/:orgSlug/*`: tanpa login, tanpa AppLayout. Navigasi dari `getPublicSite.nav`. */
-export function PublicLayout() {
-  const { orgSlug = '' } = useParams()
+/**
+ * Layout situs publik `/p/:orgSlug/*`: tanpa login, tanpa AppLayout. Navigasi dari `getPublicSite.nav`.
+ * Props dipakai saat beranda publik tampil di `/` (tanpa parameter rute).
+ */
+export function PublicLayout(props: { orgSlug?: string; homeTo?: string; children?: ReactNode }) {
+  const params = useParams()
+  const orgSlug = props.orgSlug ?? params.orgSlug ?? ''
   const query = usePublicSite(orgSlug)
   const site = query.data?.data
 
@@ -198,7 +211,11 @@ export function PublicLayout() {
       </div>
     )
   }
-  return <Shell orgSlug={orgSlug} org={site.org} nav={site.nav} />
+  return (
+    <Shell orgSlug={orgSlug} org={site.org} nav={site.nav} homeTo={props.homeTo ?? publicPath(orgSlug)}>
+      {props.children ?? <Outlet />}
+    </Shell>
+  )
 }
 
 export const Component = PublicLayout

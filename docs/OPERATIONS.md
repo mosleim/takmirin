@@ -18,7 +18,7 @@ Dibaca dari `.env` (dev: `docker-compose.yml`) atau berkas `ENV_FILE` (prod: `do
 | `TRUSTED_PROXY` | **ya** di belakang proxy | IP/CIDR (pisah koma) proxy yang boleh dipercaya header `X-Real-IP`/`X-Forwarded-For`. Isi IP/CIDR reverse proxy Anda (Caddy/nginx/Traefik; di jaringan Docker mis. `172.16.0.0/12`); tanpa proxy biarkan kosong. Kosong di belakang proxy = semua klien tampak berasal dari IP proxy dan pembatas laju login (5 gagal/menit per IP+email) menjadi per-proxy, bukan per-klien |
 | `STORAGE_DIR` | tidak (`/data/storage`) | direktori berkas (volume `storage`) |
 | `CHROME_BIN` | tidak (`/usr/bin/chromium`) | Chromium untuk render PDF |
-| `DEFAULT_ORG_SLUG` | disarankan (`organisasi`) | slug organisasi yang dipakai login dan situs publik `/p/<slug>`; `bootstrap` membuat organisasi dengan slug ini |
+| `DEFAULT_ORG_SLUG` | disarankan (`organisasi`) | slug organisasi yang dipakai login dan situs publik `/p/<slug>`; pengunjung tanpa sesi di `/` melihat beranda situs publik organisasi ini (ke `/login` bila situs publiknya dimatikan); `bootstrap` membuat organisasi dengan slug ini |
 | `AUTO_MIGRATE` | tidak | `true` = terapkan migrasi saat start (kunci advisory Postgres; aman bila beberapa instans start bersamaan) |
 | `MIGRATIONS_DIR` / `WEB_DIR` | tidak | sudah diset di image (`/app/migrations`, `/app/web`); jangan ubah kecuali membangun image sendiri |
 | `BOOTSTRAP_ORG_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | hanya untuk `bootstrap` | opsional `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ORG_KIND` (`umum`\|`masjid`). Sandi >= 12 karakter; berikan lewat `run -e`, jangan simpan di `.env` |
