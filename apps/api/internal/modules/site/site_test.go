@@ -158,7 +158,7 @@ func TestPublicOrgChartHasNoPersonalContact(t *testing.T) {
 	var period, ketua, wakil, member string
 	require.NoError(t, pool.QueryRow(ctx, `INSERT INTO periods (org_id,name,start_date,end_date,is_active) VALUES ($1,'2026-2029','2026-01-01','2029-12-31',true) RETURNING id`, env.OrgID).Scan(&period))
 	require.NoError(t, pool.QueryRow(ctx, `INSERT INTO positions (org_id,period_id,title,sort_order) VALUES ($1,$2,'Ketua',1) RETURNING id`, env.OrgID, period).Scan(&ketua))
-	require.NoError(t, pool.QueryRow(ctx, `INSERT INTO positions (org_id,period_id,parent_id,title,sort_order) VALUES ($1,$2,$3,'Wakil',1) RETURNING id`, env.OrgID, period, ketua).Scan(&wakil))
+	require.NoError(t, pool.QueryRow(ctx, `INSERT INTO positions (org_id,period_id,parent_id,title,sort_order,category) VALUES ($1,$2,$3,'Wakil',1,'seksi') RETURNING id`, env.OrgID, period, ketua).Scan(&wakil))
 	require.NoError(t, pool.QueryRow(ctx, `INSERT INTO members (org_id,full_name,phone,email,address) VALUES ($1,'Budi Santoso','08123456789','budi@rahasia.test','Jl. Pribadi 1') RETURNING id`, env.OrgID).Scan(&member))
 	_, err := pool.Exec(ctx, `INSERT INTO position_assignments (org_id,position_id,member_id,start_date) VALUES ($1,$2,$3,'2026-01-01')`, env.OrgID, ketua, member)
 	require.NoError(t, err)
@@ -169,6 +169,8 @@ func TestPublicOrgChartHasNoPersonalContact(t *testing.T) {
 	require.Contains(t, raw, "Budi Santoso")
 	require.Contains(t, raw, "2026-2029")
 	require.Contains(t, raw, "Wakil")
+	require.Contains(t, raw, `"category":"harian"`)
+	require.Contains(t, raw, `"category":"seksi"`)
 	for _, bad := range []string{"phone", "email", "address", "08123456789", "rahasia.test", "Pribadi"} {
 		require.NotContains(t, raw, bad)
 	}

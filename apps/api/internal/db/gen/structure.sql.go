@@ -199,9 +199,9 @@ func (q *Queries) CreatePeriod(ctx context.Context, arg CreatePeriodParams) (Per
 }
 
 const createPosition = `-- name: CreatePosition :one
-INSERT INTO positions (org_id, period_id, parent_id, title, description, sort_order)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, org_id, period_id, parent_id, title, description, sort_order, created_at, updated_at, deleted_at
+INSERT INTO positions (org_id, period_id, parent_id, title, description, sort_order, category)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, org_id, period_id, parent_id, title, description, sort_order, created_at, updated_at, deleted_at, category
 `
 
 type CreatePositionParams struct {
@@ -211,6 +211,7 @@ type CreatePositionParams struct {
 	Title       string
 	Description string
 	SortOrder   int32
+	Category    string
 }
 
 func (q *Queries) CreatePosition(ctx context.Context, arg CreatePositionParams) (Position, error) {
@@ -221,6 +222,7 @@ func (q *Queries) CreatePosition(ctx context.Context, arg CreatePositionParams) 
 		arg.Title,
 		arg.Description,
 		arg.SortOrder,
+		arg.Category,
 	)
 	var i Position
 	err := row.Scan(
@@ -234,6 +236,7 @@ func (q *Queries) CreatePosition(ctx context.Context, arg CreatePositionParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Category,
 	)
 	return i, err
 }
@@ -327,7 +330,7 @@ func (q *Queries) GetPeriod(ctx context.Context, arg GetPeriodParams) (Period, e
 }
 
 const getPosition = `-- name: GetPosition :one
-SELECT id, org_id, period_id, parent_id, title, description, sort_order, created_at, updated_at, deleted_at FROM positions WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL
+SELECT id, org_id, period_id, parent_id, title, description, sort_order, created_at, updated_at, deleted_at, category FROM positions WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
 type GetPositionParams struct {
@@ -349,6 +352,7 @@ func (q *Queries) GetPosition(ctx context.Context, arg GetPositionParams) (Posit
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Category,
 	)
 	return i, err
 }
@@ -465,7 +469,7 @@ func (q *Queries) ListPeriods(ctx context.Context, arg ListPeriodsParams) ([]Per
 }
 
 const listPositionsByPeriod = `-- name: ListPositionsByPeriod :many
-SELECT id, org_id, period_id, parent_id, title, description, sort_order, created_at, updated_at, deleted_at FROM positions
+SELECT id, org_id, period_id, parent_id, title, description, sort_order, created_at, updated_at, deleted_at, category FROM positions
 WHERE org_id = $1 AND period_id = $2 AND deleted_at IS NULL
 ORDER BY sort_order, title, id
 `
@@ -495,6 +499,7 @@ func (q *Queries) ListPositionsByPeriod(ctx context.Context, arg ListPositionsBy
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.Category,
 		); err != nil {
 			return nil, err
 		}
@@ -507,7 +512,7 @@ func (q *Queries) ListPositionsByPeriod(ctx context.Context, arg ListPositionsBy
 }
 
 const listPositionsPage = `-- name: ListPositionsPage :many
-SELECT id, org_id, period_id, parent_id, title, description, sort_order, created_at, updated_at, deleted_at FROM positions
+SELECT id, org_id, period_id, parent_id, title, description, sort_order, created_at, updated_at, deleted_at, category FROM positions
 WHERE org_id = $1 AND period_id = $2 AND deleted_at IS NULL
   AND ($3::text IS NULL OR title ILIKE '%' || $3 || '%')
 ORDER BY
@@ -554,6 +559,7 @@ func (q *Queries) ListPositionsPage(ctx context.Context, arg ListPositionsPagePa
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.Category,
 		); err != nil {
 			return nil, err
 		}
@@ -746,9 +752,9 @@ func (q *Queries) UpdatePeriod(ctx context.Context, arg UpdatePeriodParams) (Per
 }
 
 const updatePosition = `-- name: UpdatePosition :one
-UPDATE positions SET parent_id = $1, title = $2, description = $3, sort_order = $4
-WHERE org_id = $5 AND id = $6 AND deleted_at IS NULL
-RETURNING id, org_id, period_id, parent_id, title, description, sort_order, created_at, updated_at, deleted_at
+UPDATE positions SET parent_id = $1, title = $2, description = $3, sort_order = $4, category = $5
+WHERE org_id = $6 AND id = $7 AND deleted_at IS NULL
+RETURNING id, org_id, period_id, parent_id, title, description, sort_order, created_at, updated_at, deleted_at, category
 `
 
 type UpdatePositionParams struct {
@@ -756,6 +762,7 @@ type UpdatePositionParams struct {
 	Title       string
 	Description string
 	SortOrder   int32
+	Category    string
 	OrgID       uuid.UUID
 	ID          uuid.UUID
 }
@@ -766,6 +773,7 @@ func (q *Queries) UpdatePosition(ctx context.Context, arg UpdatePositionParams) 
 		arg.Title,
 		arg.Description,
 		arg.SortOrder,
+		arg.Category,
 		arg.OrgID,
 		arg.ID,
 	)
@@ -781,6 +789,7 @@ func (q *Queries) UpdatePosition(ctx context.Context, arg UpdatePositionParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Category,
 	)
 	return i, err
 }

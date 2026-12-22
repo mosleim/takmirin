@@ -5,8 +5,10 @@
  * Kontrak API Takmirin (satu-satunya sumber kebenaran). Respons sukses dibungkus {data} (list: {data, meta}); error application/problem+json.
  * OpenAPI spec version: 1.0.0
  */
+import type { PositionCategory } from './positionCategory'
 
 export interface CreatePositionRequest {
+  category?: PositionCategory
   /** @maxLength 1000 */
   description?: string
   /** @nullable */

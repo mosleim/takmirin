@@ -209,11 +209,11 @@ func toPosition(p db.Position, holders []api.PositionHolder) api.Position {
 		desc = &d
 	}
 	return api.Position{Id: p.ID, PeriodId: p.PeriodID, ParentId: p.ParentID, Title: p.Title, Description: desc,
-		SortOrder: int(p.SortOrder), Holders: holders}
+		SortOrder: int(p.SortOrder), Category: api.PositionCategory(p.Category), Holders: holders}
 }
 
 func positionView(p db.Position) map[string]any {
-	return map[string]any{"title": p.Title, "description": p.Description, "sort_order": p.SortOrder, "parent_id": p.ParentID}
+	return map[string]any{"title": p.Title, "description": p.Description, "sort_order": p.SortOrder, "parent_id": p.ParentID, "category": p.Category}
 }
 
 // holdersByPosition mengelompokkan pemegang aktif satu periode per jabatan.
@@ -392,6 +392,15 @@ func (s *Service) checkParent(ctx context.Context, q *db.Queries, orgID, periodI
 	return nil
 }
 
+// checkCategory menolak kelompok di luar enum (Bind tidak memvalidasi enum).
+func checkCategory(c api.PositionCategory) error {
+	switch c {
+	case api.Dewan, api.Harian, api.Seksi:
+		return nil
+	}
+	return fieldErr("category", "Kelompok jabatan harus dewan, harian, atau seksi")
+}
+
 // CreatePosition membuat jabatan.
 func (s *Service) CreatePosition(ctx context.Context, c pauth.Claims, req api.CreatePositionRequest) (api.Position, error) {
 	var out db.Position
@@ -405,7 +414,14 @@ func (s *Service) CreatePosition(ctx context.Context, c pauth.Claims, req api.Cr
 		if err := s.checkParent(ctx, q, c.OrgID, req.PeriodId, uuid.Nil, req.ParentId); err != nil {
 			return err
 		}
-		p := db.CreatePositionParams{OrgID: c.OrgID, PeriodID: req.PeriodId, ParentID: req.ParentId, Title: strings.TrimSpace(req.Title)}
+		p := db.CreatePositionParams{OrgID: c.OrgID, PeriodID: req.PeriodId, ParentID: req.ParentId, Title: strings.TrimSpace(req.Title),
+			Category: string(api.Harian)}
+		if req.Category != nil {
+			if err := checkCategory(*req.Category); err != nil {
+				return err
+			}
+			p.Category = string(*req.Category)
+		}
 		if req.Description != nil {
 			p.Description = strings.TrimSpace(*req.Description)
 		}
@@ -438,7 +454,7 @@ func (s *Service) UpdatePosition(ctx context.Context, c pauth.Claims, id uuid.UU
 		if _, err := repo.LockPeriod(ctx, db.LockPeriodParams{OrgID: c.OrgID, ID: old.PeriodID}); err != nil {
 			return err
 		}
-		p := db.UpdatePositionParams{OrgID: c.OrgID, ID: id, ParentID: old.ParentID, Title: old.Title, Description: old.Description, SortOrder: old.SortOrder}
+		p := db.UpdatePositionParams{OrgID: c.OrgID, ID: id, ParentID: old.ParentID, Title: old.Title, Description: old.Description, SortOrder: old.SortOrder, Category: old.Category}
 		if parentSet {
 			p.ParentID = req.ParentId
 			if err := s.checkParent(ctx, q, c.OrgID, old.PeriodID, id, req.ParentId); err != nil {
@@ -453,6 +469,12 @@ func (s *Service) UpdatePosition(ctx context.Context, c pauth.Claims, id uuid.UU
 		}
 		if req.SortOrder != nil {
 			p.SortOrder = int32(*req.SortOrder)
+		}
+		if req.Category != nil {
+			if err := checkCategory(*req.Category); err != nil {
+				return err
+			}
+			p.Category = string(*req.Category)
 		}
 		out, err = repo.UpdatePosition(ctx, p)
 		if err != nil {

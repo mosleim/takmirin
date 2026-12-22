@@ -5237,6 +5237,12 @@ components:
           pattern: ^\d{4}-\d{2}-\d{2}$
       additionalProperties: false
       minProperties: 1
+    PositionCategory:
+      type: string
+      enum:
+        - dewan
+        - harian
+        - seksi
     PositionHolder:
       type: object
       required:
@@ -5278,6 +5284,7 @@ components:
         - title
         - description
         - sort_order
+        - category
         - holders
       properties:
         id:
@@ -5299,6 +5306,8 @@ components:
           nullable: true
         sort_order:
           type: integer
+        category:
+          $ref: '#/components/schemas/PositionCategory'
         holders:
           type: array
           items:
@@ -5329,6 +5338,8 @@ components:
           type: integer
           minimum: 0
           maximum: 100000
+        category:
+          $ref: '#/components/schemas/PositionCategory'
       additionalProperties: false
       required:
         - period_id
@@ -5349,6 +5360,8 @@ components:
           maxLength: 1000
         sort_order:
           type: integer
+        category:
+          $ref: '#/components/schemas/PositionCategory'
       additionalProperties: false
       minProperties: 1
     Assignment:
@@ -5451,6 +5464,7 @@ components:
         - id
         - title
         - sort_order
+        - category
         - holders
       properties:
         id:
@@ -5461,6 +5475,8 @@ components:
           maxLength: 200
         sort_order:
           type: integer
+        category:
+          $ref: '#/components/schemas/PositionCategory'
         holders:
           type: array
           items:

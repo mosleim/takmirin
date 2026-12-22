@@ -66,7 +66,7 @@ WHERE org_id = @org_id AND slug = @slug AND deleted_at IS NULL AND is_published;
 SELECT id, name FROM periods WHERE org_id = @org_id AND is_active AND deleted_at IS NULL;
 
 -- name: ListPublicPositions :many
-SELECT id, parent_id, title, sort_order FROM positions
+SELECT id, parent_id, title, sort_order, category FROM positions
 WHERE org_id = @org_id AND period_id = @period_id AND deleted_at IS NULL
 ORDER BY sort_order, title, id;
 

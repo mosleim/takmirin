@@ -299,7 +299,7 @@ func (s *Service) PublicOrgChart(ctx context.Context, orgSlug string) (api.Publi
 		if h == nil {
 			h = []api.PublicHolder{}
 		}
-		nodes[p.ID] = &api.PublicPosition{Id: p.ID, Title: p.Title, SortOrder: int(p.SortOrder), Holders: h}
+		nodes[p.ID] = &api.PublicPosition{Id: p.ID, Title: p.Title, SortOrder: int(p.SortOrder), Category: api.PositionCategory(p.Category), Holders: h}
 	}
 	// Bangun pohon; urutan poss sudah terurut. Simpul diisi anak lebih dulu, lalu disalin ke induk.
 	children := map[uuid.UUID][]uuid.UUID{}

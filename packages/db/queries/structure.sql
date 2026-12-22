@@ -74,12 +74,12 @@ WHERE org_id = @org_id AND period_id = @period_id AND deleted_at IS NULL
 SELECT * FROM positions WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL;
 
 -- name: CreatePosition :one
-INSERT INTO positions (org_id, period_id, parent_id, title, description, sort_order)
-VALUES (@org_id, @period_id, @parent_id, @title, @description, @sort_order)
+INSERT INTO positions (org_id, period_id, parent_id, title, description, sort_order, category)
+VALUES (@org_id, @period_id, @parent_id, @title, @description, @sort_order, @category)
 RETURNING *;
 
 -- name: UpdatePosition :one
-UPDATE positions SET parent_id = @parent_id, title = @title, description = @description, sort_order = @sort_order
+UPDATE positions SET parent_id = @parent_id, title = @title, description = @description, sort_order = @sort_order, category = @category
 WHERE org_id = @org_id AND id = @id AND deleted_at IS NULL
 RETURNING *;
 
