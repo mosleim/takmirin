@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { redirect } from 'react-router'
 import type { LoaderFunctionArgs } from 'react-router'
 import { getGetMeQueryOptions } from '@/lib/api-generated/auth/auth'
+import { getGetPublicDefaultSiteQueryOptions } from '@/lib/api-generated/site/site'
 import type { ModuleKey } from '@/lib/api-generated/model/moduleKey'
 import type { Permission } from '@/lib/api-generated/model/permission'
 import { ApiError } from '@/lib/api-mutator'
@@ -37,6 +38,32 @@ async function ensureMe(request: Request) {
 /** Loader: wajib sesi. 401 -> /login?next=<path asal>. Mengembalikan data `me`. */
 export async function requireAuth({ request }: LoaderFunctionArgs) {
   return ensureMe(request)
+}
+
+async function defaultPublicSlug(): Promise<string | null> {
+  try {
+    const options = getGetPublicDefaultSiteQueryOptions({ query: { retry: false, staleTime: 60 * 1000 } })
+    return (await queryClient.fetchQuery(options)).data.org_slug
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Loader cangkang privat. Seperti `requireAuth`, kecuali di `/` tanpa sesi: bila situs publik bawaan tersedia,
+ * mengembalikan slug-nya (beranda publik tampil di `/`); bila tidak, tetap ke /login.
+ */
+export async function requireAuthOrPublicHome(args: LoaderFunctionArgs) {
+  try {
+    await requireAuth(args)
+    return { publicSlug: null }
+  } catch (err) {
+    // hanya redirect login (401); galat lain diteruskan ke batas galat
+    if (!(err instanceof Response) || new URL(args.request.url).pathname !== '/') throw err
+    const publicSlug = await defaultPublicSlug()
+    if (!publicSlug) throw err
+    return { publicSlug }
+  }
 }
 
 /** Loader: wajib sesi + punya SEMUA permission yang diberikan; kalau tidak -> /403. */

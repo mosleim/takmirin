@@ -1,6 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
-import { requireAuth } from '@/lib/guards'
+import { requireAuthOrPublicHome } from '@/lib/guards'
 import { RouteErrorPage } from './more/RouteErrorPage'
 import { buildPublicRoutes } from './publik/routes'
 
@@ -27,8 +27,11 @@ const baseRoutes: RouteObject[] = [
   { path: '/403', lazy: () => import('./more/ForbiddenPage') },
   { path: '/404', lazy: () => import('./more/NotFoundPage') },
   {
-    loader: requireAuth,
-    lazy: () => import('@/components/layout/AppLayout'),
+    loader: requireAuthOrPublicHome,
+    // meninggalkan `/` (mungkin tampil sebagai beranda publik tanpa sesi) wajib memeriksa sesi lagi
+    shouldRevalidate: ({ currentUrl, defaultShouldRevalidate }) =>
+      currentUrl.pathname === '/' || defaultShouldRevalidate,
+    lazy: () => import('./home/RootShell'),
     children: featureRoutes.filter((r) => !(r.path !== undefined && OPEN_PATHS.has(r.path))),
   },
   { path: '*', lazy: () => import('./more/NotFoundPage') },

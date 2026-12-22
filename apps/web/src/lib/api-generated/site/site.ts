@@ -25,6 +25,7 @@ import type {
   ForbiddenResponse,
   ListPagesParams,
   NotFoundResponse,
+  PublicDefaultSiteResponse,
   PublicOrgChartResponse,
   PublicPageListResponse,
   PublicPageResponse,
@@ -490,6 +491,102 @@ export const useDeletePage = <
 
   return useMutation(mutationOptions)
 }
+/**
+ * @summary Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi
+ */
+export const getPublicDefaultSite = (
+  options?: SecondParameter<typeof apiMutator>,
+  signal?: AbortSignal,
+) => {
+  return apiMutator<PublicDefaultSiteResponse>(
+    { url: `/api/v1/public/default-site`, method: 'GET', signal },
+    options,
+  )
+}
+
+export const getGetPublicDefaultSiteQueryKey = () => {
+  return [`/api/v1/public/default-site`] as const
+}
+
+export const getGetPublicDefaultSiteQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPublicDefaultSite>>,
+  TError = NotFoundResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicDefaultSite>>, TError, TData>>
+  request?: SecondParameter<typeof apiMutator>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetPublicDefaultSiteQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicDefaultSite>>> = ({ signal }) =>
+    getPublicDefaultSite(requestOptions, signal)
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPublicDefaultSite>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData> }
+}
+
+export type GetPublicDefaultSiteQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPublicDefaultSite>>
+>
+export type GetPublicDefaultSiteQueryError = NotFoundResponse
+
+export function useGetPublicDefaultSite<
+  TData = Awaited<ReturnType<typeof getPublicDefaultSite>>,
+  TError = NotFoundResponse,
+>(options: {
+  query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicDefaultSite>>, TError, TData>> &
+    Pick<
+      DefinedInitialDataOptions<Awaited<ReturnType<typeof getPublicDefaultSite>>, TError, TData>,
+      'initialData'
+    >
+  request?: SecondParameter<typeof apiMutator>
+}): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+export function useGetPublicDefaultSite<
+  TData = Awaited<ReturnType<typeof getPublicDefaultSite>>,
+  TError = NotFoundResponse,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof getPublicDefaultSite>>, TError, TData>
+  > &
+    Pick<
+      UndefinedInitialDataOptions<Awaited<ReturnType<typeof getPublicDefaultSite>>, TError, TData>,
+      'initialData'
+    >
+  request?: SecondParameter<typeof apiMutator>
+}): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+export function useGetPublicDefaultSite<
+  TData = Awaited<ReturnType<typeof getPublicDefaultSite>>,
+  TError = NotFoundResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicDefaultSite>>, TError, TData>>
+  request?: SecondParameter<typeof apiMutator>
+}): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+/**
+ * @summary Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi
+ */
+
+export function useGetPublicDefaultSite<
+  TData = Awaited<ReturnType<typeof getPublicDefaultSite>>,
+  TError = NotFoundResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicDefaultSite>>, TError, TData>>
+  request?: SecondParameter<typeof apiMutator>
+}): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> } {
+  const queryOptions = getGetPublicDefaultSiteQueryOptions(options)
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData>
+  }
+
+  query.queryKey = queryOptions.queryKey
+
+  return query
+}
+
 /**
  * @summary Situs publik: profil, navigasi, modul aktif, halaman terbit
  */

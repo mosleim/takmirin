@@ -143,7 +143,9 @@ async function send(config: MutatorConfig, options?: RequestInit): Promise<Respo
 export async function apiMutator<T>(config: MutatorConfig, options?: RequestInit): Promise<T> {
   let res = await send(config, options)
 
-  const isAuthPath = config.url.startsWith(`${API_PREFIX}/auth/`)
+  // /auth/me ikut disegarkan: access token kedaluwarsa tidak boleh terbaca sebagai "belum login".
+  const isAuthPath =
+    config.url.startsWith(`${API_PREFIX}/auth/`) && config.url !== `${API_PREFIX}/auth/me`
   if (res.status === 401 && !isAuthPath) {
     if (await refreshSession()) {
       res = await send(config, options)

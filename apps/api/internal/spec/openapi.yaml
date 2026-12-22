@@ -2636,6 +2636,23 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+  /public/default-site:
+    get:
+      operationId: getPublicDefaultSite
+      tags:
+        - site
+      summary: 'Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi'
+      x-permission: public
+      security: []
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicDefaultSiteResponse'
+        "404":
+          $ref: '#/components/responses/NotFound'
   /public/{orgSlug}/site:
     get:
       operationId: getPublicSite
@@ -6752,6 +6769,13 @@ components:
         title:
           type: string
           maxLength: 200
+    PublicDefaultSite:
+      type: object
+      required:
+        - org_slug
+      properties:
+        org_slug:
+          type: string
     PublicSite:
       type: object
       required:
@@ -8467,6 +8491,13 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/PublicPage'
+    PublicDefaultSiteResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/PublicDefaultSite'
     PublicSiteResponse:
       type: object
       required:

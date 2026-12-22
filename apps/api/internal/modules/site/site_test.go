@@ -217,3 +217,19 @@ func TestNewPageGetsNextSortOrder(t *testing.T) {
 	require.Equal(t, 7, sort("halaman-tujuh", nil))
 	require.Equal(t, 0, sort("halaman-nol", map[string]any{"sort_order": 0}))
 }
+
+func TestPublicDefaultSite(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+	anon := env.NewClient()
+
+	r := anon.GET("/public/default-site")
+	require.Equal(t, 200, r.Code, r.Body.String())
+	require.JSONEq(t, `{"data":{"org_slug":"`+testutil.DefaultSlug+`"}}`, r.Body.String())
+	require.Equal(t, "public, max-age=60", r.Header().Get("Cache-Control"))
+
+	// situs publik dimatikan -> 404 (web jatuh ke /login)
+	_, err := env.Pool.Exec(context.Background(),
+		`UPDATE organization_settings SET public_site_enabled = false WHERE org_id = (SELECT id FROM organizations WHERE slug = $1)`, testutil.DefaultSlug)
+	require.NoError(t, err)
+	testutil.AssertProblem(t, anon.GET("/public/default-site"), 404, "NOT_FOUND")
+}

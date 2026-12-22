@@ -61,6 +61,21 @@ for (const role of ROLES) {
   })
 }
 
+test('/ tanpa sesi = beranda publik; dengan sesi = dashboard, juga setelah access token kedaluwarsa', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Masuk pengurus' })).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe('/')
+  await page.getByRole('link', { name: 'Masuk pengurus' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+
+  await loginPage(page, 'sekretaris')
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Sapaan' })).toBeVisible()
+  await page.context().clearCookies({ name: 'access_token' })
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Sapaan' })).toBeVisible()
+})
+
 test('logout mengakhiri sesi dan kembali ke /login', async ({ page, isMobile }) => {
   await loginPage(page, 'sekretaris')
   await page.goto('/')

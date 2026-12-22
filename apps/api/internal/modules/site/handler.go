@@ -87,6 +87,17 @@ func (h *Handler) DeletePage(w http.ResponseWriter, r *http.Request, id api.IdPa
 	httpx.NoContent(w)
 }
 
+// GetPublicDefaultSite slug situs publik bawaan.
+func (h *Handler) GetPublicDefaultSite(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.DefaultSite(r.Context())
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	publicCache(w)
+	httpx.OK(w, out)
+}
+
 // GetPublicSite profil + navigasi publik.
 func (h *Handler) GetPublicSite(w http.ResponseWriter, r *http.Request, orgSlug api.OrgSlug) {
 	out, err := h.svc.PublicSite(r.Context(), orgSlug)

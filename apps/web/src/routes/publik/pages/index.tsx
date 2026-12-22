@@ -23,8 +23,9 @@ function Contact({ icon, label, children }: { icon: ReactNode; label: string; ch
 }
 
 /** Beranda situs publik: hero, kontak, slot widget masjid (diisi 11), dan daftar halaman. */
-export function Component() {
-  const { orgSlug = '' } = useParams()
+export function Component(props: { orgSlug?: string }) {
+  const params = useParams()
+  const orgSlug = props.orgSlug ?? params.orgSlug ?? ''
   const query = usePublicSite(orgSlug)
   const site = query.data?.data
   usePageMeta(

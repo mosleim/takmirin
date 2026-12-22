@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 SPEC="${1:-packages/openapi/openapi.yaml}"
-EXPECTED_OPS="${EXPECTED_OPS:-153}"
+EXPECTED_OPS="${EXPECTED_OPS:-154}"
 
 PERMS="users:manage org:read org:write structure:read structure:write members:read members:write members:import letters_in:read letters_in:write letters_in:dispose letters_out:read letters_out:write letters_out:review letters_out:void documents:read documents:write documents:sign audit:read pages:write schedule:read schedule:write kajian:read kajian:write kas:read kas:write kas:report donors:read donors:write"
 TAGS="health auth users organization files structure members lettersin documents audit lettersout site schedule kajian notifications kas donors dashboard"

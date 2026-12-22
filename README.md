@@ -98,7 +98,7 @@ Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `boot
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | ya | kunci Web Push; ditolak bila kosong/placeholder |
 | `COOKIE_SECURE` | ya (`true`) | wajib `true` di belakang HTTPS |
 | `PUBLIC_BASE_URL` | ya | URL publik `https://...` |
-| `DEFAULT_ORG_SLUG` | disarankan | slug organisasi untuk login dan situs publik `/p/<slug>` (default `organisasi`) |
+| `DEFAULT_ORG_SLUG` | disarankan | slug organisasi untuk login, situs publik `/p/<slug>`, dan beranda `/` tanpa sesi (default `organisasi`) |
 | `TRUSTED_PROXY` | bila di belakang proxy | IP/CIDR reverse proxy yang dipercaya untuk `X-Forwarded-For` |
 | `AUTO_MIGRATE` | opsional | `true` = migrasi saat start |
 | `WORKER_ENABLED` | opsional | `false` mematikan pekerja latar (pengingat, donasi rutin) |
