@@ -223,3 +223,189 @@ describe('/organisasi/periode', () => {
     expect(screen.getAllByRole('button', { name: /Jadikan aktif/ })).toHaveLength(1)
   })
 })
+
+describe('/organisasi/struktur: kelola kelompok dan pemegang', () => {
+  const period = { id: 'per1', name: 'Periode 2026-2028', start_date: '2026-01-01', end_date: '2028-12-31', is_active: true, created_at: '', updated_at: '' }
+  const holder = (n: number, extra = {}) => ({
+    assignment_id: `a${n}`, member_id: `m${n}`, full_name: `Anggota ${n}`, photo_url: null,
+    start_date: '2026-01-01', end_date: null, note: '', sort_order: 0, ...extra,
+  })
+  const luar = (n: number, extra = {}) => holder(n, { member_id: null, full_name: `Ketua RW Contoh ${n}`, ...extra })
+
+  type Sent = { method: string; path: string; body: Record<string, unknown> }
+
+  async function setup(holders: unknown[] = [], category = 'harian') {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockMembers()
+    document.cookie = 'csrf_token=t; path=/'
+    const sent: Sent[] = []
+    const record = async ({ request }: { request: Request }) => {
+      sent.push({
+        method: request.method,
+        path: new URL(request.url).pathname,
+        body: (await request.json()) as Record<string, unknown>,
+      })
+      return HttpResponse.json({ data: {} }, { status: request.method === 'POST' ? 201 : 200 })
+    }
+    const position = {
+      id: 'p1', title: 'Penasehat', category, children: [], holders, parent_id: null, period_id: 'per1', sort_order: 0, description: null,
+    }
+    server.use(
+      http.get('/api/v1/periods', () => HttpResponse.json({ data: [period], meta: { page: 1, limit: 100, total: 1 } })),
+      http.get('/api/v1/org-chart', () => HttpResponse.json({ data: { period, positions: [position] } })),
+      http.post('/api/v1/positions', record),
+      http.patch('/api/v1/positions/p1', record),
+      http.post('/api/v1/positions/p1/assignments', record),
+      http.patch('/api/v1/assignments/:id', record),
+    )
+    open('/organisasi/struktur')
+    await screen.findByText('Penasehat')
+    return sent
+  }
+
+  const manage = async (action: string) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Kelola jabatan Penasehat' }))
+    await userEvent.click(await screen.findByRole('button', { name: action }))
+  }
+  const openHolders = () => manage('Tugaskan atau cabut pemegang')
+  const row = (name: string) => screen.getByRole('listitem', { name })
+  const assign = () => screen.getByRole('button', { name: 'Tetapkan' })
+
+  it('jabatan baru: kelompok bawaan Pengurus harian, bisa diganti', async () => {
+    const sent = await setup()
+    await userEvent.click(screen.getByRole('button', { name: /Tambah jabatan/ }))
+    const select = await screen.findByLabelText('Kelompok')
+    expect(select).toHaveValue('harian')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Dewan', 'Pengurus harian', 'Seksi'])
+    await userEvent.selectOptions(select, 'seksi')
+    await userEvent.type(screen.getByLabelText(/Nama jabatan/), 'Seksi Kebersihan')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(sent[0]?.body).toMatchObject({ title: 'Seksi Kebersihan', category: 'seksi', parent_id: null }))
+  })
+
+  it('anak jabatan memakai kelompok induk; ubah memakai kelompok jabatan', async () => {
+    const sent = await setup([], 'dewan')
+    await manage('Tambah jabatan di bawahnya')
+    expect(await screen.findByLabelText('Kelompok')).toHaveValue('dewan')
+    await userEvent.type(screen.getByLabelText(/Nama jabatan/), 'Anggota Dewan')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(sent[0]?.body).toMatchObject({ category: 'dewan', parent_id: 'p1' }))
+
+    await manage('Ubah nama, kelompok, atau deskripsi')
+    expect(await screen.findByLabelText('Kelompok')).toHaveValue('dewan')
+    await userEvent.selectOptions(screen.getByLabelText('Kelompok'), 'harian')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(sent[1]).toMatchObject({ method: 'PATCH', body: { category: 'harian' } }))
+  })
+
+  it('jabatan luar: kirim holder_name tanpa member_id; urutan kosong tidak dikirim', async () => {
+    const sent = await setup()
+    await openHolders()
+    expect(await screen.findByRole('button', { name: 'Anggota' })).toHaveAttribute('aria-pressed', 'true')
+    // pilihan anggota tidak boleh ikut terkirim setelah pindah mode
+    await userEvent.click(await screen.findByRole('button', { name: /^Anggota 1/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Jabatan luar' }))
+    expect(screen.getByText(/tertulis di susunan tanpa membuat data anggota/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Cari anggota')).toBeNull()
+    expect(assign()).toBeDisabled()
+    await userEvent.type(screen.getByLabelText(/Nama atau jabatan/), '   ')
+    expect(assign()).toBeDisabled()
+    await userEvent.type(screen.getByLabelText(/Nama atau jabatan/), 'Camat Contoh ')
+    await userEvent.type(screen.getByLabelText('Keterangan (opsional)'), ' Ketua RW 04 ')
+    const start = screen.getByLabelText(/Tanggal mulai menjabat/)
+    await userEvent.clear(start)
+    await userEvent.type(start, '2026-02-01')
+    await userEvent.click(assign())
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toEqual({ holder_name: 'Camat Contoh', note: 'Ketua RW 04', start_date: '2026-02-01' })
+  })
+
+  it('anggota: kirim member_id dan urutan; nilai di luar batas ditolak di form', async () => {
+    const sent = await setup()
+    await openHolders()
+    await userEvent.click(await screen.findByRole('button', { name: /^Anggota 1/ }))
+    await userEvent.type(screen.getByLabelText('Urutan'), '1.5')
+    await userEvent.click(screen.getByLabelText('Keterangan (opsional)'))
+    await userEvent.paste('x'.repeat(201))
+    await userEvent.click(assign())
+    expect(await screen.findByText('Isi angka bulat 0 sampai 100000')).toBeInTheDocument()
+    expect(screen.getByText('Maksimal 200 karakter')).toBeInTheDocument()
+    expect(sent).toHaveLength(0)
+    await userEvent.clear(screen.getByLabelText('Urutan'))
+    await userEvent.type(screen.getByLabelText('Urutan'), '3')
+    await userEvent.clear(screen.getByLabelText('Keterangan (opsional)'))
+    await userEvent.click(assign())
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toEqual({ member_id: 'm1', sort_order: 3, start_date: expect.any(String) })
+  })
+
+  it('galat 422 server tampil pada input nama', async () => {
+    await setup()
+    server.use(
+      http.post('/api/v1/positions/p1/assignments', () =>
+        HttpResponse.json(
+          { status: 422, code: 'VALIDATION_ERROR', errors: [{ field: 'holder_name', message: 'Nama ditolak server' }] },
+          { status: 422, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    )
+    await openHolders()
+    await userEvent.click(await screen.findByRole('button', { name: 'Jabatan luar' }))
+    await userEvent.type(screen.getByLabelText(/Nama atau jabatan/), 'Camat Contoh')
+    await userEvent.click(assign())
+    expect(await screen.findByText('Nama ditolak server')).toBeInTheDocument()
+  })
+
+  it('ubah pemegang: keterangan untuk anggota, nama hanya untuk jabatan luar', async () => {
+    const sent = await setup([holder(1, { note: 'Ketua RW 01' }), luar(2)])
+    await openHolders()
+    expect(await screen.findByText('Ketua RW 01')).toBeInTheDocument()
+
+    await userEvent.click(within(row('Anggota 1')).getByRole('button', { name: 'Ubah Anggota 1' }))
+    expect(within(row('Anggota 1')).queryByLabelText(/Nama atau jabatan/)).toBeNull()
+    await userEvent.clear(within(row('Anggota 1')).getByLabelText('Keterangan (opsional)'))
+    await userEvent.click(within(row('Anggota 1')).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ path: '/api/v1/assignments/a1' })
+    expect(sent[0].body).toEqual({ note: '' })
+
+    const name = 'Ketua RW Contoh 2'
+    await userEvent.click(within(row(name)).getByRole('button', { name: `Ubah ${name}` }))
+    const input = within(row(name)).getByLabelText(/Nama atau jabatan/)
+    await userEvent.clear(input)
+    await userEvent.click(within(row(name)).getByRole('button', { name: 'Simpan' }))
+    expect(await screen.findByText('Nama wajib diisi')).toBeInTheDocument()
+    await userEvent.type(input, ' Camat Contoh ')
+    await userEvent.type(within(row(name)).getByLabelText('Keterangan (opsional)'), 'Kecamatan')
+    await userEvent.click(within(row(name)).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1]).toMatchObject({ path: '/api/v1/assignments/a2' })
+    expect(sent[1].body).toEqual({ holder_name: 'Camat Contoh', note: 'Kecamatan' })
+  })
+
+  it('naik/turun menulis urutan 1..n untuk baris yang berubah, juga saat semua 0', async () => {
+    const sent = await setup([holder(1), holder(2), holder(3)])
+    await openHolders()
+    expect(await screen.findByRole('button', { name: 'Naikkan Anggota 1' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Turunkan Anggota 3' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Naikkan Anggota 2' }))
+    await waitFor(() => expect(sent).toHaveLength(3))
+    expect(sent.map((s) => [s.path.split('/').pop(), s.body])).toEqual([
+      ['a2', { sort_order: 1 }],
+      ['a1', { sort_order: 2 }],
+      ['a3', { sort_order: 3 }],
+    ])
+  })
+
+  it('turun hanya mem-PATCH baris yang urutannya berubah', async () => {
+    const sent = await setup([1, 2, 3].map((n) => holder(n, { sort_order: n })))
+    await openHolders()
+    await userEvent.click(await screen.findByRole('button', { name: 'Turunkan Anggota 1' }))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent.map((s) => [s.path.split('/').pop(), s.body])).toEqual([
+      ['a2', { sort_order: 1 }],
+      ['a1', { sort_order: 2 }],
+    ])
+  })
+})
