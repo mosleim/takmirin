@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"image/color"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -145,6 +146,9 @@ func (s *seeder) membersAndPositions() error {
 	posIDs := make([]string, len(positionData))
 	for i, p := range positionData {
 		body := m{"period_id": period, "title": p.title, "sort_order": i}
+		if strings.HasPrefix(p.title, "Seksi ") {
+			body["category"] = "seksi"
+		}
 		if p.parent >= 0 {
 			body["parent_id"] = posIDs[p.parent]
 		}
@@ -155,7 +159,13 @@ func (s *seeder) membersAndPositions() error {
 			return err
 		}
 	}
-	return nil
+	// dewan dengan pemegang dari luar: nama saja, tanpa data anggota
+	penasehat, err := c.id("POST", "/positions", m{"period_id": period, "title": "Penasehat", "category": "dewan", "sort_order": len(positionData)})
+	if err != nil {
+		return err
+	}
+	_, err = c.call("POST", "/positions/"+penasehat+"/assignments", m{"holder_name": "Bapak Lurah Contoh", "note": "Lurah setempat", "start_date": "2026-01-01"})
+	return err
 }
 
 // loadMembers mengisi s.members (urut nomor anggota) bila blok anggota dilewati.
