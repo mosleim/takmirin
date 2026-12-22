@@ -1,6 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
-import { requireAuthOrPublicHome } from '@/lib/guards'
+import { publicTwinPath, requireAuthOrPublicHome } from '@/lib/guards'
 import { RouteErrorPage } from './more/RouteErrorPage'
 import { buildPublicRoutes } from './publik/routes'
 
@@ -28,9 +28,9 @@ const baseRoutes: RouteObject[] = [
   { path: '/404', lazy: () => import('./more/NotFoundPage') },
   {
     loader: requireAuthOrPublicHome,
-    // meninggalkan `/` (mungkin tampil sebagai beranda publik tanpa sesi) wajib memeriksa sesi lagi
-    shouldRevalidate: ({ currentUrl, defaultShouldRevalidate }) =>
-      currentUrl.pathname === '/' || defaultShouldRevalidate,
+    // dari/ke alamat kembar (bisa tampil sebagai halaman publik tanpa sesi) wajib memeriksa sesi lagi
+    shouldRevalidate: ({ currentUrl, nextUrl, defaultShouldRevalidate }) =>
+      !!publicTwinPath(currentUrl.pathname) || !!publicTwinPath(nextUrl.pathname) || defaultShouldRevalidate,
     lazy: () => import('./home/RootShell'),
     children: featureRoutes.filter((r) => !(r.path !== undefined && OPEN_PATHS.has(r.path))),
   },

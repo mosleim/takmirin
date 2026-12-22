@@ -39,6 +39,9 @@ export const unauthorized = () =>
   )
 
 export const server = setupServer(
+  // bawaan: tidak ada situs publik organisasi bawaan
+  http.get('/api/v1/public/default-site', () => new HttpResponse(null, { status: 404 })),
+  
   http.get('/api/v1/auth/csrf', () => new HttpResponse(null, { status: 204 })),
   http.post('/api/v1/auth/refresh', unauthorized),
 )

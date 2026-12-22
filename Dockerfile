@@ -4,8 +4,6 @@
 # Multi-arch: stage web & go berjalan di platform build (BUILDPLATFORM) dan melintas-kompilasi ke TARGETARCH.
 
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS web
-ARG VITE_DEFAULT_ORG_SLUG=
-ENV VITE_DEFAULT_ORG_SLUG=${VITE_DEFAULT_ORG_SLUG}
 RUN npm install -g pnpm@9.15.0
 WORKDIR /src
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./

@@ -4,7 +4,7 @@ import { Controller } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { FormField } from '@/components/form'
 import { SafeMarkdown } from '@/components/publik/SafeMarkdown'
-import { publicPath } from '@/components/publik/publicPaths'
+import { usePublicPath } from '@/components/publik/usePublicRoute'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -30,6 +30,7 @@ export function PageEditor({ page, orgSlug }: { page?: SitePage; orgSlug?: strin
   const [tab, setTab] = useState<'tulis' | 'pratinjau'>('tulis')
   const [slugTouched, setSlugTouched] = useState(!!page)
   const [delOpen, setDelOpen] = useState(false)
+  const path = usePublicPath(orgSlug ?? 'organisasi')
   const form = useZodForm(pageSchema, { defaultValues: page ? pageToValues(page) : emptyPageValues })
   const { errors } = form.formState
   const saving = create.isPending || update.isPending
@@ -79,7 +80,7 @@ export function PageEditor({ page, orgSlug }: { page?: SitePage; orgSlug?: strin
           <FormField
             label="Alamat halaman (slug)"
             required
-            hint={`Tampil sebagai /p/${orgSlug ?? 'organisasi'}/${slug || 'slug-halaman'}`}
+            hint={`Tampil sebagai ${path(slug || 'slug-halaman')}`}
             error={errors.slug?.message}
           >
             <Input
@@ -144,7 +145,7 @@ export function PageEditor({ page, orgSlug }: { page?: SitePage; orgSlug?: strin
           />
           {page && published && orgSlug && (
             <a
-              href={publicPath(orgSlug, page.slug)}
+              href={path(page.slug)}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-2 inline-flex min-h-(--size-btn) items-center gap-2 text-base font-semibold text-primary"

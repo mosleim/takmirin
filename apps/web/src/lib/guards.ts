@@ -40,29 +40,62 @@ export async function requireAuth({ request }: LoaderFunctionArgs) {
   return ensureMe(request)
 }
 
-async function defaultPublicSlug(): Promise<string | null> {
+async function fetchDefaultSlug(): Promise<string> {
+  const options = getGetPublicDefaultSiteQueryOptions({ query: { retry: false, staleTime: 60 * 1000 } })
+  return (await queryClient.fetchQuery(options)).data.org_slug
+}
+
+const defaultPublicSlug = () => fetchDefaultSlug().catch(() => null)
+
+/** Loader alamat pendek situs publik; organisasi bawaan tanpa situs publik -> /404. */
+export async function requireDefaultSite() {
   try {
-    const options = getGetPublicDefaultSiteQueryOptions({ query: { retry: false, staleTime: 60 * 1000 } })
-    return (await queryClient.fetchQuery(options)).data.org_slug
-  } catch {
-    return null
+    return { orgSlug: await fetchDefaultSlug() }
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) throw redirect('/404')
+    throw err
   }
 }
 
+/** Alamat pengurus yang, tanpa sesi, menampilkan halaman publik organisasi bawaan. */
+const PUBLIC_TWINS = new Set(['/', '/jadwal'])
+
+export const publicTwinPath = (pathname: string) => {
+  const path = pathname.replace(/\/+$/, '') || '/'
+  return PUBLIC_TWINS.has(path) ? path : null
+}
+
+/** Slug organisasi bawaan bila `err` adalah redirect login (401) di alamat kembar; selain itu `err` diteruskan. */
+async function anonymousTwinSlug(err: unknown, request: Request): Promise<string> {
+  if (!(err instanceof Response) || !publicTwinPath(new URL(request.url).pathname)) throw err
+  if (!err.headers.get('Location')?.startsWith('/login')) throw err
+  const slug = await defaultPublicSlug()
+  if (!slug) throw err
+  return slug
+}
+
 /**
- * Loader cangkang privat. Seperti `requireAuth`, kecuali di `/` tanpa sesi: bila situs publik bawaan tersedia,
- * mengembalikan slug-nya (beranda publik tampil di `/`); bila tidak, tetap ke /login.
+ * Loader cangkang privat. Seperti `requireAuth`, kecuali di alamat kembar tanpa sesi: bila situs publik bawaan
+ * tersedia, mengembalikan slug-nya (halaman publik tampil di alamat itu); bila tidak, tetap ke /login.
  */
 export async function requireAuthOrPublicHome(args: LoaderFunctionArgs) {
   try {
     await requireAuth(args)
     return { publicSlug: null }
   } catch (err) {
-    // hanya redirect login (401); galat lain diteruskan ke batas galat
-    if (!(err instanceof Response) || new URL(args.request.url).pathname !== '/') throw err
-    const publicSlug = await defaultPublicSlug()
-    if (!publicSlug) throw err
-    return { publicSlug }
+    return { publicSlug: await anonymousTwinSlug(err, args.request) }
+  }
+}
+
+/** Membungkus guard rute kembar: tanpa sesi tidak redirect, cangkang privat yang menampilkan halaman publiknya. */
+export function allowPublicTwin(guard: (args: LoaderFunctionArgs) => Promise<unknown>) {
+  return async (args: LoaderFunctionArgs) => {
+    try {
+      return await guard(args)
+    } catch (err) {
+      await anonymousTwinSlug(err, args.request)
+      return null
+    }
   }
 }
 

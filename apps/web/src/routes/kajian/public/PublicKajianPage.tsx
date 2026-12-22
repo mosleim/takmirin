@@ -1,8 +1,7 @@
 import { GraduationCap } from 'lucide-react'
-import { useParams } from 'react-router'
 import { PublicKajianCard } from '@/components/kajian/PublicKajianCard'
 import { PublicNotFound } from '@/components/publik/PublicNotFound'
-import { publicPath } from '@/components/publik/publicPaths'
+import { useOrgSlug, usePublicPath } from '@/components/publik/usePublicRoute'
 import { usePageMeta } from '@/components/publik/usePageMeta'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -14,7 +13,8 @@ import { DEFAULT_TIMEZONE } from '@/lib/format'
 
 /** `/p/:orgSlug/kajian`: kajian mendatang dan yang baru selesai (kartu + poster), tanpa login. */
 export function Component() {
-  const { orgSlug = '' } = useParams()
+  const orgSlug = useOrgSlug()
+  const path = usePublicPath(orgSlug)
   const { kajian } = usePublicMasjid(orgSlug)
   const site = usePublicSite(orgSlug).data?.data
   const items = kajian.data?.data ?? []
@@ -26,7 +26,7 @@ export function Component() {
   )
 
   if (kajian.error instanceof ApiError && (kajian.error.status === 404 || kajian.error.status === 422)) {
-    return <PublicNotFound homePath={publicPath(orgSlug)} what="Kajian" />
+    return <PublicNotFound homePath={path()} what="Kajian" />
   }
 
   const grid = (list: typeof items) => (

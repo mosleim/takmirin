@@ -1,9 +1,9 @@
 import { ChevronLeft, ChevronRight, LockKeyhole, Wallet } from 'lucide-react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { isMonth, monthLabel, monthOf, shiftMonth, todayIn } from '@/components/jadwal/datetime'
 import { CashReportView } from '@/components/kas/CashReportView'
 import { rupiah } from '@/components/kas/money'
-import { publicPath } from '@/components/publik/publicPaths'
+import { useOrgSlug, usePublicPath } from '@/components/publik/usePublicRoute'
 import { usePageMeta } from '@/components/publik/usePageMeta'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -19,7 +19,8 @@ import { DEFAULT_TIMEZONE } from '@/lib/format'
  * donatur. Hanya bila setting publik ON; selain itu (404) tampil "Tidak tersedia".
  */
 export function Component() {
-  const { orgSlug = '' } = useParams()
+  const orgSlug = useOrgSlug()
+  const path = usePublicPath(orgSlug)
   const [search, setSearch] = useSearchParams()
   const today = todayIn(DEFAULT_TIMEZONE)
   const raw = search.get('month') ?? ''
@@ -43,7 +44,7 @@ export function Component() {
         title="Laporan kas tidak tersedia"
         description="Pengurus belum mempublikasikan laporan kas untuk umum, atau halaman ini tidak ada."
         action={
-          <Link to={publicPath(orgSlug)}>
+          <Link to={path()}>
             <Button size="lg">Ke beranda</Button>
           </Link>
         }

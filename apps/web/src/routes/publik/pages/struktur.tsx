@@ -1,6 +1,6 @@
 import { Network } from 'lucide-react'
-import { useParams } from 'react-router'
 import { PublicOrgTree } from '@/components/publik/PublicOrgTree'
+import { useOrgSlug } from '@/components/publik/usePublicRoute'
 import { usePageMeta } from '@/components/publik/usePageMeta'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -11,7 +11,7 @@ import { ApiError } from '@/lib/api-mutator'
 
 /** `/p/:orgSlug/struktur`: bagan pengurus periode aktif. */
 export function Component() {
-  const { orgSlug = '' } = useParams()
+  const orgSlug = useOrgSlug()
   const query = usePublicOrgChart(orgSlug)
   const site = usePublicSite(orgSlug).data?.data
   const chart = query.data?.data
