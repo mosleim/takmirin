@@ -56,7 +56,7 @@ export function PositionActionsSheet({
       <ul className="pb-4" aria-label="Tindakan jabatan">
         <Item icon={UserPlus} label="Tugaskan atau cabut pemegang" onClick={() => onAction('assign')} />
         <Item icon={Plus} label="Tambah jabatan di bawahnya" onClick={() => onAction('add-child')} />
-        <Item icon={Pencil} label="Ubah nama atau deskripsi" onClick={() => onAction('edit')} />
+        <Item icon={Pencil} label="Ubah nama, kelompok, atau deskripsi" onClick={() => onAction('edit')} />
         <Item icon={ArrowUp} label="Naikkan urutan" onClick={() => onAction('up')} disabled={isFirst} />
         <Item icon={ArrowDown} label="Turunkan urutan" onClick={() => onAction('down')} disabled={isLast} />
         <Item icon={Trash2} label="Hapus jabatan" onClick={() => onAction('delete')} danger />

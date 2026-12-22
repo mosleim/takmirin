@@ -8,6 +8,7 @@ export type Member = NonNullable<ReturnType<typeof useMember>['data']>['data']
 export type Period = NonNullable<ReturnType<typeof usePeriods>['data']>['data'][number]
 export type Position = NonNullable<ReturnType<typeof useOrgChart>['data']>['data']['positions'][number]
 export type PositionHolder = Position['holders'][number]
+export type PositionCategory = Position['category']
 export type MemberImportPreview = Awaited<
   ReturnType<ReturnType<typeof useMemberImportPreview>['mutateAsync']>
 >['data']
