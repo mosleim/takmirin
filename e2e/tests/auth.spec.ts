@@ -94,3 +94,23 @@ test('logout mengakhiri sesi dan kembali ke /login', async ({ page, isMobile }) 
   await page.goto('/dokumen')
   await expect(page).toHaveURL(/\/login\?next=%2Fdokumen/)
 })
+
+test('alamat pendek: publik tanpa sesi, layar pengurus di /jadwal bila sudah masuk', async ({ page }) => {
+  for (const path of ['/struktur', '/kajian', '/laporan-kas', '/jadwal']) {
+    await page.goto(path)
+    await expect(page.getByRole('link', { name: 'Masuk pengurus' }), path).toBeVisible()
+    expect(new URL(page.url()).pathname).toBe(path)
+  }
+  await page.goto('/kas')
+  await expect(page).toHaveURL(/\/login\?next=%2Fkas/)
+  await page.getByRole('link', { name: 'Lihat website publik' }).click()
+  await expect(page.getByRole('link', { name: 'Masuk pengurus' })).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe('/')
+
+  await loginPage(page, 'sekretaris')
+  await page.goto('/jadwal')
+  await expect(page.locator('a[href="/lainnya"]').first()).toBeAttached()
+  await expect(page.getByRole('link', { name: 'Masuk pengurus' })).toHaveCount(0)
+  await page.goto('/struktur')
+  await expect(page.getByRole('heading', { level: 1, name: 'Struktur pengurus' })).toBeVisible()
+})

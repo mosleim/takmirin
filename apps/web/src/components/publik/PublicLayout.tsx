@@ -1,7 +1,7 @@
 import { Globe, Mail, MapPin, Menu, Phone } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, NavLink, Outlet, useParams } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
 import { BrandMark } from '@/components/more/BrandMark'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -11,7 +11,7 @@ import { usePublicSite } from '@/hooks/usePublicSite'
 import { ApiError } from '@/lib/api-mutator'
 import { cn } from '@/lib/cn'
 import { PublicNotFound } from './PublicNotFound'
-import { publicPath } from './publicPaths'
+import { useOrgSlug, usePublicPath } from './usePublicRoute'
 import type { PublicNavItem, PublicOrg } from './types'
 
 function Logo({ org, className }: { org: PublicOrg; className?: string }) {
@@ -107,7 +107,8 @@ interface ShellProps {
 
 function Shell({ orgSlug, org, nav, homeTo, children }: ShellProps) {
   const [open, setOpen] = useState(false)
-  const to = (n: PublicNavItem) => (n.slug ? publicPath(orgSlug, n.slug) : homeTo)
+  const path = usePublicPath(orgSlug)
+  const to = (n: PublicNavItem) => (n.slug ? path(n.slug) : homeTo)
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -179,12 +180,13 @@ function Shell({ orgSlug, org, nav, homeTo, children }: ShellProps) {
 }
 
 /**
- * Layout situs publik `/p/:orgSlug/*`: tanpa login, tanpa AppLayout. Navigasi dari `getPublicSite.nav`.
+ * Layout situs publik (`/p/:orgSlug/*` dan alamat pendek organisasi bawaan): tanpa login, tanpa AppLayout. Navigasi dari `getPublicSite.nav`.
  * Props dipakai saat beranda publik tampil di `/` (tanpa parameter rute).
  */
 export function PublicLayout(props: { orgSlug?: string; homeTo?: string; children?: ReactNode }) {
-  const params = useParams()
-  const orgSlug = props.orgSlug ?? params.orgSlug ?? ''
+  const routeSlug = useOrgSlug()
+  const orgSlug = props.orgSlug ?? routeSlug
+  const path = usePublicPath(orgSlug)
   const query = usePublicSite(orgSlug)
   const site = query.data?.data
 
@@ -212,7 +214,7 @@ export function PublicLayout(props: { orgSlug?: string; homeTo?: string; childre
     )
   }
   return (
-    <Shell orgSlug={orgSlug} org={site.org} nav={site.nav} homeTo={props.homeTo ?? publicPath(orgSlug)}>
+    <Shell orgSlug={orgSlug} org={site.org} nav={site.nav} homeTo={props.homeTo ?? path()}>
       {props.children ?? <Outlet />}
     </Shell>
   )

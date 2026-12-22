@@ -68,6 +68,9 @@ test('offline: halaman publik tampil dari cache, rute baru -> offline.html', asy
   await page.goto('/p/al-hikmah')
   await expect(page.getByText('Al-Hikmah').first()).toBeVisible()
   await expect(page.locator('body')).not.toContainText('Anda sedang offline')
+  // alamat pendek organisasi bawaan memakai cangkang yang sama
+  await page.goto('/struktur')
+  await expect(page.locator('body')).not.toContainText('Anda sedang offline')
 
   await page.goto('/lainnya').catch(() => undefined)
   await expect(page).toHaveTitle(/Offline/i)
@@ -129,7 +132,12 @@ test('data sensitif tidak masuk Cache Storage; logout menghapus cache runtime', 
   await page.getByRole('button', { name: 'Menu profil' }).click()
   await page.getByRole('menuitem', { name: 'Keluar' }).click()
   await expect(page).toHaveURL(/\/login/)
-  await expect.poll(async () => (await scan()).filter((e) => !e.cache.startsWith('workbox-precache'))).toEqual([])
+  // halaman login meminta slug organisasi bawaan (data publik), jadi hanya entri itu yang boleh terisi lagi
+  await expect
+    .poll(async () =>
+      (await scan()).filter((e) => !e.cache.startsWith('workbox-precache') && e.url !== '/api/v1/public/default-site'),
+    )
+    .toEqual([])
   const keys = await page.evaluate(() => caches.keys())
-  expect(keys.every((k) => k.startsWith('workbox-precache'))).toBeTruthy()
+  expect(keys.every((k) => k.startsWith('workbox-precache') || k === 'api-public')).toBeTruthy()
 })

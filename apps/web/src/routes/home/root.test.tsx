@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -94,5 +94,102 @@ describe('rute /', () => {
     const { router } = open()
     expect(await loginForm()).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/login')
+  })
+})
+
+describe('alamat pendek organisasi bawaan', () => {
+  const full = {
+    data: {
+      ...site.data,
+      nav: [
+        { slug: '', title: 'Beranda' },
+        { slug: 'struktur', title: 'Struktur' },
+        { slug: 'jadwal', title: 'Jadwal' },
+        { slug: 'tentang', title: 'Tentang' },
+      ],
+      pages: [{ slug: 'tentang', title: 'Tentang' }],
+    },
+  }
+  const chart = () =>
+    server.use(
+      http.get('/api/v1/public/contoh/org-chart', () =>
+        HttpResponse.json({ data: { period_name: '2025-2028', positions: [] } }),
+      ),
+    )
+  const page = () =>
+    server.use(
+      http.get('/api/v1/public/contoh/pages/tentang', () =>
+        HttpResponse.json({ data: { slug: 'tentang', title: 'Tentang Kami', content_md: 'Isi' } }),
+      ),
+    )
+  const menu = () => within(screen.getByRole('navigation', { name: 'Menu situs' }))
+  const hrefs = () => menu().getAllByRole('link').map((a) => a.getAttribute('href'))
+  const SHORT = ['/', '/struktur', '/jadwal', '/halaman/tentang']
+
+  function anonymousFull() {
+    anonymous()
+    server.use(
+      http.get('/api/v1/public/contoh/site', () => HttpResponse.json(full)),
+      http.get('/api/v1/public/contoh/schedules', () => HttpResponse.json({ data: [] })),
+    )
+  }
+
+  it.each(['/struktur', '/halaman/tentang', '/jadwal'])('tanpa sesi: %s tampil publik dengan menu pendek', async (route) => {
+    anonymousFull()
+    chart()
+    page()
+    const { router } = open(route)
+    expect(await screen.findByRole('link', { name: 'Masuk pengurus' })).toBeInTheDocument()
+    expect(hrefs()).toEqual(SHORT)
+    expect(router.state.location.pathname).toBe(route)
+  })
+
+  it('tanpa sesi: menu berpindah antara /, /jadwal, dan /struktur; rute pengurus tetap ke login', async () => {
+    anonymousFull()
+    chart()
+    const { router } = open()
+    await publicHome()
+    await userEvent.click(menu().getByRole('link', { name: 'Jadwal' }))
+    expect(await screen.findByRole('heading', { level: 1, name: /Jadwal/ })).toBeInTheDocument()
+    await userEvent.click(menu().getByRole('link', { name: 'Struktur' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Struktur pengurus' })).toBeInTheDocument()
+    for (const path of ['/jadwal/kajian', '/kas']) {
+      await router.navigate(path)
+      await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    }
+  })
+
+  it('dengan sesi: /struktur tetap publik', async () => {
+    anonymousFull()
+    chart()
+    mockMe('sekretaris')
+    const { router } = open('/struktur')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Struktur pengurus' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/struktur')
+  })
+
+  it('dengan sesi: /jadwal tetap layar pengurus', async () => {
+    mockMe('sekretaris')
+    const empty = () => HttpResponse.json({ data: [], meta: { page: 1, limit: 100, total: 0 } })
+    server.use(
+      http.get('/api/v1/masjid/schedules', empty),
+      http.get('/api/v1/members', empty),
+      http.get('/api/v1/notifications', empty),
+      http.get('/api/v1/organization/settings', () => HttpResponse.json({ data: { timezone: 'Asia/Jakarta' } })),
+    )
+    open('/jadwal')
+    await waitFor(() => expect(document.querySelector('a[href="/lainnya"]')).not.toBeNull())
+    expect(screen.queryByRole('link', { name: 'Masuk pengurus' })).not.toBeInTheDocument()
+  })
+
+  it('login: "Lihat website publik" menuju / bila situs publik bawaan tersedia', async () => {
+    anonymous()
+    open('/login')
+    expect(await screen.findByRole('link', { name: 'Lihat website publik' })).toHaveAttribute('href', '/')
+  })
+
+  it('tanpa situs publik bawaan: /struktur -> 404', async () => {
+    const { router } = open('/struktur')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/404'))
   })
 })

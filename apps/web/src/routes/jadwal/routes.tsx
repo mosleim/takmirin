@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs, RouteObject } from 'react-router'
-import { requireModule, requirePermission } from '@/lib/guards'
+import { allowPublicTwin, requireModule, requirePermission } from '@/lib/guards'
 
 /** Modul masjid wajib aktif (kalau tidak -> /404), lalu izin `schedule:read` (kalau tidak -> /403). */
 async function guard(args: LoaderFunctionArgs) {
@@ -7,7 +7,7 @@ async function guard(args: LoaderFunctionArgs) {
   return requirePermission('schedule:read')(args)
 }
 
-export const routes: RouteObject[] = [{ path: '/jadwal', loader: guard, lazy: () => import('./pages/jadwal') }]
+export const routes: RouteObject[] = [{ path: '/jadwal', loader: allowPublicTwin(guard), lazy: () => import('./pages/jadwal') }]
 
-/** Halaman publik `/p/:orgSlug/jadwal` (tanpa login). */
+/** Halaman publik `/p/:orgSlug/jadwal`; organisasi bawaan: `/jadwal` tanpa sesi (lihat RootShell). */
 export const publicRoutes: RouteObject[] = [{ path: 'jadwal', lazy: () => import('./public/PublicJadwalPage') }]

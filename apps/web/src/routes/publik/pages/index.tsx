@@ -1,9 +1,9 @@
 import { FileText, Globe, Mail, MapPin, Network, Phone } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { BrandMark, StarPattern } from '@/components/more/BrandMark'
 import { PublicHomeWidgets } from '@/components/publik/PublicHomeWidgets'
-import { publicPath } from '@/components/publik/publicPaths'
+import { useOrgSlug, usePublicPath } from '@/components/publik/usePublicRoute'
 import { usePageMeta } from '@/components/publik/usePageMeta'
 import { Card } from '@/components/ui/Card'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -24,8 +24,9 @@ function Contact({ icon, label, children }: { icon: ReactNode; label: string; ch
 
 /** Beranda situs publik: hero, kontak, slot widget masjid (diisi 11), dan daftar halaman. */
 export function Component(props: { orgSlug?: string }) {
-  const params = useParams()
-  const orgSlug = props.orgSlug ?? params.orgSlug ?? ''
+  const routeSlug = useOrgSlug()
+  const orgSlug = props.orgSlug ?? routeSlug
+  const path = usePublicPath(orgSlug)
   const query = usePublicSite(orgSlug)
   const site = query.data?.data
   usePageMeta(
@@ -85,7 +86,7 @@ export function Component(props: { orgSlug?: string }) {
           <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             <li>
               <Link
-                to={publicPath(orgSlug, 'struktur')}
+                to={path('struktur')}
                 className="flex min-h-16 items-center gap-3 rounded-lg border border-border bg-surface p-3 shadow-sm transition-colors hover:bg-primary-soft active:scale-[0.99]"
               >
                 <span className="grid size-10 shrink-0 place-items-center rounded-md bg-primary-soft text-primary">
@@ -97,7 +98,7 @@ export function Component(props: { orgSlug?: string }) {
             {site.pages.map((p) => (
               <li key={p.slug}>
                 <Link
-                  to={publicPath(orgSlug, p.slug)}
+                  to={path(p.slug)}
                   className="flex min-h-16 items-center gap-3 rounded-lg border border-border bg-surface p-3 shadow-sm transition-colors hover:bg-primary-soft active:scale-[0.99]"
                 >
                   <span className="grid size-10 shrink-0 place-items-center rounded-md bg-primary-soft text-primary">

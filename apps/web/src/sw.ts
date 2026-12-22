@@ -48,10 +48,13 @@ registerRoute(
   new NetworkOnly(),
 )
 
+const PUBLIC_PATH = /^\/(p\/|halaman\/|(struktur|kajian|laporan-kas)\/?$)/
+
 setCatchHandler(async ({ request }) => {
   if (request.mode === 'navigate') {
-    // Halaman publik (/p/...) memuat cangkang SPA dari precache; datanya dari cache `api-public` (bila pernah dibuka).
-    if (new URL(request.url).pathname.startsWith('/p/')) {
+    // Halaman publik memuat cangkang SPA dari precache; datanya dari cache `api-public` (bila pernah dibuka).
+    // `/` dan `/jadwal` tidak ikut: keduanya perlu /auth/me yang tak tersedia tanpa jaringan.
+    if (PUBLIC_PATH.test(new URL(request.url).pathname)) {
       const shell = await matchPrecache('/index.html')
       if (shell) return shell
     }

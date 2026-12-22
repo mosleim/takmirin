@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { usePublicMasjid } from '@/hooks/usePublicMasjid'
 import { DEFAULT_TIMEZONE } from '@/lib/format'
 import type { ModuleKey } from '@/lib/permissions'
-import { publicPath } from './publicPaths'
+import { usePublicPath } from './usePublicRoute'
 
 export interface PublicHomeWidgetsProps {
   orgSlug: string
@@ -44,6 +44,7 @@ export function PublicHomeWidgets({ orgSlug, modules }: PublicHomeWidgetsProps) 
 }
 
 function MasjidWidgets({ orgSlug }: { orgSlug: string }) {
+  const path = usePublicPath(orgSlug)
   const now = new Date()
   const month = monthOf(todayIn(tz, now))
   const current = usePublicMasjid(orgSlug, { month })
@@ -69,7 +70,7 @@ function MasjidWidgets({ orgSlug }: { orgSlug: string }) {
         <WidgetCard
           title="Jadwal Jumat berikutnya"
           icon={<CalendarDays aria-hidden className="size-5" />}
-          to={publicPath(orgSlug, 'jadwal')}
+          to={path('jadwal')}
           linkLabel="Lihat jadwal lengkap"
         >
           {scheduleLoading ? (
@@ -111,7 +112,7 @@ function MasjidWidgets({ orgSlug }: { orgSlug: string }) {
         <WidgetCard
           title="Kajian terdekat"
           icon={<GraduationCap aria-hidden className="size-5" />}
-          to={publicPath(orgSlug, 'kajian')}
+          to={path('kajian')}
           linkLabel="Lihat semua kajian"
         >
           {current.kajian.isLoading ? (

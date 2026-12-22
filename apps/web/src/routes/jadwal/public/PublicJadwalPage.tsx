@@ -1,9 +1,9 @@
 import { CalendarX2, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useParams, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { isMonth, monthLabel, monthOf, shiftMonth, todayIn } from '@/components/jadwal/datetime'
 import { PublicScheduleList } from '@/components/jadwal/PublicScheduleList'
 import { PublicNotFound } from '@/components/publik/PublicNotFound'
-import { publicPath } from '@/components/publik/publicPaths'
+import { useOrgSlug, usePublicPath } from '@/components/publik/usePublicRoute'
 import { usePageMeta } from '@/components/publik/usePageMeta'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -14,8 +14,10 @@ import { ApiError } from '@/lib/api-mutator'
 import { DEFAULT_TIMEZONE } from '@/lib/format'
 
 /** `/p/:orgSlug/jadwal`: jadwal imam & khatib bulan berjalan (navigasi bulan lewat `?month=`), tanpa login. */
-export function Component() {
-  const { orgSlug = '' } = useParams()
+export function Component(props: { orgSlug?: string }) {
+  const routeSlug = useOrgSlug()
+  const orgSlug = props.orgSlug ?? routeSlug
+  const path = usePublicPath(orgSlug)
   const [search, setSearch] = useSearchParams()
   const today = todayIn(DEFAULT_TIMEZONE)
   const raw = search.get('month') ?? ''
@@ -34,7 +36,7 @@ export function Component() {
     'grid size-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-muted hover:bg-primary-soft'
 
   if (schedules.error instanceof ApiError && (schedules.error.status === 404 || schedules.error.status === 422)) {
-    return <PublicNotFound homePath={publicPath(orgSlug)} what="Jadwal" />
+    return <PublicNotFound homePath={path()} what="Jadwal" />
   }
 
   return (

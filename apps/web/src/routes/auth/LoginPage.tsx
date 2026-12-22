@@ -11,6 +11,7 @@ import { StickyActionBar } from '@/components/ui/StickyActionBar'
 import { applyApiErrors } from '@/form/applyApiErrors'
 import { useZodForm } from '@/form/useZodForm'
 import { useLogin } from '@/hooks/useAuth'
+import { useDefaultPublicSlug } from '@/hooks/usePublicSite'
 import { safeNext } from '@/lib/guards'
 import { ApiError } from '@/lib/api-mutator'
 import { errorMessage } from '@/components/ui/ErrorState'
@@ -20,14 +21,11 @@ const schema = z.object({
   password: z.string().min(1, 'Kata sandi wajib diisi'),
 })
 
-// Slug organisasi bawaan saat build (VITE_DEFAULT_ORG_SLUG); kosong = tautan situs publik disembunyikan (image generik).
-const DEFAULT_SLUG = (import.meta.env.VITE_DEFAULT_ORG_SLUG as string | undefined) ?? ''
-const PUBLIC_SITE = DEFAULT_SLUG ? `/p/${DEFAULT_SLUG}` : ''
-
 export function Component() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const login = useLogin()
+  const hasPublicSite = !!useDefaultPublicSlug()
   const [showPassword, setShowPassword] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const form = useZodForm(schema, { defaultValues: { email: '', password: '' } })
@@ -106,9 +104,9 @@ export function Component() {
               </FormField>
             </form>
 
-            {PUBLIC_SITE && (
+            {hasPublicSite && (
               <Link
-                to={PUBLIC_SITE}
+                to="/"
                 className="mt-5 flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-primary"
               >
                 <Globe aria-hidden className="size-4" />
