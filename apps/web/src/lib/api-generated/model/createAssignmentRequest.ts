@@ -6,13 +6,28 @@
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * Isi tepat satu dari member_id atau holder_name. sort_order kosong = paling akhir.
+ */
 export interface CreateAssignmentRequest {
   /**
    * @nullable
    * @pattern ^\d{4}-\d{2}-\d{2}$
    */
   end_date?: string | null
-  member_id: string
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  holder_name?: string
+  member_id?: string
+  /** @maxLength 200 */
+  note?: string
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  sort_order?: number
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   start_date: string
 }

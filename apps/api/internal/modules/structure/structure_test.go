@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -297,6 +298,17 @@ func TestStructureIsolatedByOrg(t *testing.T) {
 	testutil.AssertProblem(t, c.POST("/positions/"+posB+"/assignments", map[string]any{"member_id": memberB, "start_date": "2024-01-01"}), 404, "NOT_FOUND")
 
 	// anggota org lain tidak bisa ditugaskan, induk/periode org lain ditolak
+	// pemegang nama saja milik org lain tidak terlihat dan tidak bisa diubah
+	var asgName string
+	require.NoError(t, env.Pool.QueryRow(ctx, `INSERT INTO position_assignments (org_id,position_id,holder_name,start_date) VALUES ($1,$2,'Luar Org B','2020-01-01') RETURNING id::text`, orgB, posB).Scan(&asgName))
+	testutil.AssertProblem(t, c.PATCH("/assignments/"+asgName, map[string]any{"holder_name": "x"}), 404, "NOT_FOUND")
+	testutil.AssertProblem(t, c.DELETE("/assignments/"+asgName), 404, "NOT_FOUND")
+	testutil.AssertProblem(t, c.POST("/positions/"+posB+"/assignments", map[string]any{"holder_name": "x", "start_date": "2024-01-01"}), 404, "NOT_FOUND")
+	activeA := newPeriod(t, c, "Aktif A")
+	newPosition(t, c, activeA, "Ketua", nil)
+	require.Equal(t, 200, c.POST("/periods/"+activeA+"/activate", nil).Code)
+	require.NotContains(t, c.GET("/org-chart").Body.String(), "Luar Org B")
+
 	own := newPeriod(t, c, "Milik A")
 	ownPos := newPosition(t, c, own, "Ketua", nil)
 	testutil.AssertProblem(t, c.POST("/positions/"+ownPos+"/assignments", map[string]any{"member_id": memberB, "start_date": "2024-01-01"}), 422, "VALIDATION_ERROR")
@@ -364,4 +376,184 @@ func TestPositionCategory(t *testing.T) {
 	r.JSON(t, &chart)
 	require.Len(t, chart.Data.Positions, 3)
 	require.Equal(t, []string{"harian", "dewan", "dewan"}, []string{chart.Data.Positions[0].Category, chart.Data.Positions[1].Category, chart.Data.Positions[2].Category})
+}
+
+type holderRow struct {
+	AssignmentID string  `json:"assignment_id"`
+	MemberID     *string `json:"member_id"`
+	FullName     string  `json:"full_name"`
+	PhotoURL     *string `json:"photo_url"`
+	Note         string  `json:"note"`
+	SortOrder    int     `json:"sort_order"`
+}
+
+type asgBody struct {
+	Data struct {
+		ID         string  `json:"id"`
+		MemberID   *string `json:"member_id"`
+		HolderName *string `json:"holder_name"`
+		Note       string  `json:"note"`
+		SortOrder  int     `json:"sort_order"`
+	} `json:"data"`
+}
+
+func assignment(t *testing.T, r *testutil.Response, status int) asgBody {
+	t.Helper()
+	require.Equal(t, status, r.Code, r.Body.String())
+	var b asgBody
+	r.JSON(t, &b)
+	return b
+}
+
+func holdersOf(t *testing.T, c *testutil.Client, position string) []holderRow {
+	t.Helper()
+	r := c.GET("/positions/" + position)
+	require.Equal(t, 200, r.Code, r.Body.String())
+	var b struct {
+		Data struct {
+			Holders []holderRow `json:"holders"`
+		} `json:"data"`
+	}
+	r.JSON(t, &b)
+	return b.Data.Holders
+}
+
+func holderNames(rows []holderRow) []string {
+	out := make([]string, len(rows))
+	for i, h := range rows {
+		out[i] = h.FullName
+	}
+	return out
+}
+
+// requireFieldError memastikan 422 menunjuk field tertentu.
+func requireFieldError(t *testing.T, r *testutil.Response, field string) {
+	t.Helper()
+	testutil.AssertProblem(t, r, 422, "VALIDATION_ERROR")
+	require.Contains(t, r.Body.String(), `"field":"`+field+`"`)
+}
+
+func TestNameOnlyHolder(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+	c, _ := env.LoginAs("sekretaris")
+	period := newPeriod(t, c, "P1")
+	pos := newPosition(t, c, period, "Pelindung", nil)
+	path := "/positions/" + pos + "/assignments"
+	budi := newMember(t, env, "Budi")
+	members := func() (n int) {
+		require.NoError(t, env.Pool.QueryRow(context.Background(), `SELECT count(*) FROM members WHERE org_id=$1`, env.OrgID).Scan(&n))
+		return n
+	}
+	before, audits := members(), auditCount(t, env, "position_assignment")
+
+	a := assignment(t, c.POST(path, map[string]any{"holder_name": "  Kepala KUA Contoh ", "start_date": "2024-02-01", "note": " Camat "}), 201)
+	require.Nil(t, a.Data.MemberID)
+	require.NotNil(t, a.Data.HolderName)
+	require.Equal(t, "Kepala KUA Contoh", *a.Data.HolderName)
+	require.Equal(t, "Camat", a.Data.Note)
+	require.Equal(t, 1, a.Data.SortOrder)
+	hs := holdersOf(t, c, pos)
+	require.Len(t, hs, 1)
+	require.Nil(t, hs[0].MemberID)
+	require.Nil(t, hs[0].PhotoURL)
+	require.Equal(t, "Kepala KUA Contoh", hs[0].FullName)
+	require.Equal(t, "Camat", hs[0].Note)
+	require.Equal(t, before, members())
+	require.Equal(t, audits+1, auditCount(t, env, "position_assignment"))
+
+	// tepat satu dari member_id / holder_name, dan batas panjang/rentang
+	long := strings.Repeat("a", 201)
+	requireFieldError(t, c.POST(path, map[string]any{"member_id": budi, "holder_name": "X", "start_date": "2024-02-01"}), "holder_name")
+	requireFieldError(t, c.POST(path, map[string]any{"start_date": "2024-02-01"}), "member_id")
+	requireFieldError(t, c.POST(path, map[string]any{"holder_name": "   ", "start_date": "2024-02-01"}), "holder_name")
+	testutil.AssertProblem(t, c.POST(path, map[string]any{"holder_name": "", "start_date": "2024-02-01"}), 422, "VALIDATION_ERROR")
+	testutil.AssertProblem(t, c.POST(path, map[string]any{"holder_name": long, "start_date": "2024-02-01"}), 422, "VALIDATION_ERROR")
+	testutil.AssertProblem(t, c.POST(path, map[string]any{"holder_name": "Y", "note": long, "start_date": "2024-02-01"}), 422, "VALIDATION_ERROR")
+	testutil.AssertProblem(t, c.POST(path, map[string]any{"holder_name": "Y", "sort_order": -1, "start_date": "2024-02-01"}), 422, "VALIDATION_ERROR")
+	testutil.AssertProblem(t, c.POST(path, map[string]any{"holder_name": "Y", "sort_order": 100001, "start_date": "2024-02-01"}), 422, "VALIDATION_ERROR")
+	require.Len(t, holdersOf(t, c, pos), 1)
+
+	// nama sama (beda kapital) masih aktif -> 409; setelah diakhiri -> 201
+	dup := map[string]any{"holder_name": "kepala kua contoh", "start_date": "2024-03-01"}
+	r := c.POST(path, dup)
+	testutil.AssertProblem(t, r, 409, "CONFLICT")
+	require.Contains(t, r.Body.String(), "Nama sudah menjabat pada jabatan ini")
+	require.Equal(t, 200, c.PATCH("/assignments/"+a.Data.ID, map[string]any{"end_date": "2024-02-28"}).Code)
+	second := assignment(t, c.POST(path, dup), 201)
+	testutil.AssertProblem(t, c.PATCH("/assignments/"+a.Data.ID, map[string]any{"end_date": nil}), 409, "CONFLICT")
+
+	// ubah nama: aturan sama dengan buat; ganti nama ke yang masih aktif -> 409
+	third := assignment(t, c.POST(path, map[string]any{"holder_name": "Ketua RW Contoh", "start_date": "2024-03-01"}), 201)
+	testutil.AssertProblem(t, c.PATCH("/assignments/"+third.Data.ID, map[string]any{"holder_name": "KEPALA KUA CONTOH"}), 409, "CONFLICT")
+	requireFieldError(t, c.PATCH("/assignments/"+third.Data.ID, map[string]any{"holder_name": "  "}), "holder_name")
+	testutil.AssertProblem(t, c.PATCH("/assignments/"+third.Data.ID, map[string]any{"holder_name": long}), 422, "VALIDATION_ERROR")
+	testutil.AssertProblem(t, c.PATCH("/assignments/"+third.Data.ID, map[string]any{"note": long}), 422, "VALIDATION_ERROR")
+	testutil.AssertProblem(t, c.PATCH("/assignments/"+third.Data.ID, map[string]any{"sort_order": 100001}), 422, "VALIDATION_ERROR")
+	got := assignment(t, c.PATCH("/assignments/"+third.Data.ID, map[string]any{"holder_name": " Lurah Contoh "}), 200)
+	require.Equal(t, "Lurah Contoh", *got.Data.HolderName)
+	require.Equal(t, third.Data.SortOrder, got.Data.SortOrder)
+	// huruf kapital nama sendiri boleh diperbaiki
+	assignment(t, c.PATCH("/assignments/"+second.Data.ID, map[string]any{"holder_name": "Kepala KUA Contoh"}), 200)
+
+	// penetapan anggota: tanpa nama bebas; note + sort_order tersimpan
+	m := assignment(t, c.POST(path, map[string]any{"member_id": budi, "start_date": "2024-02-01"}), 201)
+	require.Nil(t, m.Data.HolderName)
+	require.Equal(t, budi, *m.Data.MemberID)
+	requireFieldError(t, c.PATCH("/assignments/"+m.Data.ID, map[string]any{"holder_name": "X"}), "holder_name")
+	got = assignment(t, c.PATCH("/assignments/"+m.Data.ID, map[string]any{"note": " Ketua RW 04 ", "sort_order": 7}), 200)
+	require.Equal(t, "Ketua RW 04", got.Data.Note)
+	require.Equal(t, 7, got.Data.SortOrder)
+	// PATCH field lain tidak menghapus note; note kosong menghapusnya
+	got = assignment(t, c.PATCH("/assignments/"+m.Data.ID, map[string]any{"start_date": "2024-02-02"}), 200)
+	require.Equal(t, "Ketua RW 04", got.Data.Note)
+	require.Equal(t, 7, got.Data.SortOrder)
+	got = assignment(t, c.PATCH("/assignments/"+m.Data.ID, map[string]any{"note": ""}), 200)
+	require.Equal(t, "", got.Data.Note)
+
+	// pemegang nama saja ikut melindungi jabatan dari penghapusan dan bisa dicabut
+	testutil.AssertProblem(t, c.DELETE("/positions/"+pos), 409, "CONFLICT")
+	require.Equal(t, 204, c.DELETE("/assignments/"+third.Data.ID).Code)
+	var n int
+	require.NoError(t, env.Pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM audit_logs WHERE org_id=$1 AND entity_id=$2 AND changes::text LIKE '%holder_name%Lurah Contoh%'`,
+		env.OrgID, third.Data.ID).Scan(&n))
+	require.Positive(t, n)
+}
+
+func TestHolderOrder(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+	c, _ := env.LoginAs("sekretaris")
+	period := newPeriod(t, c, "P1")
+	pos := newPosition(t, c, period, "Penasehat", nil)
+	path := "/positions/" + pos + "/assignments"
+	var ids []string
+	// tanpa sort_order: urutan pembuatan, bukan tanggal mulai atau nama
+	for i, b := range []map[string]any{
+		{"holder_name": "Citra", "start_date": "2024-03-01"},
+		{"member_id": newMember(t, env, "Budi"), "start_date": "2024-02-01"},
+		{"holder_name": "Ahmad", "start_date": "2024-01-01"},
+	} {
+		a := assignment(t, c.POST(path, b), 201)
+		require.Equal(t, i+1, a.Data.SortOrder)
+		ids = append(ids, a.Data.ID)
+	}
+	require.Equal(t, []string{"Citra", "Budi", "Ahmad"}, holderNames(holdersOf(t, c, pos)))
+
+	for i, id := range ids {
+		assignment(t, c.PATCH("/assignments/"+id, map[string]any{"sort_order": 3 - i}), 200)
+	}
+	require.Equal(t, []string{"Ahmad", "Budi", "Citra"}, holderNames(holdersOf(t, c, pos)))
+
+	// sort_order sama: tanggal mulai, lalu nama
+	for _, id := range ids {
+		assignment(t, c.PATCH("/assignments/"+id, map[string]any{"sort_order": 0}), 200)
+	}
+	require.Equal(t, []string{"Ahmad", "Budi", "Citra"}, holderNames(holdersOf(t, c, pos)))
+	assignment(t, c.PATCH("/assignments/"+ids[2], map[string]any{"start_date": "2024-03-01"}), 200)
+	require.Equal(t, []string{"Budi", "Ahmad", "Citra"}, holderNames(holdersOf(t, c, pos)))
+
+	// eksplisit 0 dihormati; berikutnya tetap maks+1; tidak melewati batas
+	require.Equal(t, 0, assignment(t, c.POST(path, map[string]any{"holder_name": "Dewi", "sort_order": 0, "start_date": "2024-04-01"}), 201).Data.SortOrder)
+	require.Equal(t, 100000, assignment(t, c.POST(path, map[string]any{"holder_name": "Eka", "sort_order": 100000, "start_date": "2024-04-01"}), 201).Data.SortOrder)
+	require.Equal(t, 100000, assignment(t, c.POST(path, map[string]any{"holder_name": "Fajar", "start_date": "2024-04-01"}), 201).Data.SortOrder)
 }

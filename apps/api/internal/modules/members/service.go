@@ -58,7 +58,7 @@ func positionsOf(ctx context.Context, repo repository, orgID uuid.UUID, ids []uu
 		return nil, err
 	}
 	for _, r := range rows {
-		out[r.MemberID] = append(out[r.MemberID], api.MemberPositionBrief{PositionId: r.PositionID, Title: r.Title})
+		out[*r.MemberID] = append(out[*r.MemberID], api.MemberPositionBrief{PositionId: r.PositionID, Title: r.Title})
 	}
 	return out, nil
 }
@@ -277,7 +277,7 @@ func (s *Service) Delete(ctx context.Context, c pauth.Claims, id uuid.UUID) erro
 		if err != nil {
 			return err
 		}
-		n, err := repo.CountMemberActiveAssignments(ctx, db.CountMemberActiveAssignmentsParams{OrgID: c.OrgID, MemberID: id})
+		n, err := repo.CountMemberActiveAssignments(ctx, db.CountMemberActiveAssignmentsParams{OrgID: c.OrgID, MemberID: &id})
 		if err != nil {
 			return err
 		}

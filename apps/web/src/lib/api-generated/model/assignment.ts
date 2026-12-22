@@ -13,9 +13,18 @@ export interface Assignment {
    * @pattern ^\d{4}-\d{2}-\d{2}$
    */
   end_date: string | null
+  /**
+   * @maxLength 200
+   * @nullable
+   */
+  holder_name: string | null
   id: string
-  member_id: string
+  /** @nullable */
+  member_id: string | null
+  /** @maxLength 200 */
+  note: string
   position_id: string
+  sort_order: number
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   start_date: string
   updated_at: string

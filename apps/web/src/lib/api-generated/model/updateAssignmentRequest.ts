@@ -6,12 +6,27 @@
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * holder_name hanya untuk penetapan nama saja.
+ */
 export interface UpdateAssignmentRequest {
   /**
    * @nullable
    * @pattern ^\d{4}-\d{2}-\d{2}$
    */
   end_date?: string | null
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  holder_name?: string
+  /** @maxLength 200 */
+  note?: string
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  sort_order?: number
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   start_date?: string
 }

@@ -29,9 +29,12 @@ const (
 type Assignment struct {
 	CreatedAt  time.Time           `json:"created_at"`
 	EndDate    *openapi_types.Date `json:"end_date"`
+	HolderName *string             `json:"holder_name"`
 	Id         openapi_types.UUID  `json:"id"`
-	MemberId   openapi_types.UUID  `json:"member_id"`
+	MemberId   *openapi_types.UUID `json:"member_id"`
+	Note       string              `json:"note"`
 	PositionId openapi_types.UUID  `json:"position_id"`
+	SortOrder  int                 `json:"sort_order"`
 	StartDate  openapi_types.Date  `json:"start_date"`
 	UpdatedAt  time.Time           `json:"updated_at"`
 }
@@ -41,11 +44,14 @@ type AssignmentResponse struct {
 	Data Assignment `json:"data"`
 }
 
-// CreateAssignmentRequest defines model for CreateAssignmentRequest.
+// CreateAssignmentRequest Isi tepat satu dari member_id atau holder_name. sort_order kosong = paling akhir.
 type CreateAssignmentRequest struct {
-	EndDate   *openapi_types.Date `json:"end_date"`
-	MemberId  openapi_types.UUID  `json:"member_id"`
-	StartDate openapi_types.Date  `json:"start_date"`
+	EndDate    *openapi_types.Date `json:"end_date"`
+	HolderName *string             `json:"holder_name,omitempty"`
+	MemberId   *openapi_types.UUID `json:"member_id,omitempty"`
+	Note       *string             `json:"note,omitempty"`
+	SortOrder  *int                `json:"sort_order,omitempty"`
+	StartDate  openapi_types.Date  `json:"start_date"`
 }
 
 // CreatePeriodRequest defines model for CreatePeriodRequest.
@@ -133,8 +139,10 @@ type PositionHolder struct {
 	AssignmentId openapi_types.UUID  `json:"assignment_id"`
 	EndDate      *openapi_types.Date `json:"end_date"`
 	FullName     string              `json:"full_name"`
-	MemberId     openapi_types.UUID  `json:"member_id"`
+	MemberId     *openapi_types.UUID `json:"member_id"`
+	Note         string              `json:"note"`
 	PhotoUrl     *string             `json:"photo_url"`
+	SortOrder    int                 `json:"sort_order"`
 	StartDate    openapi_types.Date  `json:"start_date"`
 }
 
@@ -164,6 +172,7 @@ type Problem struct {
 // PublicHolder defines model for PublicHolder.
 type PublicHolder struct {
 	FullName string  `json:"full_name"`
+	Note     string  `json:"note"`
 	PhotoUrl *string `json:"photo_url"`
 }
 
@@ -177,10 +186,13 @@ type PublicPosition struct {
 	Title     string             `json:"title"`
 }
 
-// UpdateAssignmentRequest defines model for UpdateAssignmentRequest.
+// UpdateAssignmentRequest holder_name hanya untuk penetapan nama saja.
 type UpdateAssignmentRequest struct {
-	EndDate   *openapi_types.Date `json:"end_date"`
-	StartDate *openapi_types.Date `json:"start_date,omitempty"`
+	EndDate    *openapi_types.Date `json:"end_date"`
+	HolderName *string             `json:"holder_name,omitempty"`
+	Note       *string             `json:"note,omitempty"`
+	SortOrder  *int                `json:"sort_order,omitempty"`
+	StartDate  *openapi_types.Date `json:"start_date,omitempty"`
 }
 
 // UpdatePeriodRequest defines model for UpdatePeriodRequest.
