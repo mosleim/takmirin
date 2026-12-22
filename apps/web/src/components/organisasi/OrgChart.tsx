@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { FilterChips } from '@/components/ui/FilterChips'
 import { useIsLg } from '@/components/ui/useMediaQuery'
 import { cn } from '@/lib/cn'
@@ -98,6 +98,119 @@ function MobileList<T extends ChartNode<T>>({
   )
 }
 
+/** Lebar satu kartu seksi (w-48) berikut jaraknya; sama dengan padding `.org-row > li`. */
+const CELL_REM = 13
+
+/**
+ * Jumlah kartu seksi per baris. Saat membungkus dibuat genap, sehingga garis penghubung antarbaris
+ * lewat di sela kartu, bukan di balik kartu tengah.
+ */
+function perRow(count: number, width: number) {
+  const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const fit = Math.floor(width / (CELL_REM * rootPx))
+  // lebar belum terukur (mis. jsdom): satu baris
+  if (width <= 0 || count <= fit) return count
+  return Math.max(2, fit - (fit % 2))
+}
+
+/** Baris seksi: garis atas tiap baris hanya dari tengah kartu pertama ke tengah kartu terakhir. */
+function SeksiRow<T extends ChartNode<T>>({
+  seksi,
+  width,
+  linked,
+  renderCard,
+}: {
+  seksi: T[]
+  width: number
+  linked: boolean
+  renderCard: RenderCard<T>
+}) {
+  const n = seksi.length
+  const cols = perRow(n, width)
+  const lastRow = Math.floor((n - 1) / cols)
+  return (
+    <ul
+      className={cn('org-row', linked && 'org-row-linked')}
+      style={{ width: `${cols * CELL_REM}rem` }}
+      aria-label={CATEGORY_LABEL.seksi}
+    >
+      {seksi.map((p, i) => (
+        <li
+          key={p.id}
+          className={cn(
+            'flex',
+            i % cols === 0 && 'org-row-start',
+            (i % cols === cols - 1 || i === n - 1) && 'org-row-end',
+          )}
+        >
+          {linked && i % cols === cols / 2 - 1 && Math.floor(i / cols) < lastRow && (
+            <span aria-hidden className="org-trunk" />
+          )}
+          {renderCard(p, true)}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Bagan `lg`: dewan, pengurus harian (berbingkai bila ada seksi), lalu baris seksi. */
+function DesktopChart<T extends ChartNode<T>>({
+  groups: { dewan, harian, seksi },
+  renderCard,
+}: {
+  groups: Record<PositionCategory, T[]>
+  renderCard: RenderCard<T>
+}) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el || typeof ResizeObserver !== 'function') return
+    const ro = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <>
+      <div
+        ref={scroller}
+        className={cn(
+          'overflow-x-auto rounded-lg border border-border bg-surface/50 p-4',
+          dewan.length > 0 && 'org-legend',
+        )}
+      >
+        {/* satu sumbu tengah untuk semua blok, juga saat pohon lebih lebar dari wadah */}
+        <div className="mx-auto w-max min-w-full">
+          {dewan.length > 0 && (
+            <DesktopTree roots={dewan} label={CATEGORY_LABEL.dewan} renderCard={renderCard} dashed />
+          )}
+          {dewan.length > 0 && (harian.length > 0 || seksi.length > 0) && (
+            <div aria-hidden className="org-link org-dashed" />
+          )}
+          {harian.length > 0 && (
+            // bingkai: garis ke seksi berasal dari pimpinan harian, bukan dari kartu yang di tengah
+            <div className={cn(seksi.length > 0 && 'org-frame')}>
+              <DesktopTree roots={harian} label={CATEGORY_LABEL.harian} renderCard={renderCard} />
+            </div>
+          )}
+          {harian.length > 0 && seksi.length > 0 && <div aria-hidden className="org-link" />}
+          {seksi.length > 0 && (
+            <SeksiRow
+              seksi={seksi}
+              width={width}
+              linked={harian.length > 0}
+              renderCard={renderCard}
+            />
+          )}
+        </div>
+      </div>
+      {dewan.length > 0 && (
+        <p className="mt-2 text-sm text-muted">Garis utuh: komando. Garis putus-putus: nasihat.</p>
+      )}
+    </>
+  )
+}
+
 export interface OrgChartProps<T> {
   positions: T[]
   renderCard: RenderCard<T>
@@ -109,7 +222,7 @@ export interface OrgChartProps<T> {
 export function OrgChart<T extends ChartNode<T>>({ positions, renderCard, filterable }: OrgChartProps<T>) {
   const isLg = useIsLg()
   const groups = groupPositions(positions)
-  const { dewan, harian, seksi } = groups
+  const { dewan, seksi } = groups
   if (!isLg) {
     return (
       <MobileList
@@ -120,40 +233,5 @@ export function OrgChart<T extends ChartNode<T>>({ positions, renderCard, filter
       />
     )
   }
-  return (
-    <>
-      <div
-        className={cn(
-          'overflow-x-auto rounded-lg border border-border bg-surface/50 p-4',
-          dewan.length > 0 && 'org-legend',
-        )}
-      >
-        {dewan.length > 0 && (
-          <DesktopTree roots={dewan} label={CATEGORY_LABEL.dewan} renderCard={renderCard} dashed />
-        )}
-        {dewan.length > 0 && (harian.length > 0 || seksi.length > 0) && (
-          <div aria-hidden className="org-link org-dashed" />
-        )}
-        {harian.length > 0 && (
-          <DesktopTree roots={harian} label={CATEGORY_LABEL.harian} renderCard={renderCard} />
-        )}
-        {harian.length > 0 && seksi.length > 0 && <div aria-hidden className="org-link" />}
-        {seksi.length > 0 && (
-          <ul
-            className={cn('org-row', harian.length > 0 && 'org-row-linked')}
-            aria-label={CATEGORY_LABEL.seksi}
-          >
-            {seksi.map((p) => (
-              <li key={p.id} className="flex">
-                {renderCard(p, true)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {dewan.length > 0 && (
-        <p className="mt-2 text-sm text-muted">Garis utuh: komando. Garis putus-putus: nasihat.</p>
-      )}
-    </>
-  )
+  return <DesktopChart groups={groups} renderCard={renderCard} />
 }
