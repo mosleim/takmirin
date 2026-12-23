@@ -52,6 +52,17 @@ func (q *Queries) CreateOrganization(ctx context.Context, arg CreateOrganization
 	return i, err
 }
 
+const disableOrganization = `-- name: DisableOrganization :one
+UPDATE organizations SET deleted_at = now() WHERE slug = $1 AND deleted_at IS NULL RETURNING id
+`
+
+func (q *Queries) DisableOrganization(ctx context.Context, slug string) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, disableOrganization, slug)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const ensureOrgSettings = `-- name: EnsureOrgSettings :exec
 INSERT INTO organization_settings (org_id, enabled_modules)
 VALUES ($1, $2)
@@ -195,6 +206,43 @@ func (q *Queries) GetOrganizationSettingsForUpdate(ctx context.Context, orgID uu
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listActiveOrganizations = `-- name: ListActiveOrganizations :many
+SELECT id, name, short_name, slug, kind, address, phone, email, website, created_at, updated_at, deleted_at FROM organizations WHERE deleted_at IS NULL ORDER BY created_at, slug
+`
+
+func (q *Queries) ListActiveOrganizations(ctx context.Context) ([]Organization, error) {
+	rows, err := q.db.Query(ctx, listActiveOrganizations)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Organization{}
+	for rows.Next() {
+		var i Organization
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ShortName,
+			&i.Slug,
+			&i.Kind,
+			&i.Address,
+			&i.Phone,
+			&i.Email,
+			&i.Website,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setEnabledModules = `-- name: SetEnabledModules :one

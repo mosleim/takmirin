@@ -55,3 +55,9 @@ RETURNING enabled_modules;
 
 -- name: GetOrganizationSettingsForUpdate :one
 SELECT * FROM organization_settings WHERE org_id = $1 FOR UPDATE;
+
+-- name: ListActiveOrganizations :many
+SELECT * FROM organizations WHERE deleted_at IS NULL ORDER BY created_at, slug;
+
+-- name: DisableOrganization :one
+UPDATE organizations SET deleted_at = now() WHERE slug = $1 AND deleted_at IS NULL RETURNING id;
