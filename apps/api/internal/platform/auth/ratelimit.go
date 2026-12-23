@@ -12,6 +12,7 @@ type Limiter struct {
 	window time.Duration
 	now    func() time.Time
 	hits   map[string][]time.Time
+	swept  time.Time // sapuan kunci kedaluwarsa terakhir (hanya Allow)
 }
 
 // NewLimiter membuat limiter: maksimal max kegagalan per window.
@@ -48,6 +49,25 @@ func (l *Limiter) Fail(key string) {
 	defer l.mu.Unlock()
 	l.prune(key)
 	l.hits[key] = append(l.hits[key], l.now())
+}
+
+// Allow mencatat satu percobaan dan melaporkan apakah masih di dalam batas, secara atomik
+// (dipakai bila setiap percobaan dihitung, bukan hanya kegagalan). Percobaan yang ditolak tidak dicatat.
+func (l *Limiter) Allow(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	// Kunci yang tidak pernah dipakai lagi harus tetap terbuang: endpoint publik bisa dipanggil dari banyak IP.
+	if now := l.now(); now.Sub(l.swept) >= l.window {
+		for k := range l.hits {
+			l.prune(k)
+		}
+		l.swept = now
+	}
+	if len(l.prune(key)) >= l.max {
+		return false
+	}
+	l.hits[key] = append(l.hits[key], l.now())
+	return true
 }
 
 // Reset menghapus catatan kunci (setelah login sukses).

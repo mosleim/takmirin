@@ -1,9 +1,21 @@
 package config
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
+
+// signupEnvKeys env pendaftaran/email. Dikosongkan untuk semua tes paket ini karena .env pengembang
+// (diteruskan compose) bisa mengisinya dan menggagalkan tes yang tidak mengaturnya sendiri.
+var signupEnvKeys = []string{"BASE_DOMAIN", "SIGNUP_ORIGIN", "RESERVED_SLUGS", "RESEND_API_KEY", "MAIL_FROM", "TURNSTILE_SECRET_KEY", "SIGNUP_DAILY_LIMIT"}
+
+func TestMain(m *testing.M) {
+	for _, k := range signupEnvKeys {
+		_ = os.Unsetenv(k)
+	}
+	os.Exit(m.Run())
+}
 
 func TestLoad_JWTSecretRequiredOutsideDev(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://x")
@@ -79,7 +91,7 @@ func setSignupEnv(t *testing.T, env map[string]string) {
 	t.Helper()
 	t.Setenv("DATABASE_URL", "postgres://x")
 	t.Setenv("APP_ENV", "dev")
-	for _, k := range []string{"BASE_DOMAIN", "SIGNUP_ORIGIN", "RESERVED_SLUGS", "RESEND_API_KEY", "MAIL_FROM", "TURNSTILE_SECRET_KEY", "SIGNUP_DAILY_LIMIT"} {
+	for _, k := range signupEnvKeys {
 		t.Setenv(k, env[k])
 	}
 }
@@ -157,6 +169,33 @@ func TestSignupConfig_Invalid(t *testing.T) {
 		setSignupEnv(t, env)
 		if _, err := Load(); err == nil {
 			t.Fatalf("SIGNUP_DAILY_LIMIT=%q harus ditolak", v)
+		}
+	}
+}
+
+func TestSignupConfig_OriginNormalized(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://depan.test:443": "https://depan.test", "HTTP://Depan.test:80/": "http://depan.test", "https://depan.test:": "https://depan.test",
+		"https://depan.test:80": "https://depan.test:80", "http://depan.test:443": "http://depan.test:443",
+		"https://depan.test:8443": "https://depan.test:8443", "https://[::1]:443": "https://[::1]",
+	} {
+		env := fullSignupEnv()
+		env["SIGNUP_ORIGIN"] = in
+		setSignupEnv(t, env)
+		c, err := Load()
+		if err != nil {
+			t.Fatalf("%q: %v", in, err)
+		}
+		if c.SignupOrigin != want {
+			t.Fatalf("SIGNUP_ORIGIN %q: dapat %q, ingin %q", in, c.SignupOrigin, want)
+		}
+	}
+	for _, in := range []string{"https://:8080", "https://:443"} {
+		env := fullSignupEnv()
+		env["SIGNUP_ORIGIN"] = in
+		setSignupEnv(t, env)
+		if _, err := Load(); err == nil {
+			t.Fatalf("SIGNUP_ORIGIN=%q tanpa nama host harus ditolak", in)
 		}
 	}
 }

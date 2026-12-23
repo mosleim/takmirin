@@ -38,7 +38,9 @@ type Config struct {
 	TurnstileSecretKey string
 	// SignupDailyLimit: batas pendaftaran per hari, di bawah kuota Resend.
 	SignupDailyLimit int
-	Version          string
+	// TurnstileVerifyURL hanya diisi tes (tidak ada env-nya); kosong = siteverify Cloudflare.
+	TurnstileVerifyURL string
+	Version            string
 }
 
 // hostnameRe: label huruf kecil/angka/tanda hubung (1-63, tidak diawali atau diakhiri hubung), dipisah titik.
@@ -96,8 +98,13 @@ func Load() (Config, error) {
 	if c.SignupEnabled() {
 		// Harus sama persis dengan header Origin (dipakai CORS) dan menjadi awalan tautan email.
 		u, err := url.Parse(c.SignupOrigin)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || c.SignupOrigin != u.Scheme+"://"+u.Host {
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || c.SignupOrigin != u.Scheme+"://"+u.Host {
 			return c, errors.New("SIGNUP_ORIGIN hanya origin (mis. https://takmirin.example.org), tanpa path atau query")
+		}
+		// Browser tidak menyertakan port bawaan (atau titik dua kosong) pada header Origin.
+		port := u.Port()
+		if port == "" || (u.Scheme == "https" && port == "443") || (u.Scheme == "http" && port == "80") {
+			c.SignupOrigin = strings.TrimSuffix(c.SignupOrigin, ":"+port)
 		}
 		if c.BaseDomain == "" || !c.MailEnabled() {
 			return c, errors.New("SIGNUP_ORIGIN membutuhkan BASE_DOMAIN, RESEND_API_KEY, dan MAIL_FROM")

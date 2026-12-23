@@ -448,6 +448,22 @@ type RefreshToken struct {
 	CreatedAt  time.Time
 }
 
+type SignupRequest struct {
+	ID           uuid.UUID
+	OrgID        *uuid.UUID
+	OrgName      string
+	OrgKind      string
+	Slug         string
+	FullName     string
+	Email        string
+	PasswordHash string
+	TokenHash    string
+	ExpiresAt    time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	DeletedAt    *time.Time
+}
+
 type User struct {
 	ID              uuid.UUID
 	OrgID           uuid.UUID
