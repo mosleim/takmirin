@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	db "github.com/takmirin/api/internal/db/gen"
+	"github.com/takmirin/api/internal/platform/auth"
 	"github.com/takmirin/api/internal/platform/orgcreate"
 	"github.com/takmirin/api/internal/platform/testutil"
 )
@@ -99,4 +100,26 @@ func TestCreate_DoesNotCommit(t *testing.T) {
 	require.Zero(t, count(t, e, `SELECT count(*) FROM organizations WHERE id = $1`, org.ID))
 	require.Zero(t, count(t, e, `SELECT count(*) FROM users WHERE org_id = $1`, org.ID))
 	require.Zero(t, count(t, e, `SELECT count(*) FROM audit_logs WHERE org_id = $1`, org.ID))
+}
+
+// Sesi pemanggil tidak boleh mengalihkan audit ke organisasi atau pelaku lain.
+func TestCreate_IgnoresCallerClaims(t *testing.T) {
+	e := testutil.NewTestEnv(t)
+	caller := e.CreateUser("super_admin")
+	ctx := auth.WithClaims(context.Background(), auth.Claims{UserID: caller.ID, OrgID: e.OrgID, Role: caller.Role})
+	tx, err := e.Pool.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	org, _, err := orgcreate.Create(ctx, tx, e.Deps.Q, params("masjid-baru", "masjid"))
+	require.NoError(t, err)
+	other, err := e.Deps.Q.WithTx(tx).CreateOrganization(ctx, db.CreateOrganizationParams{Name: "Tanpa Admin", Slug: "tanpa-admin", Kind: "umum"})
+	require.NoError(t, err)
+	_, err = orgcreate.AddAdmin(ctx, tx, e.Deps.Q, other, params("tanpa-admin", "umum"))
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit(ctx))
+
+	require.Equal(t, 2, count(t, e, `SELECT count(*) FROM audit_logs WHERE org_id = $1 AND actor_user_id IS NULL`, org.ID))
+	require.Equal(t, 1, count(t, e, `SELECT count(*) FROM audit_logs WHERE org_id = $1 AND actor_user_id IS NULL`, other.ID))
+	require.Zero(t, count(t, e, `SELECT count(*) FROM audit_logs WHERE org_id = $1`, e.OrgID))
 }

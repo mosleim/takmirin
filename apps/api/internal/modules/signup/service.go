@@ -39,14 +39,16 @@ const (
 // Permintaan pendaftaran tidak dicatat di audit_logs: audit butuh org_id, dan organisasinya belum ada
 // (pengecualian yang disengaja di spek).
 type Service struct {
-	d       *app.Deps
-	signups *pauth.Limiter // pendaftaran per IP
-	checks  *pauth.Limiter // cek alamat per IP
+	d        *app.Deps
+	signups  *pauth.Limiter // pendaftaran per IP
+	checks   *pauth.Limiter // cek alamat per IP
+	verifies *pauth.Limiter // verifikasi per IP
 }
 
-// NewService membuat Service: 5 pendaftaran per jam dan 60 cek alamat per menit untuk tiap IP.
+// NewService membuat Service: 5 pendaftaran per jam, 60 cek alamat dan 20 verifikasi per menit untuk tiap IP.
 func NewService(d *app.Deps) *Service {
-	return &Service{d: d, signups: pauth.NewLimiter(5, time.Hour), checks: pauth.NewLimiter(60, time.Minute)}
+	return &Service{d: d, signups: pauth.NewLimiter(5, time.Hour), checks: pauth.NewLimiter(60, time.Minute),
+		verifies: pauth.NewLimiter(20, time.Minute)}
 }
 
 func normalize(s string) string { return strings.ToLower(strings.TrimSpace(s)) }

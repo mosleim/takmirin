@@ -63,7 +63,17 @@ func (h *Handler) CreateSignup(w http.ResponseWriter, r *http.Request) {
 	httpx.OK(w, api.OkResult{Ok: true})
 }
 
-// VerifySignup belum diimplementasikan (tugas verifikasi pendaftaran).
+// VerifySignup menukar token dari email menjadi organisasi aktif.
 func (h *Handler) VerifySignup(w http.ResponseWriter, r *http.Request) {
-	httpx.Fail(w, r, httpx.NotFound("Verifikasi pendaftaran belum tersedia"))
+	var req api.SignupVerifyRequest
+	if err := httpx.Bind(r, &req); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	res, err := h.svc.Verify(r.Context(), req.Token, clientIP(r))
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, res)
 }

@@ -80,6 +80,20 @@ func (q *Queries) DeleteSignupRequest(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const expireSignups = `-- name: ExpireSignups :execrows
+UPDATE signup_requests SET deleted_at = $1::timestamptz
+WHERE org_id IS NULL AND deleted_at IS NULL AND expires_at <= $1::timestamptz
+`
+
+// rules:allow-no-org pembersihan seluruh server, organisasinya belum ada
+func (q *Queries) ExpireSignups(ctx context.Context, now time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, expireSignups, now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getPendingSignupBySlug = `-- name: GetPendingSignupBySlug :one
 SELECT id, org_id, org_name, org_kind, slug, full_name, email, password_hash, token_hash, expires_at, created_at, updated_at, deleted_at FROM signup_requests
 WHERE slug = $1 AND org_id IS NULL AND deleted_at IS NULL AND expires_at > now()
@@ -107,6 +121,34 @@ func (q *Queries) GetPendingSignupBySlug(ctx context.Context, slug string) (Sign
 	return i, err
 }
 
+const lockPendingSignupByToken = `-- name: LockPendingSignupByToken :one
+SELECT id, org_id, org_name, org_kind, slug, full_name, email, password_hash, token_hash, expires_at, created_at, updated_at, deleted_at FROM signup_requests
+WHERE token_hash = $1 AND org_id IS NULL AND deleted_at IS NULL AND expires_at > now()
+FOR UPDATE
+`
+
+// rules:allow-no-org organisasinya belum ada; dikunci agar satu token hanya bisa ditukar sekali
+func (q *Queries) LockPendingSignupByToken(ctx context.Context, tokenHash string) (SignupRequest, error) {
+	row := q.db.QueryRow(ctx, lockPendingSignupByToken, tokenHash)
+	var i SignupRequest
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.OrgName,
+		&i.OrgKind,
+		&i.Slug,
+		&i.FullName,
+		&i.Email,
+		&i.PasswordHash,
+		&i.TokenHash,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const lockSignup = `-- name: LockSignup :exec
 SELECT pg_advisory_xact_lock(hashtext('takmirin:signup'))
 `
@@ -115,6 +157,36 @@ SELECT pg_advisory_xact_lock(hashtext('takmirin:signup'))
 func (q *Queries) LockSignup(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockSignup)
 	return err
+}
+
+const markSignupVerified = `-- name: MarkSignupVerified :exec
+UPDATE signup_requests SET org_id = $2, password_hash = '' WHERE id = $1
+`
+
+type MarkSignupVerifiedParams struct {
+	ID    uuid.UUID
+	OrgID *uuid.UUID
+}
+
+// Hash sandi sudah disalin ke users, jadi tidak disimpan dua kali.
+func (q *Queries) MarkSignupVerified(ctx context.Context, arg MarkSignupVerifiedParams) error {
+	_, err := q.db.Exec(ctx, markSignupVerified, arg.ID, arg.OrgID)
+	return err
+}
+
+const purgeSignupPasswords = `-- name: PurgeSignupPasswords :execrows
+UPDATE signup_requests SET password_hash = ''
+WHERE password_hash <> '' AND created_at + interval '24 hours' <= $1::timestamptz
+  AND (deleted_at IS NOT NULL OR org_id IS NOT NULL OR expires_at <= $1::timestamptz)
+`
+
+// rules:allow-no-org pembersihan seluruh server; barisnya tetap ada agar batas 24 jam tetap terhitung
+func (q *Queries) PurgeSignupPasswords(ctx context.Context, now time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeSignupPasswords, now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const releaseSignupSlug = `-- name: ReleaseSignupSlug :exec

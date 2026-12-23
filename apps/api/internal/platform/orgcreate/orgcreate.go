@@ -9,6 +9,7 @@ import (
 
 	db "github.com/takmirin/api/internal/db/gen"
 	"github.com/takmirin/api/internal/platform/audit"
+	"github.com/takmirin/api/internal/platform/auth"
 )
 
 // Params masukan yang sudah divalidasi pemanggil. PasswordHash hasil auth.Hash, bukan sandi.
@@ -27,7 +28,9 @@ type Params struct {
 
 // Create membuat organisasi, pengaturan, super_admin, dan audit keduanya di dalam tx.
 // Tidak meng-commit. Slug yang sudah terpakai menghasilkan *pgconn.PgError berkode 23505.
+// Claims di ctx diabaikan: audit selalu tercatat pada organisasi baru, tanpa pelaku.
 func Create(ctx context.Context, tx pgx.Tx, q *db.Queries, p Params) (db.Organization, db.User, error) {
+	ctx = auth.WithoutClaims(ctx)
 	q = q.WithTx(tx)
 	org, err := q.CreateOrganization(ctx, db.CreateOrganizationParams{Name: p.Name, Slug: p.Slug, Kind: p.Kind})
 	if err != nil {
@@ -46,7 +49,11 @@ func Create(ctx context.Context, tx pgx.Tx, q *db.Queries, p Params) (db.Organiz
 
 // AddAdmin melengkapi organisasi yang sudah ada: pengaturan (modul masjid bila kind masjid),
 // super_admin, dan auditnya. Name, Slug, dan Kind pada p diabaikan. Tidak meng-commit.
+//
+// Jangan pernah bisa dicapai dari pendaftaran publik: fungsi ini memberi super_admin atas organisasi yang
+// sudah ada. Pemakainya hanya bootstrap (dan Create untuk organisasi yang baru saja dibuatnya).
 func AddAdmin(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, p Params) (db.User, error) {
+	ctx = auth.WithoutClaims(ctx)
 	q = q.WithTx(tx)
 	mods := []string{}
 	if org.Kind == "masjid" {

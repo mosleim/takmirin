@@ -23,6 +23,7 @@ import (
 	db "github.com/takmirin/api/internal/db/gen"
 	"github.com/takmirin/api/internal/modules/donors"
 	"github.com/takmirin/api/internal/modules/schedule"
+	"github.com/takmirin/api/internal/modules/signup"
 	"github.com/takmirin/api/internal/platform/bootstrap"
 	"github.com/takmirin/api/internal/platform/migrate"
 	"github.com/takmirin/api/internal/platform/orgadmin"
@@ -218,6 +219,9 @@ func run(log zerolog.Logger) error {
 		runner := worker.New(pool, log)
 		runner.Register(schedule.H1Job(d))
 		runner.Register(donors.PlansJob(d))
+		if cfg.SignupEnabled() {
+			runner.Register(signup.CleanupJob(d))
+		}
 		go runner.Start(ctx)
 	}
 
