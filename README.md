@@ -88,7 +88,7 @@ unset BOOTSTRAP_ADMIN_PASSWORD
 ```
 Buka `http://localhost:8080` (port: `APP_PORT`; tanpa HTTPS, cookie `Secure` hanya diterima browser untuk `localhost` - untuk uji lewat alamat lain tanpa HTTPS set `COOKIE_SECURE=false` sementara, jangan di produksi) dan masuk dengan email/sandi tadi; segera ganti sandi di menu profil dan buat pengguna lain lewat menu Pengguna. Tanpa `AUTO_MIGRATE=true`, jalankan migrasi manual: `docker compose -f docker-compose.prod.yml run --rm app migrate`.
 
-Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `bootstrap`, `healthcheck`. Biner dan akun demo/seed **tidak** ada di image.
+Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `bootstrap`, `healthcheck`, `org list`, `org disable <slug>`. Biner dan akun demo/seed **tidak** ada di image.
 
 ### Variabel lingkungan
 | Variabel | Wajib | Keterangan |
@@ -99,6 +99,7 @@ Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `boot
 | `COOKIE_SECURE` | ya (`true`) | wajib `true` di belakang HTTPS |
 | `PUBLIC_BASE_URL` | ya | URL publik `https://...` |
 | `DEFAULT_ORG_SLUG` | disarankan | slug organisasi untuk login, situs publik `/p/<slug>`, dan beranda `/` tanpa sesi (default `organisasi`) |
+| `BASE_DOMAIN` | opsional | kosong = satu domain; diisi = tiap organisasi di `<slug>.<BASE_DOMAIN>` (lihat di bawah) |
 | `TRUSTED_PROXY` | bila di belakang proxy | IP/CIDR reverse proxy yang dipercaya untuk `X-Forwarded-For` |
 | `AUTO_MIGRATE` | opsional | `true` = migrasi saat start |
 | `WORKER_ENABLED` | opsional | `false` mematikan pekerja latar (pengingat, donasi rutin) |
@@ -106,6 +107,9 @@ Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `boot
 | `BOOTSTRAP_ORG_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | saat `bootstrap` | opsional: `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ORG_KIND=umum\|masjid` |
 
 Daftar lengkap, VAPID, backup, dan catatan keamanan: [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
+
+### Banyak organisasi per subdomain (opsional)
+Isi `BASE_DOMAIN=example.org` agar tiap organisasi dilayani di `<slug>.example.org`. Perlu DNS dan sertifikat wildcard, aturan proxy/tunnel nama khusus di atas wildcard, dan proxy yang **meneruskan header `Host` asli**. Pada instalasi yang sudah berisi data, slug organisasi harus sama dengan subdomainnya **sebelum** `BASE_DOMAIN` diisi. Organisasi dikelola dengan `server org list` / `server org disable <slug>`. Rinciannya di [`docs/OPERATIONS.md`](docs/OPERATIONS.md) bagian "Mode banyak domain".
 
 ### Upgrade dan rollback
 ```bash
