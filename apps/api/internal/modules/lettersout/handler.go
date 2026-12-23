@@ -30,7 +30,7 @@ func toTemplate(t db.LetterTemplate) api.LetterTemplate {
 		sub = &t.SubjectDefault
 	}
 	return api.LetterTemplate{BodyHtml: t.BodyHtml, Code: t.Code, CreatedAt: t.CreatedAt, Id: t.ID, IsActive: t.IsActive,
-		Name: t.Name, SubjectDefault: sub, UpdatedAt: t.UpdatedAt}
+		Name: t.Name, SubjectDefault: sub, UpdatedAt: t.UpdatedAt, Fields: decodeFields(t.Fields)}
 }
 
 func toLetter(l db.LettersOut) api.LetterOut {
@@ -46,7 +46,8 @@ func toLetter(l db.LettersOut) api.LetterOut {
 	return api.LetterOut{ApprovedAt: l.ApprovedAt, BodyHtml: l.BodyHtml, Code: l.Code, CreatedAt: l.CreatedAt, CreatedBy: l.CreatedBy,
 		DocumentId: l.DocumentID, Id: l.ID, LetterDate: openapi_types.Date{Time: l.LetterDate.Time}, NumberSeq: seqNo, NumberText: l.NumberText,
 		PublishedAt: l.PublishedAt, Recipient: l.Recipient, ReviewNote: l.ReviewNote, SignerIds: signers, Status: api.LetterOutStatus(l.Status),
-		Subject: l.Subject, SubmittedAt: l.SubmittedAt, TemplateId: l.TemplateID, UpdatedAt: l.UpdatedAt, VoidReason: l.VoidReason, VoidedAt: l.VoidedAt}
+		Subject: l.Subject, SubmittedAt: l.SubmittedAt, TemplateId: l.TemplateID, UpdatedAt: l.UpdatedAt, VoidReason: l.VoidReason, VoidedAt: l.VoidedAt,
+		Fields: decodeFields(l.Fields), FieldValues: decodeValues(l.FieldValues)}
 }
 
 // ---- templat ----

@@ -29,6 +29,7 @@ type OpInfo struct {
 	OperationID string
 	Permission  string
 	Module      string
+	PathOrgSlug string // parameter path orgSlug; kosong bila operasi tidak memilikinya
 }
 
 // Resolver mencari operasi spec untuk sebuah request.
@@ -45,11 +46,11 @@ func NewResolver(spec *openapi3.T) (*Resolver, error) {
 
 // Find mengembalikan info operasi; ok=false bila method+path tidak ada di spec.
 func (rs *Resolver) Find(r *http.Request) (OpInfo, bool) {
-	route, _, err := rs.router.FindRoute(r)
+	route, params, err := rs.router.FindRoute(r)
 	if err != nil || route.Operation == nil {
 		return OpInfo{}, false
 	}
-	info := OpInfo{OperationID: route.Operation.OperationID}
+	info := OpInfo{OperationID: route.Operation.OperationID, PathOrgSlug: params["orgSlug"]}
 	info.Permission, _ = route.Operation.Extensions["x-permission"].(string)
 	info.Module, _ = route.Operation.Extensions["x-module"].(string)
 	return info, true

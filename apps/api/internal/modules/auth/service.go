@@ -19,6 +19,7 @@ import (
 	pauth "github.com/takmirin/api/internal/platform/auth"
 	"github.com/takmirin/api/internal/platform/httpx"
 	"github.com/takmirin/api/internal/platform/rbac"
+	"github.com/takmirin/api/internal/platform/tenant"
 )
 
 const msgBadLogin = "Email atau kata sandi salah"
@@ -31,12 +32,15 @@ type Service struct {
 	d       *app.Deps
 	limiter *pauth.Limiter
 	once    sync.Once
-	dummy   string // hash palsu agar waktu respons email tak dikenal ~ sama dengan password salah
+	dummy   string         // hash palsu agar waktu respons email tak dikenal ~ sama dengan password salah
+	forgots *pauth.Limiter // permintaan lupa sandi per IP
+	resets  *pauth.Limiter // percobaan atur ulang per IP
 }
 
-// NewService membuat Service dengan rate limiter login 5 kegagalan/menit per IP+email.
+// NewService membuat Service dengan rate limiter login 5 kegagalan/menit per IP+organisasi+email.
 func NewService(d *app.Deps) *Service {
-	return &Service{d: d, limiter: pauth.NewLimiter(5, time.Minute)}
+	return &Service{d: d, limiter: pauth.NewLimiter(5, time.Minute), forgots: pauth.NewLimiter(10, time.Hour),
+		resets: pauth.NewLimiter(20, time.Minute)}
 }
 
 func parseIP(s string) *netip.Addr {
@@ -65,13 +69,17 @@ func (s *Service) newSession(ctx context.Context, u db.User, q *db.Queries, fami
 
 // Login memverifikasi kredensial dan membuat sesi (family refresh token baru).
 func (s *Service) Login(ctx context.Context, email, password, ip, ua string) (session, api.Me, error) {
-	key := ip + "|" + strings.ToLower(email)
+	slug, err := tenant.Slug(ctx, s.d.Cfg)
+	if err != nil {
+		return session{}, api.Me{}, err
+	}
+	key := ip + "|" + slug + "|" + strings.ToLower(email)
 	if s.limiter.Blocked(key) {
 		return session{}, api.Me{}, httpx.RateLimited("Terlalu banyak percobaan masuk. Coba lagi sebentar lagi.")
 	}
 	s.once.Do(func() { s.dummy, _ = pauth.Hash("dummy-password") })
 
-	u, err := repository{s.d.Q}.loginUser(ctx, s.d.Cfg.DefaultOrgSlug, email)
+	u, err := repository{s.d.Q}.loginUser(ctx, slug, email)
 	hash := s.dummy
 	if err == nil {
 		hash = u.PasswordHash
@@ -105,7 +113,13 @@ func (s *Service) Login(ctx context.Context, email, password, ip, ua string) (se
 }
 
 // Refresh merotasi refresh token. Pemakaian ulang token yang sudah dirotasi mencabut seluruh family.
+// Di mode subdomain, token organisasi lain ditolak tanpa efek apa pun.
 func (s *Service) Refresh(ctx context.Context, raw, ip, ua string) (session, error) {
+	multi := s.d.Cfg.BaseDomain != ""
+	org, found := tenant.FromContext(ctx)
+	if multi && !found {
+		return session{}, httpx.OrgNotFound()
+	}
 	if raw == "" {
 		return session{}, httpx.Unauthenticated("Sesi tidak ditemukan")
 	}
@@ -119,6 +133,9 @@ func (s *Service) Refresh(ctx context.Context, raw, ip, ua string) (session, err
 		}
 		if err != nil {
 			return err
+		}
+		if multi && tok.OrgID != org.ID {
+			return httpx.Unauthenticated("Sesi tidak valid")
 		}
 		if tok.RevokedAt != nil {
 			// Reuse terdeteksi: cabut seluruh family dan catat; commit dulu, lalu balas 401.
@@ -225,6 +242,9 @@ func (s *Service) ChangePassword(ctx context.Context, c pauth.Claims, current, n
 			err = repo.revokeExcept(ctx, c.OrgID, c.UserID, family)
 		}
 		if err != nil {
+			return err
+		}
+		if err := repo.retireResets(ctx, c.OrgID, c.UserID); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: audit.Update, EntityType: "user", EntityID: c.UserID, Summary: "Mengganti kata sandi"})

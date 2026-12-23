@@ -18,6 +18,6 @@ export const routes: RouteObject[] = [
     lazy: () => import('./pages/dokumen__id'),
   },
   { path: '/audit', loader: requirePermission('audit:read'), lazy: () => import('./pages/audit') },
-  // Publik (tanpa login): dikecualikan dari cangkang privat lewat OPEN_PATHS di routes/index.tsx.
+  // Publik (tanpa login): di luar cangkang privat dan pemeriksaan organisasi (VERIFY_PATH di routes/index.tsx).
   { path: '/verifikasi/:code', lazy: () => import('./pages/verifikasi__code') },
 ]

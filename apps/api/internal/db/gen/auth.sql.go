@@ -13,6 +13,79 @@ import (
 	"github.com/google/uuid"
 )
 
+const consumePasswordReset = `-- name: ConsumePasswordReset :execrows
+UPDATE password_reset_tokens SET deleted_at = now()
+WHERE org_id = $1 AND token_hash = $2 AND deleted_at IS NULL AND expires_at > now()
+`
+
+type ConsumePasswordResetParams struct {
+	OrgID     uuid.UUID
+	TokenHash string
+}
+
+func (q *Queries) ConsumePasswordReset(ctx context.Context, arg ConsumePasswordResetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, consumePasswordReset, arg.OrgID, arg.TokenHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countOrgPasswordResets = `-- name: CountOrgPasswordResets :one
+SELECT count(*) FROM password_reset_tokens
+WHERE org_id = $1 AND created_at > now() - interval '24 hours'
+`
+
+// Batas per organisasi; baris yang sudah digantikan tetap dihitung.
+func (q *Queries) CountOrgPasswordResets(ctx context.Context, orgID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countOrgPasswordResets, orgID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countRecentPasswordResets = `-- name: CountRecentPasswordResets :one
+SELECT count(*) FROM password_reset_tokens
+WHERE org_id = $1 AND email = $2 AND created_at > now() - interval '1 hour'
+`
+
+type CountRecentPasswordResetsParams struct {
+	OrgID uuid.UUID
+	Email string
+}
+
+// Batas per alamat di satu organisasi; baris yang sudah digantikan tetap dihitung.
+func (q *Queries) CountRecentPasswordResets(ctx context.Context, arg CountRecentPasswordResetsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentPasswordResets, arg.OrgID, arg.Email)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createPasswordReset = `-- name: CreatePasswordReset :exec
+INSERT INTO password_reset_tokens (org_id, user_id, email, token_hash, expires_at)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type CreatePasswordResetParams struct {
+	OrgID     uuid.UUID
+	UserID    uuid.UUID
+	Email     string
+	TokenHash string
+	ExpiresAt time.Time
+}
+
+func (q *Queries) CreatePasswordReset(ctx context.Context, arg CreatePasswordResetParams) error {
+	_, err := q.db.Exec(ctx, createPasswordReset,
+		arg.OrgID,
+		arg.UserID,
+		arg.Email,
+		arg.TokenHash,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
 const createRefreshToken = `-- name: CreateRefreshToken :one
 INSERT INTO refresh_tokens (org_id, user_id, family_id, token_hash, expires_at, user_agent, ip)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -77,6 +150,23 @@ func (q *Queries) GetLoginUser(ctx context.Context, arg GetLoginUserParams) (Use
 	return i, err
 }
 
+const getPasswordResetUser = `-- name: GetPasswordResetUser :one
+SELECT user_id FROM password_reset_tokens
+WHERE org_id = $1 AND token_hash = $2 AND deleted_at IS NULL AND expires_at > now()
+`
+
+type GetPasswordResetUserParams struct {
+	OrgID     uuid.UUID
+	TokenHash string
+}
+
+func (q *Queries) GetPasswordResetUser(ctx context.Context, arg GetPasswordResetUserParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getPasswordResetUser, arg.OrgID, arg.TokenHash)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const getRefreshTokenForUpdate = `-- name: GetRefreshTokenForUpdate :one
 SELECT id, org_id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by, user_agent, ip, created_at FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE
 `
@@ -99,6 +189,96 @@ func (q *Queries) GetRefreshTokenForUpdate(ctx context.Context, tokenHash string
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const lockPasswordResetOrg = `-- name: LockPasswordResetOrg :exec
+SELECT pg_advisory_xact_lock(hashtextextended('takmirin:reset:' || ($1::uuid)::text, 0))
+`
+
+// Kunci per organisasi sampai commit, agar kedua batas email tidak bisa dibalap.
+func (q *Queries) LockPasswordResetOrg(ctx context.Context, orgID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockPasswordResetOrg, orgID)
+	return err
+}
+
+const lockResetUser = `-- name: LockResetUser :one
+SELECT id, org_id, email, password_hash, full_name, role, member_id, is_active, signature_file_id, last_login_at, created_at, updated_at, deleted_at FROM users
+WHERE org_id = $1 AND id = $2 AND is_active AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockResetUserParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+func (q *Queries) LockResetUser(ctx context.Context, arg LockResetUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, lockResetUser, arg.OrgID, arg.ID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.FullName,
+		&i.Role,
+		&i.MemberID,
+		&i.IsActive,
+		&i.SignatureFileID,
+		&i.LastLoginAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const lockResetUserByEmail = `-- name: LockResetUserByEmail :one
+SELECT id, org_id, email, password_hash, full_name, role, member_id, is_active, signature_file_id, last_login_at, created_at, updated_at, deleted_at FROM users
+WHERE org_id = $1 AND email = $2 AND is_active AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockResetUserByEmailParams struct {
+	OrgID uuid.UUID
+	Email string
+}
+
+// Kunci baris pengguna: permintaan serentak untuk satu akun diproses bergantian.
+func (q *Queries) LockResetUserByEmail(ctx context.Context, arg LockResetUserByEmailParams) (User, error) {
+	row := q.db.QueryRow(ctx, lockResetUserByEmail, arg.OrgID, arg.Email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.FullName,
+		&i.Role,
+		&i.MemberID,
+		&i.IsActive,
+		&i.SignatureFileID,
+		&i.LastLoginAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const retirePasswordResets = `-- name: RetirePasswordResets :exec
+UPDATE password_reset_tokens SET deleted_at = now()
+WHERE org_id = $1 AND user_id = $2 AND deleted_at IS NULL
+`
+
+type RetirePasswordResetsParams struct {
+	OrgID  uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) RetirePasswordResets(ctx context.Context, arg RetirePasswordResetsParams) error {
+	_, err := q.db.Exec(ctx, retirePasswordResets, arg.OrgID, arg.UserID)
+	return err
 }
 
 const revokeRefreshFamily = `-- name: RevokeRefreshFamily :exec

@@ -40,19 +40,49 @@ export async function requireAuth({ request }: LoaderFunctionArgs) {
   return ensureMe(request)
 }
 
-async function fetchDefaultSlug(): Promise<string> {
-  const options = getGetPublicDefaultSiteQueryOptions({ query: { retry: false, staleTime: 60 * 1000 } })
+const isOrgNotFound = (err: unknown) => err instanceof ApiError && err.code === 'ORG_NOT_FOUND'
+
+async function fetchDefaultSlug(networkMode?: 'always'): Promise<string> {
+  const options = getGetPublicDefaultSiteQueryOptions({ query: { retry: false, staleTime: 60 * 1000, networkMode } })
   return (await queryClient.fetchQuery(options)).data.org_slug
 }
 
 const defaultPublicSlug = () => fetchDefaultSlug().catch(() => null)
+
+const ORG_CHECK_TIMEOUT = 3000
+
+/**
+ * Loader rute akar: hanya menolak host tanpa organisasi (ORG_NOT_FOUND). Situs publik mati, jaringan putus,
+ * atau jawaban yang terlalu lama diteruskan, supaya halaman (mis. /login) tetap tampil.
+ */
+export async function requireKnownOrg() {
+  // networkMode 'always': saat offline permintaan harus gagal, bukan dijeda TanStack tanpa batas
+  const check = fetchDefaultSlug('always').then(
+    () => null,
+    (err: unknown) => {
+      if (isOrgNotFound(err)) throw err
+      return null
+    },
+  )
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const giveUp = new Promise<null>((resolve) => {
+    timer = setTimeout(resolve, ORG_CHECK_TIMEOUT, null)
+  })
+  // race memasang penangan pada keduanya: `check` yang kalah lalu gagal tidak jadi unhandled rejection
+  try {
+    return await Promise.race([check, giveUp])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /** Loader alamat pendek situs publik; organisasi bawaan tanpa situs publik -> /404. */
 export async function requireDefaultSite() {
   try {
     return { orgSlug: await fetchDefaultSlug() }
   } catch (err) {
-    if (err instanceof ApiError && err.status === 404) throw redirect('/404')
+    // redirect mengalahkan galat rute akar: ORG_NOT_FOUND harus diteruskan, bukan dibelokkan ke /404
+    if (err instanceof ApiError && err.status === 404 && !isOrgNotFound(err)) throw redirect('/404')
     throw err
   }
 }

@@ -20,3 +20,15 @@ func TestHTML(t *testing.T) {
 func TestPlain(t *testing.T) {
 	require.Equal(t, "ab", sanitize.Plain("<b>a</b><i>b</i>"))
 }
+
+func TestHTMLLayoutTables(t *testing.T) {
+	for _, v := range []string{"kepala", "baris", "polos", "ttd"} {
+		in := `<table data-layout="` + v + `"><tbody><tr><td>x</td></tr></tbody></table>`
+		require.Equal(t, in, sanitize.HTML(in))
+	}
+	for _, v := range []string{"lain", "ttd x", "TTD", ""} {
+		require.Equal(t, `<table><tbody></tbody></table>`, sanitize.HTML(`<table data-layout="`+v+`"><tbody></tbody></table>`), v)
+	}
+	out := sanitize.HTML(`<p data-layout="ttd">x</p><table><tbody><tr data-layout="ttd"><td data-layout="ttd" data-x="1">y</td></tr></tbody></table>`)
+	require.NotContains(t, out, "data-")
+}

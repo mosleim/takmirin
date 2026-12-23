@@ -5,6 +5,8 @@
  * Kontrak API Takmirin (satu-satunya sumber kebenaran). Respons sukses dibungkus {data} (list: {data, meta}); error application/problem+json.
  * OpenAPI spec version: 1.0.0
  */
+import type { LetterOutFieldValues } from './letterOutFieldValues'
+import type { LetterField } from './letterField'
 import type { LetterOutStatus } from './letterOutStatus'
 
 export interface LetterOut {
@@ -19,6 +21,9 @@ export interface LetterOut {
   created_by: string | null
   /** @nullable */
   document_id: string | null
+  field_values: LetterOutFieldValues
+  /** Disalin dari templat; hanya baca. */
+  fields: LetterField[]
   id: string
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   letter_date: string

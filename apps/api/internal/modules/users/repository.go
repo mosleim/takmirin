@@ -43,7 +43,11 @@ func (r repository) setPassword(ctx context.Context, orgID, id uuid.UUID, hash s
 	return r.q.SetUserPassword(ctx, db.SetUserPasswordParams{OrgID: orgID, ID: id, PasswordHash: hash})
 }
 
+// revokeTokens mencabut semua sesi dan tautan lupa sandi pengguna.
 func (r repository) revokeTokens(ctx context.Context, orgID, id uuid.UUID) error {
+	if err := r.q.RetirePasswordResets(ctx, db.RetirePasswordResetsParams{OrgID: orgID, UserID: id}); err != nil {
+		return err
+	}
 	return r.q.RevokeUserRefreshTokens(ctx, db.RevokeUserRefreshTokensParams{OrgID: orgID, UserID: id})
 }
 

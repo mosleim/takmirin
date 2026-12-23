@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fieldKey, unknownPlaceholders } from '@/components/surat-keluar/labels'
 import { RichTextEditor } from '@/components/surat-keluar/RichTextEditor'
 import { LetterStatusStepper } from '@/components/surat-keluar/LetterStatusStepper'
 import { SuratTabs } from '@/components/surat/SuratTabs'
@@ -63,6 +64,8 @@ afterEach(() => {
 const letter = (extra = {}) => ({
   id: 'lo1',
   template_id: null,
+  fields: [],
+  field_values: {},
   code: 'UM',
   recipient: 'Kepala KUA Sukamaju',
   subject: 'Undangan Rapat Pengurus',
@@ -91,6 +94,7 @@ const template = (extra = {}) => ({
   subject_default: 'Undangan Kegiatan',
   body_html: '<p>Dengan hormat {{penerima}}</p>',
   is_active: true,
+  fields: [],
   created_at: '2026-12-01T00:00:00Z',
   updated_at: '2026-12-01T00:00:00Z',
   ...extra,
@@ -161,6 +165,130 @@ describe('RichTextEditor', () => {
     expect(screen.queryByRole('toolbar')).toBeNull()
     expect(document.querySelector('script, img')).toBeNull()
   })
+})
+
+describe('Sisipkan blok', () => {
+  const positions = (titles: string[]) =>
+    server.use(
+      http.get('/api/v1/positions', () =>
+        HttpResponse.json(
+          list(titles.map((title, i) => ({ id: `p${i}`, title, parent_id: null, sort_order: i }))),
+        ),
+      ),
+    )
+  const setup = async () => {
+    mockMedia(false)
+    const seen: string[] = []
+    renderWithProviders(<Harness onHtml={(h) => seen.push(h)} />)
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan blok' }))
+    return seen
+  }
+  const pick = async (name: RegExp) => userEvent.click(await screen.findByRole('button', { name }))
+
+  it.each([
+    [/Kepala surat/, 'kepala'],
+    [/Baris label/, 'baris'],
+    [/Tabel tanpa garis/, 'polos'],
+  ])('menu %s menyisipkan blok %s', async (name, layout) => {
+    const seen = await setup()
+    await pick(name)
+    await waitFor(() => expect(seen.at(-1)).toContain(`data-layout="${layout}"`))
+    expect(document.querySelector(`.rte-content table[data-layout="${layout}"]`)).not.toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('tanda tangan: jumlah kolom, saran jabatan periode aktif, ketik bebas', async () => {
+    let query = 'belum'
+    server.use(
+      http.get('/api/v1/positions', ({ request }) => {
+        query = new URL(request.url).searchParams.get('period_id') ?? ''
+        return HttpResponse.json(
+          list([
+            { id: 'p1', title: 'Ketua', parent_id: null, sort_order: 0 },
+            { id: 'p2', title: 'Sekretaris', parent_id: null, sort_order: 1 },
+          ]),
+        )
+      }),
+    )
+    const seen = await setup()
+    await pick(/Tanda tangan/)
+    await userEvent.click(screen.getByRole('radio', { name: '2 kolom' }))
+    const first = screen.getByLabelText(/^Jabatan kolom 1/)
+    await waitFor(() =>
+      expect([...(first as HTMLInputElement).list!.options].map((o) => o.value)).toEqual([
+        'Ketua',
+        'Sekretaris',
+      ]),
+    )
+    expect(query).toBe('')
+    await userEvent.type(first, 'Ketua')
+    await userEvent.type(screen.getByLabelText(/^Jabatan kolom 2/), 'Ketua  Panitia')
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan tanda tangan' }))
+    await waitFor(() => expect(seen.at(-1)).toContain('{{nama:Ketua Panitia}}'))
+    expect(seen.at(-1)).toContain('{{nama:Ketua}}')
+    expect(seen.at(-1)!.match(/<p><br><\/p>/g)).toHaveLength(6)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('tanda tangan di dalam form: Enter menyisipkan, tanpa form bersarang dan tanpa submit', async () => {
+    mockMedia(false)
+    positions(['Ketua'])
+    const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault())
+    const seen: string[] = []
+    renderWithProviders(
+      <form onSubmit={onSubmit}>
+        <Harness onHtml={(h) => seen.push(h)} />
+        <button type="submit">Simpan</button>
+      </form>,
+    )
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan blok' }))
+    await pick(/Tanda tangan/)
+    expect(document.querySelector('form form')).toBeNull()
+    await userEvent.type(screen.getByLabelText(/^Jabatan kolom 1/), 'Ketua{Enter}')
+    await waitFor(() => expect(seen.at(-1)).toContain('{{nama:Ketua}}'))
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('tanda tangan: daftar gagal dimuat tetap bisa diketik; kolom kosong ditolak', async () => {
+    server.use(
+      http.get('/api/v1/positions', () => HttpResponse.json({ code: 'INTERNAL' }, { status: 500 })),
+    )
+    const seen = await setup()
+    await pick(/Tanda tangan/)
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan tanda tangan' }))
+    expect(await screen.findByText('Jabatan wajib diisi')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText(/^Jabatan kolom 1/), 'Imam')
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan tanda tangan' }))
+    await waitFor(() => expect(seen.at(-1)).toContain('{{nama:Imam}}'))
+  })
+})
+
+describe('kursor sesudah menyisipkan', () => {
+  it.each([
+    ['Sisipkan blok', /Baris label/],
+    ['Sisipkan placeholder', /Nomor surat/],
+  ])(
+    '%s: seleksi kembali ke editor walau dialog sudah mengembalikan fokus',
+    async (open_, item) => {
+      mockMedia(false)
+      renderWithProviders(<Harness />)
+      const area = await screen.findByRole('textbox', { name: 'Isi surat' })
+      await userEvent.click(area)
+      await userEvent.click(screen.getByRole('button', { name: open_ }))
+      const choice = await screen.findByRole('button', { name: item })
+      // seperti <dialog> asli: saat ditutup, fokus kembali ke editor tetapi seleksi tertinggal di dialog
+      const dialog = choice.closest('dialog')!
+      dialog.close = () => {
+        dialog.removeAttribute('open')
+        area.focus()
+        window.getSelection()!.collapse(dialog, 0)
+      }
+      await userEvent.click(choice)
+      await waitFor(() => expect(area.contains(window.getSelection()!.anchorNode)).toBe(true))
+    },
+  )
 })
 
 describe('LetterStatusStepper', () => {
@@ -271,6 +399,54 @@ describe('/surat/keluar/baru (form)', () => {
     expect(screen.getByText('Perihal wajib diisi')).toBeInTheDocument()
     expect(screen.getByText('Kode harus 1-6 huruf (A-Z), mis. UM')).toBeInTheDocument()
     expect(posted).not.toHaveBeenCalled()
+  })
+
+  it('pratinjau dengan isian kurang memberi tahu, memfokus isian pertama, tidak mengirim', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    const posted = vi.fn()
+    server.use(
+      ...candidates(),
+      http.post('/api/v1/letters-out', () => {
+        posted()
+        return HttpResponse.json({ data: letter() }, { status: 201 })
+      }),
+    )
+    const close = vi.fn()
+    vi.stubGlobal('open', () => ({ close, document: { body: {}, title: '' } }))
+    open('/surat/keluar/baru')
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await userEvent.click(screen.getByRole('button', { name: 'Pratinjau PDF' }))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Lengkapi isian')),
+    )
+    expect(screen.getByLabelText(/Penerima/)).toHaveFocus()
+    expect(close).toHaveBeenCalled()
+    expect(posted).not.toHaveBeenCalled()
+  })
+
+  it('pratinjau dengan isi surat yang salah memfokus editor', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ body_html: '<p>Halo {{tidak_ada}}</p>' }))
+    const patched = vi.fn()
+    server.use(
+      http.patch('/api/v1/letters-out/lo1', () => {
+        patched()
+        return HttpResponse.json({ data: letter() })
+      }),
+    )
+    const close = vi.fn()
+    vi.stubGlobal('open', () => ({ close, document: { body: {}, title: '' } }))
+    open('/surat/keluar/lo1')
+    const editor = await screen.findByRole('textbox', { name: 'Isi surat' })
+    await userEvent.click(screen.getByRole('button', { name: 'Pratinjau PDF' }))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Lengkapi isian')),
+    )
+    await waitFor(() => expect(editor).toHaveFocus())
+    expect(close).toHaveBeenCalled()
+    expect(patched).not.toHaveBeenCalled()
   })
 
   it('"Ajukan review" menolak isi kosong dan tanpa penandatangan', async () => {
@@ -458,7 +634,11 @@ describe('/surat/keluar/:id', () => {
       http.post('/api/v1/letters-out/lo1/approve', async () => {
         calls++
         await new Promise((r) => setTimeout(r, 100))
-        current = letter({ status: 'signing', number_text: '001/UM/AHK/XII/2026', document_id: 'd1' })
+        current = letter({
+          status: 'signing',
+          number_text: '001/UM/AHK/XII/2026',
+          document_id: 'd1',
+        })
         return HttpResponse.json({ data: current })
       }),
       http.get('/api/v1/documents/d1', () => new HttpResponse(null, { status: 404 })),
@@ -472,7 +652,9 @@ describe('/surat/keluar/:id', () => {
       fireEvent.click(confirm)
       fireEvent.click(confirm)
     })
-    await waitFor(() => expect(screen.getByTestId('letter-number')).toHaveTextContent('001/UM/AHK/XII/2026'))
+    await waitFor(() =>
+      expect(screen.getByTestId('letter-number')).toHaveTextContent('001/UM/AHK/XII/2026'),
+    )
     expect(calls).toBe(1)
   })
 
@@ -700,5 +882,485 @@ describe('/surat/keluar/template', () => {
     await waitFor(() => expect(body.code).toBe('EDR'))
     expect(body.name).toBe('Edaran')
     await waitFor(() => expect(router.state.location.pathname).toBe('/surat/keluar/template'))
+  })
+})
+
+const field = (key: string, label: string, type = 'text', required = false) => ({
+  key,
+  label,
+  type,
+  required,
+})
+const allTypes = [
+  field('acara', 'Acara', 'text', true),
+  field('agenda', 'Agenda', 'long_text'),
+  field('hari', 'Hari', 'date'),
+  field('pukul', 'Pukul', 'time'),
+]
+
+describe('kunci isian dan placeholder', () => {
+  it('kunci dibuat dari label, unik dengan akhiran, maksimal 40', () => {
+    expect(fieldKey('Nama Acara', [])).toBe('nama_acara')
+    expect(fieldKey('  Acara: (Utama)! ', [])).toBe('acara_utama')
+    expect(fieldKey('Acara', ['acara'])).toBe('acara_2')
+    expect(fieldKey('Acara', ['acara', 'acara_2'])).toBe('acara_3')
+    expect(fieldKey('???', [])).toBe('isian')
+    expect(fieldKey('constructor', [])).toBe('constructor_2')
+    const long = 'a'.repeat(60)
+    expect(fieldKey(long, [])).toBe('a'.repeat(40))
+    expect(fieldKey(long, ['a'.repeat(40)])).toBe(`${'a'.repeat(38)}_2`)
+  })
+
+  it('isian.* dan nama:* diterima; yang lain ditolak', () => {
+    expect(unknownPlaceholders('{{isian.acara}} {{nama:Ketua}} {{ nama:Ketua DKM }}')).toEqual([])
+    expect(unknownPlaceholders('{{isian}} {{nama}} {{x}}')).toEqual(['isian', 'nama', 'x'])
+  })
+
+  it('menu Sisipkan memuat extraPlaceholders', async () => {
+    mockMedia(false)
+    const seen: string[] = []
+    renderWithProviders(
+      <RichTextEditor
+        value=""
+        onChange={(h) => seen.push(h)}
+        extraPlaceholders={[{ name: 'isian.acara', label: 'Acara', hint: 'Isian surat' }]}
+      />,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Sisipkan placeholder' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Acara/ }))
+    await waitFor(() => expect(seen.at(-1)).toContain('{{isian.acara}}'))
+  })
+})
+
+describe('isian di form templat', () => {
+  const capture = (method: 'post' | 'patch', url: string) => {
+    const bodies: Record<string, unknown>[] = []
+    server.use(
+      http.get('/api/v1/letter-templates', () => HttpResponse.json(list([]))),
+      http[method](url, async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json({ data: template() }, { status: method === 'post' ? 201 : 200 })
+      }),
+    )
+    return bodies
+  }
+  const add = async (label: string) => {
+    await userEvent.type(screen.getByLabelText('Label isian baru'), label)
+    await userEvent.click(screen.getByRole('button', { name: 'Tambah isian' }))
+  }
+  const row = (key: string) => screen.getByRole('listitem', { name: `Isian {{isian.${key}}}` })
+
+  it('tambah, ubah label (kunci tetap), hapus, lalu kirim fields', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    const bodies = capture('post', '/api/v1/letter-templates')
+    open('/surat/keluar/template/baru')
+    await screen.findByRole('textbox', { name: 'Isi templat' })
+    await userEvent.selectOptions(screen.getByLabelText('Jenis isian baru'), 'date')
+    await userEvent.click(screen.getByRole('switch', { name: 'Isian baru wajib diisi' }))
+    await add('Nama Acara')
+    await add('Nama Acara')
+    await add('Dibuang')
+    expect(screen.getByLabelText('Label isian baru')).toHaveValue('')
+
+    const label = within(row('nama_acara')).getByLabelText(/^Label/)
+    await userEvent.clear(label)
+    await userEvent.type(label, 'Kegiatan')
+    expect(row('nama_acara')).toBeInTheDocument()
+    await userEvent.selectOptions(within(row('nama_acara_2')).getByLabelText('Jenis'), 'time')
+    expect(
+      within(row('nama_acara')).getByRole('button', { name: 'Hapus isian Kegiatan' }),
+    ).toBeInTheDocument()
+    await userEvent.click(within(row('dibuang')).getByRole('button', { name: /Hapus isian/ }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan placeholder' }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /Kegiatan/ }),
+    )
+    // editor difokus pada frame berikutnya; ketikan sebelum itu bisa tercuri
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Isi templat' })).toHaveFocus())
+
+    await userEvent.type(screen.getByLabelText(/Nama templat/), 'Undangan')
+    await userEvent.type(screen.getByLabelText(/Kode surat/), 'und')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan templat' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0].fields).toEqual([
+      field('nama_acara', 'Kegiatan', 'date', true),
+      field('nama_acara_2', 'Nama Acara', 'time', false),
+    ])
+    expect(String(bodies[0].body_html)).toContain('{{isian.nama_acara}}')
+  })
+
+  it('templat lama: isian dimuat, PATCH mengirim daftar; label kosong ditolak', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    const bodies = capture('patch', '/api/v1/letter-templates/t1')
+    server.use(
+      http.get('/api/v1/letter-templates/t1', () =>
+        HttpResponse.json({ data: template({ fields: allTypes }) }),
+      ),
+    )
+    open('/surat/keluar/template/t1')
+    await screen.findByRole('textbox', { name: 'Isi templat' })
+    const label = within(row('acara')).getByLabelText(/^Label/)
+    await userEvent.clear(label)
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }))
+    expect(await screen.findByText('Label wajib diisi')).toBeInTheDocument()
+    expect(bodies).toHaveLength(0)
+    await userEvent.type(label, 'Acara')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0].fields).toEqual(allTypes)
+  })
+
+  it('maksimal 20 isian', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    const many = Array.from({ length: 20 }, (_, i) => field(`k${i}`, `Isian ${i}`))
+    server.use(
+      http.get('/api/v1/letter-templates/t1', () =>
+        HttpResponse.json({ data: template({ fields: many }) }),
+      ),
+    )
+    open('/surat/keluar/template/t1')
+    await screen.findByRole('textbox', { name: 'Isi templat' })
+    expect(screen.queryByRole('button', { name: 'Tambah isian' })).toBeNull()
+    expect(screen.getByText('Maksimal 20 isian.')).toBeInTheDocument()
+  })
+
+  it('label isian baru yang belum ditambahkan menahan simpan', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    const bodies = capture('post', '/api/v1/letter-templates')
+    open('/surat/keluar/template/baru')
+    await screen.findByRole('textbox', { name: 'Isi templat' })
+    await userEvent.type(screen.getByLabelText(/Nama templat/), 'Undangan')
+    await userEvent.type(screen.getByLabelText(/Kode surat/), 'und')
+    await userEvent.type(screen.getByLabelText('Label isian baru'), 'Tempat')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan templat' }))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Tambah isian')),
+    )
+    expect(screen.getByLabelText('Label isian baru')).toHaveFocus()
+    expect(bodies).toHaveLength(0)
+  })
+})
+
+describe('isian di form surat', () => {
+  const withTemplates = (...ts: unknown[]) =>
+    server.use(http.get('/api/v1/letter-templates', () => HttpResponse.json(list(ts))))
+  const capturePatch = (response = () => HttpResponse.json({ data: letter() })) => {
+    const bodies: Record<string, unknown>[] = []
+    server.use(
+      http.patch('/api/v1/letters-out/lo1', async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>)
+        return response()
+      }),
+    )
+    return bodies
+  }
+  const pick = async (button: string, name: RegExp) => {
+    await userEvent.click(screen.getByRole('button', { name: button }))
+    await userEvent.click(await screen.findByRole('button', { name }))
+  }
+  const save = () => userEvent.click(screen.getByRole('button', { name: 'Simpan draf' }))
+
+  it('templat terpilih memberi satu kontrol per isian dan peta lengkap dikirim', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    let body: Record<string, unknown> = {}
+    server.use(
+      ...candidates(),
+      http.post('/api/v1/letters-out', async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({ data: letter({ id: 'lo9' }) }, { status: 201 })
+      }),
+      http.get('/api/v1/letters-out/lo9', () => HttpResponse.json({ data: letter({ id: 'lo9' }) })),
+    )
+    withTemplates(template({ fields: allTypes }))
+    open('/surat/keluar/baru')
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await pick('Pilih templat', /Undangan/)
+    const acara = await screen.findByLabelText(/^Acara/)
+    expect(acara).toHaveAttribute('type', 'text')
+    expect(acara).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByLabelText(/^Agenda/).tagName).toBe('TEXTAREA')
+    expect(screen.getByLabelText(/^Hari/)).toHaveAttribute('type', 'date')
+    expect(screen.getByLabelText(/^Pukul/)).toHaveAttribute('type', 'time')
+    await userEvent.type(screen.getByLabelText(/Penerima/), 'Bapak Camat')
+    await userEvent.type(acara, 'Rapat')
+    fireEvent.change(screen.getByLabelText(/^Pukul/), { target: { value: '19:30' } })
+    await save()
+    await waitFor(() =>
+      expect(body.field_values).toEqual({ acara: 'Rapat', agenda: '', hari: '', pukul: '19:30' }),
+    )
+  })
+
+  it('surat tersimpan: semua isian tampil walau tidak dirujuk; PATCH mengirim peta lengkap', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(
+      letter({
+        fields: [field('acara', 'Acara'), field('tempat', 'Tempat')],
+        field_values: { acara: 'Rapat', tempat: 'Serambi' },
+      }),
+    )
+    const bodies = capturePatch()
+    open('/surat/keluar/lo1')
+    const acara = await screen.findByLabelText(/^Acara/)
+    expect(acara).toHaveValue('Rapat')
+    expect(screen.getByLabelText(/^Tempat/)).toHaveValue('Serambi')
+    await userEvent.clear(acara)
+    await userEvent.type(acara, 'Kajian')
+    await save()
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0].field_values).toEqual({ acara: 'Kajian', tempat: 'Serambi' })
+  })
+
+  it('ganti templat: nilai berkunci sama bertahan, body_html ikut dikirim', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(
+      letter({
+        template_id: 't0',
+        fields: [field('acara', 'Acara'), field('hari', 'Hari'), field('lama', 'Lama')],
+        field_values: { acara: 'Rapat', hari: 'Senin depan', lama: 'x' },
+      }),
+    )
+    const t2 = template({
+      id: 't2',
+      name: 'Edaran',
+      body_html: '<p>Edaran {{isian.acara}}</p>',
+      fields: [field('acara', 'Nama acara'), field('hari', 'Hari', 'date'), field('baru', 'Baru')],
+    })
+    server.use(
+      http.get('/api/v1/letter-templates/t0', () =>
+        HttpResponse.json({ data: template({ id: 't0', name: 'Lama' }) }),
+      ),
+    )
+    withTemplates(t2)
+    const bodies = capturePatch()
+    open('/surat/keluar/lo1')
+    await screen.findByLabelText(/^Lama/)
+    await pick('Ganti', /Edaran/)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ya, ganti isi' }))
+    expect(await screen.findByLabelText(/^Nama acara/)).toHaveValue('Rapat')
+    expect(screen.getByLabelText(/^Baru/)).toHaveValue('')
+    expect(screen.queryByLabelText(/^Lama/)).toBeNull()
+    await save()
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0].template_id).toBe('t2')
+    expect(String(bodies[0].body_html)).toContain('Edaran {{isian.acara}}')
+    // teks lama tidak sah untuk jenis tanggal: dikosongkan agar server tidak menolak
+    expect(bodies[0].field_values).toEqual({ acara: 'Rapat', hari: '', baru: '' })
+  })
+
+  it('isian baru di templat yang dirujuk isi surat ikut mendapat kontrol', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(
+      letter({
+        template_id: 't1',
+        body_html: '<p>{{isian.tempat}}</p>',
+        fields: [field('acara', 'Acara')],
+      }),
+    )
+    server.use(
+      http.get('/api/v1/letter-templates/t1', () =>
+        HttpResponse.json({
+          data: template({ fields: [field('tempat', 'Tempat'), field('lain', 'Lain')] }),
+        }),
+      ),
+    )
+    open('/surat/keluar/lo1')
+    expect(await screen.findByLabelText(/^Tempat/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Acara/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Lain/)).toBeNull()
+  })
+
+  it('galat server field_values.<kunci> tampil di kontrolnya', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ fields: [field('hari', 'Hari', 'date')], field_values: {} }))
+    capturePatch(() =>
+      HttpResponse.json(
+        {
+          title: 'v',
+          status: 422,
+          code: 'VALIDATION_ERROR',
+          errors: [{ field: 'field_values.hari', message: 'Hari harus berupa tanggal' }],
+        },
+        { status: 422 },
+      ),
+    )
+    open('/surat/keluar/lo1')
+    const input = await screen.findByLabelText(/^Hari/)
+    fireEvent.change(input, { target: { value: '2026-12-25' } })
+    await save()
+    expect(await screen.findByText('Hari harus berupa tanggal')).toBeInTheDocument()
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+  })
+})
+
+describe('"Ajukan review" menunjukkan isian yang salah', () => {
+  const ask = () => userEvent.click(screen.getByRole('button', { name: 'Ajukan review' }))
+  const warned = () =>
+    waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Lengkapi isian')),
+    )
+
+  it('hanya tanpa penandatangan: toast dan fokus ke bagian penandatangan', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ signer_ids: [] }))
+    open('/surat/keluar/lo1')
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await ask()
+    await warned()
+    expect(screen.getByRole('region', { name: 'Penandatangan' })).toHaveFocus()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('Penerima kosong dan tanpa penandatangan: fokus ke Penerima', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ signer_ids: [], recipient: '' }))
+    open('/surat/keluar/lo1')
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await ask()
+    await warned()
+    expect(screen.getByLabelText(/Penerima/)).toHaveFocus()
+    expect(screen.getByText('Pilih minimal satu penandatangan')).toBeInTheDocument()
+  })
+
+  it('isian wajib kosong: pesan di kontrol dan fokus, tanpa dialog', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ signer_ids: [], fields: [field('acara', 'Acara', 'text', true)] }))
+    open('/surat/keluar/lo1')
+    const acara = await screen.findByLabelText(/^Acara/)
+    await ask()
+    await warned()
+    expect(screen.getByText('Acara wajib diisi')).toBeInTheDocument()
+    expect(acara).toHaveFocus()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('pesan "wajib diisi" hilang begitu isiannya diisi', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ recipient: '', fields: [field('acara', 'Acara', 'text', true)] }))
+    open('/surat/keluar/lo1')
+    const acara = await screen.findByLabelText(/^Acara/)
+    await ask()
+    await warned()
+    expect(screen.getByText('Acara wajib diisi')).toBeInTheDocument()
+    await userEvent.type(acara, ' ')
+    expect(screen.getByText('Acara wajib diisi')).toBeInTheDocument()
+    await userEvent.type(acara, 'Rapat')
+    expect(screen.queryByText('Acara wajib diisi')).toBeNull()
+    expect(screen.getByText('Penerima wajib diisi')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText(/Penerima/), 'Bapak Camat')
+    await waitFor(() => expect(screen.queryByText('Penerima wajib diisi')).toBeNull())
+  })
+})
+
+describe('isian di tampilan baca', () => {
+  it('menampilkan label dan nilai tiap isian di atas isi surat', async () => {
+    mockMedia(false)
+    mockMe('ketua')
+    mockOne(
+      letter({
+        status: 'review',
+        body_html: '<p>{{isian.acara}}</p>',
+        fields: [
+          field('acara', 'Acara'),
+          field('agenda', 'Agenda', 'long_text'),
+          field('hari', 'Hari', 'date'),
+          field('pukul', 'Pukul', 'time'),
+          field('tempat', 'Tempat'),
+        ],
+        field_values: {
+          acara: 'Rapat Pengurus',
+          agenda: 'Laporan kas\nRencana kajian',
+          hari: '2026-12-25',
+          pukul: '19:30',
+        },
+      }),
+    )
+    open('/surat/keluar/lo1')
+    const region = await screen.findByRole('region', { name: 'Isian surat' })
+    const value = (label: string) => within(region).getByText(label).nextElementSibling
+    expect(value('Acara')).toHaveTextContent('Rapat Pengurus')
+    expect(value('Agenda')?.textContent).toBe('Laporan kas\nRencana kajian')
+    expect(value('Agenda')).toHaveClass('whitespace-pre-wrap')
+    expect(value('Hari')).toHaveTextContent('Jumat, 25 Desember 2026')
+    expect(value('Pukul')).toHaveTextContent('19.30')
+    expect(value('Tempat')).toHaveTextContent('belum diisi')
+    const body = screen.getByRole('region', { name: 'Isi surat' })
+    expect(region.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('tanpa isian tidak merender apa pun', async () => {
+    mockMedia(false)
+    mockMe('ketua')
+    mockOne(letter({ status: 'review' }))
+    open('/surat/keluar/lo1')
+    await screen.findByRole('region', { name: 'Isi surat' })
+    expect(screen.queryByRole('region', { name: 'Isian surat' })).toBeNull()
+  })
+})
+
+describe('galat yang masih benar tidak hilang saat mengetik', () => {
+  const ask = () => userEvent.click(screen.getByRole('button', { name: 'Ajukan review' }))
+  const typeBody = async () => {
+    await userEvent.click(screen.getByRole('textbox', { name: 'Isi surat' }))
+    await userEvent.keyboard('tambahan')
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Isi surat' })).toHaveTextContent('tambahan'),
+    )
+  }
+
+  it('"Placeholder tidak dikenal" tetap tampil selama placeholdernya masih ada', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ body_html: '<p>{{salah}}</p>' }))
+    open('/surat/keluar/lo1')
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await ask()
+    expect(await screen.findByText('Placeholder tidak dikenal: {{salah}}')).toBeInTheDocument()
+    await typeBody()
+    expect(screen.getByText('Placeholder tidak dikenal: {{salah}}')).toBeInTheDocument()
+  })
+
+  it('galat server pada isian dan isi surat tetap tampil', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ fields: [field('acara', 'Acara')], field_values: { acara: 'Rapat' } }))
+    server.use(
+      http.post('/api/v1/letters-out/lo1/submit', () =>
+        HttpResponse.json(
+          {
+            title: 'v',
+            status: 422,
+            code: 'VALIDATION_ERROR',
+            errors: [
+              { field: 'field_values.acara', message: 'Acara ditolak server' },
+              { field: 'body_html', message: 'Isi ditolak server' },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+    open('/surat/keluar/lo1')
+    const acara = await screen.findByLabelText(/^Acara/)
+    await ask()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ya, ajukan' }))
+    expect(await screen.findByText('Acara ditolak server')).toBeInTheDocument()
+    await userEvent.type(acara, ' akbar')
+    await typeBody()
+    expect(screen.getByText('Acara ditolak server')).toBeInTheDocument()
+    expect(screen.getByText('Isi ditolak server')).toBeInTheDocument()
   })
 })

@@ -8,6 +8,7 @@ RUN npm install -g pnpm@9.15.0
 WORKDIR /src
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/web/package.json apps/web/
+COPY apps/landing/package.json apps/landing/
 RUN pnpm install --frozen-lockfile
 COPY apps/web apps/web
 COPY packages/openapi packages/openapi

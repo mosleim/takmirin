@@ -23,6 +23,7 @@ type Client struct {
 	cookies map[string]*http.Cookie
 	IP      string      // RemoteAddr (default 192.0.2.1)
 	Header  http.Header // header tambahan pada setiap request (mis. X-Forwarded-For)
+	Host    string      // header Host; kosong = bawaan httptest (example.com)
 }
 
 // NewClient klien tanpa sesi.
@@ -73,6 +74,9 @@ func (c *Client) send(req *http.Request) *Response {
 	}
 	for k, v := range c.Header {
 		req.Header[k] = v
+	}
+	if c.Host != "" {
+		req.Host = c.Host
 	}
 	req.RemoteAddr = c.IP + ":1234"
 	rec := httptest.NewRecorder()

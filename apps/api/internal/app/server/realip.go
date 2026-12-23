@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// realIP menggantikan middleware.RealIP: X-Real-IP / X-Forwarded-For hanya dipercaya bila peer langsung
+// realIP menggantikan middleware.RealIP: X-Forwarded-For / X-Real-IP hanya dipercaya bila peer langsung
 // (RemoteAddr) termasuk trusted proxy. Tanpa konfigurasi, RemoteAddr dipakai apa adanya (anti-spoofing
 // untuk rate limit login dan IP audit).
 func realIP(trusted string) func(http.Handler) http.Handler {
@@ -48,14 +48,18 @@ func realIP(trusted string) func(http.Handler) http.Handler {
 	}
 }
 
-// clientFromHeaders: X-Real-IP bila ada; selain itu entri X-Forwarded-For paling kanan yang bukan proxy tepercaya.
+// clientFromHeaders: entri X-Forwarded-For paling kanan yang bukan proxy tepercaya. X-Real-IP hanya dipakai
+// bila X-Forwarded-For tidak ada sama sekali: proxy lazim meneruskan X-Real-IP kiriman klien apa adanya.
+// "" = tidak ada alamat yang bisa dipercaya (pakai alamat peer).
 func clientFromHeaders(r *http.Request, isTrusted func(netip.Addr) bool) string {
-	if v := strings.TrimSpace(r.Header.Get("X-Real-IP")); v != "" {
-		if a, err := netip.ParseAddr(v); err == nil {
+	xff := r.Header.Values("X-Forwarded-For")
+	if len(xff) == 0 {
+		if a, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("X-Real-IP"))); err == nil {
 			return a.String()
 		}
+		return ""
 	}
-	parts := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	parts := strings.Split(strings.Join(xff, ","), ",")
 	for i := len(parts) - 1; i >= 0; i-- {
 		a, err := netip.ParseAddr(strings.TrimSpace(parts[i]))
 		if err != nil {

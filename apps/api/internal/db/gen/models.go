@@ -125,6 +125,7 @@ type LetterTemplate struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	DeletedAt      *time.Time
+	Fields         []byte
 }
 
 type LettersIn struct {
@@ -171,6 +172,8 @@ type LettersOut struct {
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	DeletedAt       *time.Time
+	Fields          []byte
+	FieldValues     []byte
 }
 
 type MasjidCashTransaction struct {
@@ -364,6 +367,18 @@ type OrganizationSetting struct {
 	UpdatedAt          time.Time
 }
 
+type PasswordResetToken struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	UserID    uuid.UUID
+	Email     string
+	TokenHash string
+	ExpiresAt time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt *time.Time
+}
+
 type Period struct {
 	ID        uuid.UUID
 	OrgID     uuid.UUID
@@ -446,6 +461,22 @@ type RefreshToken struct {
 	UserAgent  string
 	Ip         *netip.Addr
 	CreatedAt  time.Time
+}
+
+type SignupRequest struct {
+	ID           uuid.UUID
+	OrgID        *uuid.UUID
+	OrgName      string
+	OrgKind      string
+	Slug         string
+	FullName     string
+	Email        string
+	PasswordHash string
+	TokenHash    string
+	ExpiresAt    time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	DeletedAt    *time.Time
 }
 
 type User struct {

@@ -57,6 +57,11 @@ func (r repository) setPassword(ctx context.Context, orgID, id uuid.UUID, hash s
 	return r.q.SetUserPassword(ctx, db.SetUserPasswordParams{OrgID: orgID, ID: id, PasswordHash: hash})
 }
 
+// retireResets mematikan tautan lupa sandi yang masih beredar.
+func (r repository) retireResets(ctx context.Context, orgID, userID uuid.UUID) error {
+	return r.q.RetirePasswordResets(ctx, db.RetirePasswordResetsParams{OrgID: orgID, UserID: userID})
+}
+
 // meData mengambil org (+logo) dan modul aktif untuk Me.
 func (r repository) meData(ctx context.Context, orgID uuid.UUID) (db.GetOrganizationRow, []string, error) {
 	org, err := r.q.GetOrganization(ctx, orgID)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -19,10 +20,13 @@ import (
 	"github.com/takmirin/api/internal/app"
 	"github.com/takmirin/api/internal/app/server"
 	"github.com/takmirin/api/internal/config"
+	db "github.com/takmirin/api/internal/db/gen"
 	"github.com/takmirin/api/internal/modules/donors"
 	"github.com/takmirin/api/internal/modules/schedule"
+	"github.com/takmirin/api/internal/modules/signup"
 	"github.com/takmirin/api/internal/platform/bootstrap"
 	"github.com/takmirin/api/internal/platform/migrate"
+	"github.com/takmirin/api/internal/platform/orgadmin"
 	"github.com/takmirin/api/internal/platform/push"
 	"github.com/takmirin/api/internal/platform/webui"
 	"github.com/takmirin/api/internal/platform/worker"
@@ -33,7 +37,8 @@ import (
 var version = "dev"
 
 // Subcommand: (kosong)/serve = jalankan server; migrate = terapkan migrasi; bootstrap = buat org + super_admin
-// pertama (hanya bila belum ada pengguna); healthcheck = untuk HEALTHCHECK Docker.
+// pertama (hanya bila belum ada pengguna); healthcheck = untuk HEALTHCHECK Docker; org list / org disable <slug> =
+// tindakan pengelola atas organisasi (hanya butuh DATABASE_URL).
 func main() {
 	log := zerolog.New(os.Stdout).With().Timestamp().Logger()
 	cmd := "serve"
@@ -50,8 +55,10 @@ func main() {
 		err = runBootstrap(log)
 	case "healthcheck":
 		err = runHealthcheck()
+	case "org":
+		err = runOrg(os.Args[2:], os.Stdout)
 	default:
-		err = fmt.Errorf("subcommand tidak dikenal %q (serve|migrate|bootstrap|healthcheck)", cmd)
+		err = fmt.Errorf("subcommand tidak dikenal %q (serve|migrate|bootstrap|healthcheck|org)", cmd)
 	}
 	if err != nil {
 		log.Fatal().Err(err).Str("cmd", cmd).Msg("berhenti dengan error")
@@ -107,6 +114,36 @@ func runBootstrap(log zerolog.Logger) error {
 	return nil
 }
 
+func runOrg(args []string, out io.Writer) error {
+	const usage = "pakai: server org list | server org disable <slug>"
+	list := len(args) == 1 && args[0] == "list"
+	if !list && (len(args) != 2 || args[0] != "disable") {
+		return errors.New(usage)
+	}
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		return errors.New("DATABASE_URL wajib diisi")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if !list {
+		if err := orgadmin.Disable(ctx, pool, args[1]); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(out, "organisasi %q dinonaktifkan\n", args[1])
+		return err
+	}
+	orgs, err := orgadmin.List(ctx, db.New(pool))
+	if err != nil {
+		return err
+	}
+	return orgadmin.WriteTable(out, orgs)
+}
+
 func runHealthcheck() error {
 	addr := os.Getenv("HTTP_ADDR")
 	if addr == "" {
@@ -134,6 +171,9 @@ func run(log zerolog.Logger) error {
 		return err
 	}
 	cfg.Version = version
+	for _, w := range cfg.Warnings() {
+		log.Warn().Msg(w)
+	}
 
 	doc, err := spec.Load()
 	if err != nil {
@@ -160,6 +200,9 @@ func run(log zerolog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if d.Mail != nil {
+		defer d.Mail.Close()
+	}
 	handler, err := server.NewRouter(d)
 	if err != nil {
 		return err
@@ -179,6 +222,9 @@ func run(log zerolog.Logger) error {
 		runner := worker.New(pool, log)
 		runner.Register(schedule.H1Job(d))
 		runner.Register(donors.PlansJob(d))
+		if cfg.SignupEnabled() {
+			runner.Register(signup.CleanupJob(d))
+		}
 		go runner.Start(ctx)
 	}
 

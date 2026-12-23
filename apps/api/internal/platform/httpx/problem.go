@@ -26,6 +26,7 @@ const (
 	CodeFileTooLarge     = "FILE_TOO_LARGE"
 	CodeUnsupportedMedia = "UNSUPPORTED_MEDIA"
 	CodeRateLimited      = "RATE_LIMITED"
+	CodeOrgNotFound      = "ORG_NOT_FOUND"
 )
 
 var logger = zerolog.New(os.Stderr).With().Timestamp().Logger()
@@ -112,6 +113,11 @@ func InvalidState(detail string) *AppError {
 // ModuleDisabled membuat error 404 MODULE_DISABLED.
 func ModuleDisabled(key string) *AppError {
 	return NewAppError(http.StatusNotFound, CodeModuleDisabled, "Module disabled", "Modul "+key+" tidak aktif")
+}
+
+// OrgNotFound membuat error 404 ORG_NOT_FOUND (host tanpa organisasi aktif).
+func OrgNotFound() *AppError {
+	return NewAppError(http.StatusNotFound, CodeOrgNotFound, "Organization not found", "Organisasi tidak ditemukan")
 }
 
 // RateLimited membuat error 429.

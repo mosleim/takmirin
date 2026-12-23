@@ -16,7 +16,7 @@ const approveLetterOut = `-- name: ApproveLetterOut :one
 UPDATE letters_out SET status = 'signing', number_seq = $1, number_text = $2,
   number_scope_key = $3, number_period_key = $4, document_id = $5, approved_at = now()
 WHERE org_id = $6 AND id = $7 AND status = 'review' AND deleted_at IS NULL
-RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at
+RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values
 `
 
 type ApproveLetterOutParams struct {
@@ -66,6 +66,8 @@ func (q *Queries) ApproveLetterOut(ctx context.Context, arg ApproveLetterOutPara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
 	)
 	return i, err
 }
@@ -123,7 +125,7 @@ func (q *Queries) CountLettersOut(ctx context.Context, arg CountLettersOutParams
 }
 
 const getLetterOut = `-- name: GetLetterOut :one
-SELECT id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at FROM letters_out WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL
+SELECT id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values FROM letters_out WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
 type GetLetterOutParams struct {
@@ -160,12 +162,14 @@ func (q *Queries) GetLetterOut(ctx context.Context, arg GetLetterOutParams) (Let
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
 	)
 	return i, err
 }
 
 const getLetterTemplate = `-- name: GetLetterTemplate :one
-SELECT id, org_id, name, code, subject_default, body_html, is_active, created_at, updated_at, deleted_at FROM letter_templates WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL
+SELECT id, org_id, name, code, subject_default, body_html, is_active, created_at, updated_at, deleted_at, fields FROM letter_templates WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
 type GetLetterTemplateParams struct {
@@ -187,26 +191,29 @@ func (q *Queries) GetLetterTemplate(ctx context.Context, arg GetLetterTemplatePa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
 	)
 	return i, err
 }
 
 const insertLetterOut = `-- name: InsertLetterOut :one
-INSERT INTO letters_out (org_id, template_id, code, recipient, subject, body_html, letter_date, signer_ids, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at
+INSERT INTO letters_out (org_id, template_id, code, recipient, subject, body_html, letter_date, signer_ids, created_by, fields, field_values)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values
 `
 
 type InsertLetterOutParams struct {
-	OrgID      uuid.UUID
-	TemplateID *uuid.UUID
-	Code       string
-	Recipient  string
-	Subject    string
-	BodyHtml   string
-	LetterDate pgtype.Date
-	SignerIds  []uuid.UUID
-	CreatedBy  *uuid.UUID
+	OrgID       uuid.UUID
+	TemplateID  *uuid.UUID
+	Code        string
+	Recipient   string
+	Subject     string
+	BodyHtml    string
+	LetterDate  pgtype.Date
+	SignerIds   []uuid.UUID
+	CreatedBy   *uuid.UUID
+	Fields      []byte
+	FieldValues []byte
 }
 
 func (q *Queries) InsertLetterOut(ctx context.Context, arg InsertLetterOutParams) (LettersOut, error) {
@@ -220,6 +227,8 @@ func (q *Queries) InsertLetterOut(ctx context.Context, arg InsertLetterOutParams
 		arg.LetterDate,
 		arg.SignerIds,
 		arg.CreatedBy,
+		arg.Fields,
+		arg.FieldValues,
 	)
 	var i LettersOut
 	err := row.Scan(
@@ -248,14 +257,16 @@ func (q *Queries) InsertLetterOut(ctx context.Context, arg InsertLetterOutParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
 	)
 	return i, err
 }
 
 const insertLetterTemplate = `-- name: InsertLetterTemplate :one
-INSERT INTO letter_templates (org_id, name, code, subject_default, body_html, is_active)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, org_id, name, code, subject_default, body_html, is_active, created_at, updated_at, deleted_at
+INSERT INTO letter_templates (org_id, name, code, subject_default, body_html, is_active, fields)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, org_id, name, code, subject_default, body_html, is_active, created_at, updated_at, deleted_at, fields
 `
 
 type InsertLetterTemplateParams struct {
@@ -265,6 +276,7 @@ type InsertLetterTemplateParams struct {
 	SubjectDefault string
 	BodyHtml       string
 	IsActive       bool
+	Fields         []byte
 }
 
 func (q *Queries) InsertLetterTemplate(ctx context.Context, arg InsertLetterTemplateParams) (LetterTemplate, error) {
@@ -275,6 +287,7 @@ func (q *Queries) InsertLetterTemplate(ctx context.Context, arg InsertLetterTemp
 		arg.SubjectDefault,
 		arg.BodyHtml,
 		arg.IsActive,
+		arg.Fields,
 	)
 	var i LetterTemplate
 	err := row.Scan(
@@ -288,12 +301,55 @@ func (q *Queries) InsertLetterTemplate(ctx context.Context, arg InsertLetterTemp
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
 	)
 	return i, err
 }
 
+const listActivePeriodOfficers = `-- name: ListActivePeriodOfficers :many
+SELECT p.title, COALESCE(m.full_name, pa.holder_name, '')::text AS name
+FROM position_assignments pa
+JOIN positions p ON p.id = pa.position_id AND p.org_id = pa.org_id AND p.deleted_at IS NULL
+JOIN periods pe ON pe.id = p.period_id AND pe.org_id = p.org_id AND pe.is_active AND pe.deleted_at IS NULL
+LEFT JOIN members m ON m.id = pa.member_id AND m.org_id = pa.org_id AND m.deleted_at IS NULL
+WHERE pa.org_id = $1 AND pa.deleted_at IS NULL AND (pa.member_id IS NULL OR m.id IS NOT NULL)
+  AND pa.start_date <= $2::date AND (pa.end_date IS NULL OR pa.end_date >= $2::date)
+ORDER BY p.sort_order, p.title, p.id, pa.sort_order, pa.start_date, pa.id
+`
+
+type ListActivePeriodOfficersParams struct {
+	OrgID uuid.UUID
+	Today pgtype.Date
+}
+
+type ListActivePeriodOfficersRow struct {
+	Title string
+	Name  string
+}
+
+// Pemegang jabatan periode aktif untuk {{nama:Jabatan}}; baris pertama per jabatan yang dipakai.
+func (q *Queries) ListActivePeriodOfficers(ctx context.Context, arg ListActivePeriodOfficersParams) ([]ListActivePeriodOfficersRow, error) {
+	rows, err := q.db.Query(ctx, listActivePeriodOfficers, arg.OrgID, arg.Today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActivePeriodOfficersRow{}
+	for rows.Next() {
+		var i ListActivePeriodOfficersRow
+		if err := rows.Scan(&i.Title, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLetterTemplates = `-- name: ListLetterTemplates :many
-SELECT id, org_id, name, code, subject_default, body_html, is_active, created_at, updated_at, deleted_at FROM letter_templates
+SELECT id, org_id, name, code, subject_default, body_html, is_active, created_at, updated_at, deleted_at, fields FROM letter_templates
 WHERE org_id = $1 AND deleted_at IS NULL
   AND ($2::text IS NULL OR name ILIKE '%' || $2 || '%' OR code ILIKE '%' || $2 || '%')
 ORDER BY
@@ -338,6 +394,7 @@ func (q *Queries) ListLetterTemplates(ctx context.Context, arg ListLetterTemplat
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.Fields,
 		); err != nil {
 			return nil, err
 		}
@@ -350,7 +407,7 @@ func (q *Queries) ListLetterTemplates(ctx context.Context, arg ListLetterTemplat
 }
 
 const listLettersOut = `-- name: ListLettersOut :many
-SELECT id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at FROM letters_out
+SELECT id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values FROM letters_out
 WHERE org_id = $1 AND deleted_at IS NULL
   AND ($2::text IS NULL OR status = $2)
   AND ($3::text IS NULL OR code = $3)
@@ -421,6 +478,8 @@ func (q *Queries) ListLettersOut(ctx context.Context, arg ListLettersOutParams) 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.Fields,
+			&i.FieldValues,
 		); err != nil {
 			return nil, err
 		}
@@ -433,7 +492,7 @@ func (q *Queries) ListLettersOut(ctx context.Context, arg ListLettersOutParams) 
 }
 
 const lockLetterOut = `-- name: LockLetterOut :one
-SELECT id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at FROM letters_out WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE
+SELECT id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values FROM letters_out WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE
 `
 
 type LockLetterOutParams struct {
@@ -470,12 +529,14 @@ func (q *Queries) LockLetterOut(ctx context.Context, arg LockLetterOutParams) (L
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
 	)
 	return i, err
 }
 
 const lockLetterOutByDocument = `-- name: LockLetterOutByDocument :one
-SELECT id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at FROM letters_out WHERE org_id = $1 AND document_id = $2 AND deleted_at IS NULL FOR UPDATE
+SELECT id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values FROM letters_out WHERE org_id = $1 AND document_id = $2 AND deleted_at IS NULL FOR UPDATE
 `
 
 type LockLetterOutByDocumentParams struct {
@@ -512,6 +573,36 @@ func (q *Queries) LockLetterOutByDocument(ctx context.Context, arg LockLetterOut
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
+	)
+	return i, err
+}
+
+const lockLetterTemplate = `-- name: LockLetterTemplate :one
+SELECT id, org_id, name, code, subject_default, body_html, is_active, created_at, updated_at, deleted_at, fields FROM letter_templates WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE
+`
+
+type LockLetterTemplateParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+func (q *Queries) LockLetterTemplate(ctx context.Context, arg LockLetterTemplateParams) (LetterTemplate, error) {
+	row := q.db.QueryRow(ctx, lockLetterTemplate, arg.OrgID, arg.ID)
+	var i LetterTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.Name,
+		&i.Code,
+		&i.SubjectDefault,
+		&i.BodyHtml,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.Fields,
 	)
 	return i, err
 }
@@ -519,7 +610,7 @@ func (q *Queries) LockLetterOutByDocument(ctx context.Context, arg LockLetterOut
 const publishLetterOut = `-- name: PublishLetterOut :one
 UPDATE letters_out SET status = 'published', published_at = now()
 WHERE org_id = $1 AND id = $2 AND status = 'signing'
-RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at
+RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values
 `
 
 type PublishLetterOutParams struct {
@@ -556,6 +647,8 @@ func (q *Queries) PublishLetterOut(ctx context.Context, arg PublishLetterOutPara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
 	)
 	return i, err
 }
@@ -563,7 +656,7 @@ func (q *Queries) PublishLetterOut(ctx context.Context, arg PublishLetterOutPara
 const rejectLetterOut = `-- name: RejectLetterOut :one
 UPDATE letters_out SET status = 'draft', review_note = $1
 WHERE org_id = $2 AND id = $3 AND status = 'review' AND deleted_at IS NULL
-RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at
+RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values
 `
 
 type RejectLetterOutParams struct {
@@ -601,6 +694,8 @@ func (q *Queries) RejectLetterOut(ctx context.Context, arg RejectLetterOutParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
 	)
 	return i, err
 }
@@ -642,7 +737,7 @@ func (q *Queries) SoftDeleteLetterTemplate(ctx context.Context, arg SoftDeleteLe
 const submitLetterOut = `-- name: SubmitLetterOut :one
 UPDATE letters_out SET status = 'review', submitted_at = now(), review_note = NULL
 WHERE org_id = $1 AND id = $2 AND status = 'draft' AND deleted_at IS NULL
-RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at
+RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values
 `
 
 type SubmitLetterOutParams struct {
@@ -679,6 +774,8 @@ func (q *Queries) SubmitLetterOut(ctx context.Context, arg SubmitLetterOutParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
 	)
 	return i, err
 }
@@ -691,9 +788,11 @@ UPDATE letters_out SET
   subject     = COALESCE($5, subject),
   body_html   = COALESCE($6, body_html),
   letter_date = COALESCE($7, letter_date),
-  signer_ids  = COALESCE($8::uuid[], signer_ids)
-WHERE org_id = $9 AND id = $10 AND status = 'draft' AND deleted_at IS NULL
-RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at
+  signer_ids  = COALESCE($8::uuid[], signer_ids),
+  fields      = COALESCE($9::jsonb, fields),
+  field_values = COALESCE($10::jsonb, field_values)
+WHERE org_id = $11 AND id = $12 AND status = 'draft' AND deleted_at IS NULL
+RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values
 `
 
 type UpdateLetterOutDraftParams struct {
@@ -705,6 +804,8 @@ type UpdateLetterOutDraftParams struct {
 	BodyHtml    *string
 	LetterDate  pgtype.Date
 	SignerIds   []uuid.UUID
+	Fields      []byte
+	FieldValues []byte
 	OrgID       uuid.UUID
 	ID          uuid.UUID
 }
@@ -719,6 +820,8 @@ func (q *Queries) UpdateLetterOutDraft(ctx context.Context, arg UpdateLetterOutD
 		arg.BodyHtml,
 		arg.LetterDate,
 		arg.SignerIds,
+		arg.Fields,
+		arg.FieldValues,
 		arg.OrgID,
 		arg.ID,
 	)
@@ -749,6 +852,8 @@ func (q *Queries) UpdateLetterOutDraft(ctx context.Context, arg UpdateLetterOutD
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
 	)
 	return i, err
 }
@@ -759,9 +864,10 @@ UPDATE letter_templates SET
   code            = COALESCE($2, code),
   subject_default = COALESCE($3, subject_default),
   body_html       = COALESCE($4, body_html),
-  is_active       = COALESCE($5, is_active)
-WHERE org_id = $6 AND id = $7 AND deleted_at IS NULL
-RETURNING id, org_id, name, code, subject_default, body_html, is_active, created_at, updated_at, deleted_at
+  is_active       = COALESCE($5, is_active),
+  fields          = COALESCE($6::jsonb, fields)
+WHERE org_id = $7 AND id = $8 AND deleted_at IS NULL
+RETURNING id, org_id, name, code, subject_default, body_html, is_active, created_at, updated_at, deleted_at, fields
 `
 
 type UpdateLetterTemplateParams struct {
@@ -770,6 +876,7 @@ type UpdateLetterTemplateParams struct {
 	SubjectDefault *string
 	BodyHtml       *string
 	IsActive       *bool
+	Fields         []byte
 	OrgID          uuid.UUID
 	ID             uuid.UUID
 }
@@ -781,6 +888,7 @@ func (q *Queries) UpdateLetterTemplate(ctx context.Context, arg UpdateLetterTemp
 		arg.SubjectDefault,
 		arg.BodyHtml,
 		arg.IsActive,
+		arg.Fields,
 		arg.OrgID,
 		arg.ID,
 	)
@@ -796,6 +904,7 @@ func (q *Queries) UpdateLetterTemplate(ctx context.Context, arg UpdateLetterTemp
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
 	)
 	return i, err
 }
@@ -803,7 +912,7 @@ func (q *Queries) UpdateLetterTemplate(ctx context.Context, arg UpdateLetterTemp
 const voidLetterOut = `-- name: VoidLetterOut :one
 UPDATE letters_out SET status = 'void', void_reason = $1, voided_at = now()
 WHERE org_id = $2 AND id = $3 AND status = 'signing' AND deleted_at IS NULL
-RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at
+RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values
 `
 
 type VoidLetterOutParams struct {
@@ -841,6 +950,8 @@ func (q *Queries) VoidLetterOut(ctx context.Context, arg VoidLetterOutParams) (L
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
 	)
 	return i, err
 }
@@ -848,7 +959,7 @@ func (q *Queries) VoidLetterOut(ctx context.Context, arg VoidLetterOutParams) (L
 const voidLetterOutByDecline = `-- name: VoidLetterOutByDecline :one
 UPDATE letters_out SET status = 'void', void_reason = $1, voided_at = now()
 WHERE org_id = $2 AND id = $3 AND status = 'signing'
-RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at
+RETURNING id, org_id, template_id, code, recipient, subject, body_html, letter_date, status, review_note, signer_ids, number_seq, number_text, number_scope_key, number_period_key, document_id, created_by, submitted_at, approved_at, published_at, voided_at, void_reason, created_at, updated_at, deleted_at, fields, field_values
 `
 
 type VoidLetterOutByDeclineParams struct {
@@ -886,6 +997,8 @@ func (q *Queries) VoidLetterOutByDecline(ctx context.Context, arg VoidLetterOutB
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Fields,
+		&i.FieldValues,
 	)
 	return i, err
 }

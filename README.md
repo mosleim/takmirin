@@ -50,7 +50,7 @@ Halaman publik: `/p/al-hikmah` (jadwal, kajian, struktur, laporan kas `/p/al-hik
 ```
 apps/api            Go (cmd/server, cmd/seed, internal/modules/<tag>, internal/platform/*)
 apps/web            React + Vite PWA (src/routes/<fitur>, src/hooks, src/lib/api-generated)
-packages/openapi    openapi.yaml - satu-satunya kontrak API (153 operasi)
+packages/openapi    openapi.yaml - satu-satunya kontrak API (160 operasi)
 packages/db         migrations/, queries/ (sqlc), sqlc.yaml
 e2e                 Playwright (tests/, support/, fixtures/)
 Dockerfile          image tunggal (API + web + Chromium); docker-compose.prod.yml = app + Postgres
@@ -88,7 +88,7 @@ unset BOOTSTRAP_ADMIN_PASSWORD
 ```
 Buka `http://localhost:8080` (port: `APP_PORT`; tanpa HTTPS, cookie `Secure` hanya diterima browser untuk `localhost` - untuk uji lewat alamat lain tanpa HTTPS set `COOKIE_SECURE=false` sementara, jangan di produksi) dan masuk dengan email/sandi tadi; segera ganti sandi di menu profil dan buat pengguna lain lewat menu Pengguna. Tanpa `AUTO_MIGRATE=true`, jalankan migrasi manual: `docker compose -f docker-compose.prod.yml run --rm app migrate`.
 
-Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `bootstrap`, `healthcheck`. Biner dan akun demo/seed **tidak** ada di image.
+Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `bootstrap`, `healthcheck`, `org list`, `org disable <slug>`. Biner dan akun demo/seed **tidak** ada di image.
 
 ### Variabel lingkungan
 | Variabel | Wajib | Keterangan |
@@ -99,13 +99,20 @@ Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `boot
 | `COOKIE_SECURE` | ya (`true`) | wajib `true` di belakang HTTPS |
 | `PUBLIC_BASE_URL` | ya | URL publik `https://...` |
 | `DEFAULT_ORG_SLUG` | disarankan | slug organisasi untuk login, situs publik `/p/<slug>`, dan beranda `/` tanpa sesi (default `organisasi`) |
-| `TRUSTED_PROXY` | bila di belakang proxy | IP/CIDR reverse proxy yang dipercaya untuk `X-Forwarded-For` |
+| `BASE_DOMAIN` | opsional | kosong = satu domain; diisi = tiap organisasi di `<slug>.<BASE_DOMAIN>` (lihat di bawah) |
+| `TRUSTED_PROXY` | bila di belakang proxy | IP/CIDR reverse proxy yang dipercaya untuk `X-Forwarded-For`; proxy **wajib menyetel atau menambahkan** header itu |
+| `RESEND_API_KEY` / `MAIL_FROM` | opsional | email keluar ("Lupa sandi"); isi keduanya, salah satu saja = email mati |
+| `SIGNUP_ORIGIN` | opsional | pendaftaran organisasi mandiri (butuh `BASE_DOMAIN` dan email); lihat juga `RESERVED_SLUGS`, `SIGNUP_DAILY_LIMIT` |
+| `TURNSTILE_SECRET_KEY` | bila pendaftaran dibuka ke publik | penahan pendaftaran otomatis |
 | `AUTO_MIGRATE` | opsional | `true` = migrasi saat start |
 | `WORKER_ENABLED` | opsional | `false` mematikan pekerja latar (pengingat, donasi rutin) |
 | `POSTGRES_USER/PASSWORD/DB` | compose | untuk kontainer Postgres bawaan compose |
 | `BOOTSTRAP_ORG_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | saat `bootstrap` | opsional: `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ORG_KIND=umum\|masjid` |
 
 Daftar lengkap, VAPID, backup, dan catatan keamanan: [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
+
+### Banyak organisasi per subdomain (opsional)
+Isi `BASE_DOMAIN=example.org` agar tiap organisasi dilayani di `<slug>.example.org`. Perlu DNS dan sertifikat wildcard, aturan proxy/tunnel nama khusus di atas wildcard, dan proxy yang **meneruskan header `Host` asli**. Pada instalasi yang sudah berisi data, slug organisasi harus sama dengan subdomainnya **sebelum** `BASE_DOMAIN` diisi. Organisasi dikelola dengan `server org list` / `server org disable <slug>`. Rinciannya di [`docs/OPERATIONS.md`](docs/OPERATIONS.md) bagian "Mode banyak domain".
 
 ### Upgrade dan rollback
 ```bash
@@ -115,7 +122,7 @@ docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compo
 **Cadangkan database sebelum upgrade** (lihat OPERATIONS). Migrasi hanya maju: rollback = pasang kembali tag lama **dan** pulihkan cadangan DB sebelum upgrade (image lama tidak selalu cocok dengan skema yang lebih baru). Tag tersedia: `X.Y.Z` (disarankan), `X.Y`, `X`, `latest` (rilis stabil terbaru); pra-rilis (`X.Y.Z-rc.1`) hanya bertag penuh.
 
 ### Reverse proxy / TLS
-Contoh Caddy: `takmirin.example.org { reverse_proxy 127.0.0.1:8080 }`. Isi `TRUSTED_PROXY` dengan alamat proxy dan `COOKIE_SECURE=true`. Jangan menimpa header cache `sw.js`/`index.html` (service worker tidak akan memperbarui diri).
+Contoh Caddy: `takmirin.example.org { reverse_proxy 127.0.0.1:8080 }`. Isi `TRUSTED_PROXY` dengan alamat proxy dan `COOKIE_SECURE=true`. Proxy wajib menyetel atau menambahkan `X-Forwarded-For` (Caddy sudah; nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), kalau tidak batas laju per IP tidak bekerja benar. Jangan menimpa header cache `sw.js`/`index.html` (service worker tidak akan memperbarui diri).
 
 ### Catatan iOS push
 Web Push di iOS hanya bekerja setelah aplikasi dipasang ke Layar Utama (iOS >= 16.4) dan butuh HTTPS.
@@ -148,4 +155,4 @@ Ringkas untuk self-hosting: Anda boleh memakai dan memodifikasi Takmirin untuk o
 > **EN:** Licensed under the GNU AGPL v3.0 only (`AGPL-3.0-only`); see [`LICENSE`](LICENSE).
 
 ## Status proyek
-Semua tugas `01`-`14` selesai (`make tasks`). Ringkasan: 153 operasi OpenAPI berimplementasi penuh (tanpa stub), 18 modul backend (satu per tag OpenAPI), 14 fitur web, PWA dengan prompt pembaruan, seed lengkap, suite e2e Playwright (mobile + desktop). Risiko dan batasan yang diketahui ada di `docs/OPERATIONS.md` bagian "Batasan yang diketahui"; ringkasan akhir proyek di `specs/tasks/14-qa-e2e-docs.md` bagian "Laporan akhir".
+Semua tugas `01`-`14` selesai (`make tasks`). Ringkasan: 160 operasi OpenAPI berimplementasi penuh (tanpa stub), 19 modul backend (satu per tag OpenAPI), 14 fitur web, PWA dengan prompt pembaruan, seed lengkap, suite e2e Playwright (mobile + desktop). Risiko dan batasan yang diketahui ada di `docs/OPERATIONS.md` bagian "Batasan yang diketahui"; ringkasan akhir proyek di `specs/tasks/14-qa-e2e-docs.md` bagian "Laporan akhir".

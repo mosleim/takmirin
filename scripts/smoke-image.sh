@@ -79,4 +79,15 @@ SA="$("${DC[@]}" exec -T db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB" -tAc 
 LOGIN="$(c -X POST -H 'Content-Type: application/json' -d "{\"email\":\"admin@smoke.test\",\"password\":\"$PW\"}" -o /dev/null -w '%{http_code}' "$BASE/api/v1/auth/login")"
 [ "$LOGIN" = 200 ] && ok "login admin hasil bootstrap = 200" || bad "login = $LOGIN"
 
+echo "== mode banyak domain (BASE_DOMAIN)"
+down
+printf '\nBASE_DOMAIN=induk.test\nDEFAULT_ORG_SLUG=org-a\n' >> "$ENVF"
+"${DC[@]}" up -d --wait --wait-timeout 120
+has "health tanpa host khusus = 200" '^HTTP/[0-9.]+ 200' "$(hdr /api/v1/health)"
+has "bootstrap org-a" 'bootstrap selesai' "$(bs 2>&1)"
+site() { c -H "Host: $1" "$BASE/api/v1/public/default-site"; }
+has "org-a.induk.test -> org-a" '"org_slug":"org-a"' "$(site org-a.induk.test)"
+has "lain.induk.test = ORG_NOT_FOUND" 'ORG_NOT_FOUND' "$(site lain.induk.test)"
+has "server org list memuat org-a" 'org-a' "$("${DC[@]}" run --rm -T app org list 2>&1)"
+
 [ $fail = 0 ] && echo "SMOKE: SEMUA LULUS" || { echo "SMOKE: ADA YANG GAGAL"; "${DC[@]}" logs --tail=40 app; exit 1; }

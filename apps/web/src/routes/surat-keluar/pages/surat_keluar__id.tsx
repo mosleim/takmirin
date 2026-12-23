@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { SignerTimeline } from '@/components/dokumen/SignerTimeline'
+import { dayLabel } from '@/components/jadwal/datetime'
 import { LetterOutForm } from '@/components/surat-keluar/LetterOutForm'
 import { LetterOutStatusBadge } from '@/components/surat-keluar/LetterOutBadges'
 import { LetterStatusStepper } from '@/components/surat-keluar/LetterStatusStepper'
@@ -45,6 +46,49 @@ function Row({ label, value }: { label: string; value?: string | null }) {
       <dt className="text-sm text-muted sm:w-44 sm:shrink-0">{label}</dt>
       <dd className="min-w-0 text-base font-medium break-words">{value || '-'}</dd>
     </div>
+  )
+}
+
+/** Nilai isian seperti yang tercetak di PDF; string kosong bila belum diisi. */
+function fieldValueText(type: LetterOut['fields'][number]['type'], value: string) {
+  if (!value.trim()) return ''
+  if (type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return dayLabel(value)
+  if (type === 'time') return value.replace(':', '.')
+  return value
+}
+
+/** Nilai isian khusus: isi surat masih memuat `{{isian.*}}`, jadi penelaah membacanya di sini. */
+function FieldValues({
+  fields,
+  values,
+}: {
+  fields: LetterOut['fields']
+  values: LetterOut['field_values']
+}) {
+  if (fields.length === 0) return null
+  return (
+    <section aria-labelledby="isian" className="mt-6">
+      <h2 id="isian" className="mb-2 text-lg font-semibold">
+        Isian surat
+      </h2>
+      <Card>
+        <dl className="divide-y divide-border">
+          {fields.map((f) => {
+            const text = fieldValueText(f.type, values[f.key] ?? '')
+            return (
+              <div key={f.key} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:gap-4">
+                <dt className="text-sm break-words text-muted sm:w-44 sm:shrink-0">{f.label}</dt>
+                <dd
+                  className={`min-w-0 text-base break-words whitespace-pre-wrap ${text ? 'font-medium' : 'text-muted italic'}`}
+                >
+                  {text || 'belum diisi'}
+                </dd>
+              </div>
+            )
+          })}
+        </dl>
+      </Card>
+    </section>
   )
 }
 
@@ -237,6 +281,8 @@ function Detail({ letter, refetch }: { letter: LetterOut; refetch: () => void })
           </Link>
         )}
       </section>
+
+      <FieldValues fields={letter.fields} values={letter.field_values} />
 
       <section aria-labelledby="isi" className="mt-6">
         <h2 id="isi" className="mb-2 flex items-center gap-2 text-lg font-semibold">

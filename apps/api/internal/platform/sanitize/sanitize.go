@@ -17,6 +17,8 @@ var htmlPolicy = func() *bluemonday.Policy {
 	p.AllowAttrs("style").OnElements("p", "span", "h1", "h2", "h3", "h4", "th", "td")
 	p.AllowStyles("text-align").Matching(textAlign).OnElements("p", "span", "h1", "h2", "h3", "h4", "th", "td")
 	p.AllowAttrs("colspan", "rowspan").Matching(regexp.MustCompile(`^\d{1,2}$`)).OnElements("th", "td")
+	// Blok tata letak editor; lebarnya diatur CSS per jenis (pdf.LetterLayout).
+	p.AllowAttrs("data-layout").Matching(regexp.MustCompile(`^(kepala|baris|polos|ttd)$`)).OnElements("table")
 	return p
 }()
 

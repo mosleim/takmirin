@@ -1,7 +1,8 @@
 import { FileText, Eye, Trash2, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Controller } from 'react-hook-form'
 import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
 import { FormField } from '@/components/form'
 import { SignerPicker } from '@/components/dokumen/SignerPicker'
 import type { PickedSigner } from '@/components/dokumen/SignerPicker'
@@ -22,8 +23,17 @@ import {
 } from '@/hooks/useLettersOut'
 import { useLetterTemplate } from '@/hooks/useLetterTemplates'
 import { useSignerCandidates } from '@/hooks/useSignature'
-import { htmlToText } from './labels'
-import { emptyLetterValues, letterOutSchema, letterToValues, submitProblems } from './letterSchema'
+import { ApiError } from '@/lib/api-mutator'
+import { FieldValueInputs } from './FieldValueInputs'
+import { fieldPlaceholders, htmlToText } from './labels'
+import {
+  emptyLetterValues,
+  letterFields,
+  letterOutSchema,
+  letterToValues,
+  sendableValues,
+  submitProblems,
+} from './letterSchema'
 import type { LetterOutFormValues } from './letterSchema'
 import { openPdfWindow, pdfFilename } from './pdf'
 import { RichTextEditor } from './RichTextEditor'
@@ -46,8 +56,10 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
   const candidates = useSignerCandidates({ limit: 100 })
 
   const [templateId, setTemplateId] = useState<string | null>(letter?.template_id ?? null)
-  const [templateName, setTemplateName] = useState<string | null>(null)
-  const savedTemplate = useLetterTemplate(templateName ? undefined : (templateId ?? undefined))
+  const [picked, setPickedTemplate] = useState<LetterTemplate | null>(null)
+  const savedTemplate = useLetterTemplate(picked ? undefined : (templateId ?? undefined))
+  const template = picked ?? savedTemplate.data?.data
+  const signerSection = useRef<HTMLElement>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [replacing, setReplacing] = useState<LetterTemplate | null>(null)
   const [submitOpen, setSubmitOpen] = useState(false)
@@ -58,13 +70,31 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
     defaultValues: letter ? letterToValues(letter) : emptyLetterValues(),
   })
   const { errors, isDirty } = form.formState
+
+  // "Ajukan review" menandai galat tanpa submit, jadi RHF tidak memvalidasi ulang sendiri saat diketik
+  useEffect(() => {
+    const sub = form.watch((_, { name }) => {
+      const error = name && form.getFieldState(name).error
+      if (!name || !error) return
+      // isian khusus dan isi surat: kewajibannya di luar skema (galat manual), cukup dilihat terisi atau
+      // belum; galat skema divalidasi ulang, galat server bertahan sampai diperiksa lagi
+      if (name.startsWith('field_values.') || name === 'body_html') {
+        if (error.type === 'server') return
+        if (error.type !== 'manual') return void form.trigger(name)
+        const value = String(form.getValues(name) ?? '')
+        if ((name === 'body_html' ? htmlToText(value) : value.trim()) !== '') form.clearErrors(name)
+      } else void form.trigger(name)
+    })
+    return () => sub.unsubscribe()
+  }, [form])
   const dirty = isDirty || !letter || templateId !== (letter.template_id ?? null)
   const saving = create.isPending || update.isPending
   const busy = saving || submit.isPending || del.isPending || pdfPending !== null
 
+  const fields = letterFields(letter, templateId, template, form.watch('body_html'))
   const nameOf = new Map((candidates.data?.data ?? []).map((c) => [c.user_id, c.full_name]))
   const signerIds = form.watch('signer_ids')
-  const picked: PickedSigner[] = signerIds.map((id) => ({
+  const signers: PickedSigner[] = signerIds.map((id) => ({
     userId: id,
     name: names[id] ?? nameOf.get(id) ?? 'Penandatangan',
   }))
@@ -79,7 +109,16 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
 
   const applyTemplate = (t: LetterTemplate) => {
     setTemplateId(t.id)
-    setTemplateName(t.name)
+    setPickedTemplate(t)
+    // nilai berkunci sama bertahan; isian baru dimulai kosong
+    form.setValue(
+      'field_values',
+      {
+        ...Object.fromEntries(t.fields.map((f) => [f.key, ''])),
+        ...form.getValues('field_values'),
+      },
+      { shouldDirty: true },
+    )
     form.setValue('code', t.code, { shouldDirty: true, shouldValidate: true })
     if (!form.getValues('subject').trim() && t.subject_default)
       form.setValue('subject', t.subject_default, { shouldDirty: true, shouldValidate: true })
@@ -93,7 +132,11 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
 
   /** Simpan ke server (buat/ubah). Mengembalikan id surat, atau null bila gagal. */
   const persist = async (v: LetterOutFormValues): Promise<string | null> => {
-    const data = { ...v, template_id: templateId }
+    const data = {
+      ...v,
+      template_id: templateId,
+      field_values: sendableValues(fields, v.field_values),
+    }
     try {
       if (letter) {
         if (dirty) await update.mutateAsync({ id: letter.id, data })
@@ -112,10 +155,40 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
     else if (id) form.reset(v)
   })
 
+  /** Isian salah pertama menurut urutan di layar. */
+  const firstInvalid = () =>
+    (
+      [
+        'recipient',
+        'subject',
+        'letter_date',
+        'code',
+        ...fields.map((f) => `field_values.${f.key}` as const),
+        'signer_ids',
+        'body_html',
+      ] as const
+    ).find(
+      // bukan form.formState.errors: nilainya masih lama sesaat setelah `await form.trigger()`
+      (name) => form.getFieldState(name).invalid,
+    )
+
+  /** Fokus ke isian yang salah; editor dan bagian penandatangan bukan input, jadi difokus lewat DOM. */
+  const focusField = (name: ReturnType<typeof firstInvalid>) => {
+    if (name === 'body_html') document.querySelector<HTMLElement>('.rte-content')?.focus()
+    else if (name === 'signer_ids') signerSection.current?.focus()
+    else if (name) form.setFocus(name)
+  }
+
   const onPreview = async () => {
     // jendela dibuka saat klik (anti pop-up diblokir); diisi setelah PDF siap
     const show = openPdfWindow(pdfFilename(null, letter?.id ?? 'pratinjau'))
-    if (!(await form.trigger())) return show(null)
+    if (!(await form.trigger())) {
+      show(null)
+      // galat isian bisa berada di luar layar, di atas tombol
+      toast.error('Lengkapi isian yang ditandai sebelum pratinjau.')
+      focusField(firstInvalid())
+      return
+    }
     const id = await persist(form.getValues())
     if (!id) return show(null)
     show(await fetchPdf(id, 'preview'))
@@ -125,12 +198,12 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
 
   const onAskSubmit = async () => {
     const ok = await form.trigger()
-    const problems = submitProblems(form.getValues())
+    const problems = submitProblems(form.getValues(), fields)
     for (const p of problems) form.setError(p.field, { type: 'manual', message: p.message })
     if (!ok || problems.length > 0) {
-      const first = problems[0]?.field ?? Object.keys(form.formState.errors)[0]
-      if (first === 'body_html') document.querySelector<HTMLElement>('.rte-content')?.focus()
-      else if (first) form.setFocus(first as keyof LetterOutFormValues)
+      // galat isian bisa berada di luar layar, di atas tombol
+      toast.error('Lengkapi isian yang ditandai sebelum diajukan.')
+      focusField(firstInvalid())
       return
     }
     setSubmitOpen(true)
@@ -142,8 +215,10 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
     try {
       await submit.mutateAsync({ id })
       navigate(`/surat/keluar/${id}`, { replace: true })
-    } catch {
+    } catch (err) {
       setSubmitOpen(false)
+      // hanya galat per isian; pesan umum sudah ditampilkan hook
+      if (err instanceof ApiError && err.errors.some((e) => e.field)) applyApiErrors(form, err)
       // surat sudah tersimpan; galat ajuan ditampilkan lewat toast hook
       if (!letter) navigate(`/surat/keluar/${id}`, { replace: true })
     }
@@ -171,10 +246,7 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
           <span className="min-w-0 flex-1">
             <span className="block text-sm text-muted">Templat</span>
             <span className="block truncate font-semibold">
-              {templateName ??
-                (templateId
-                  ? (savedTemplate.data?.data.name ?? 'Templat terpilih')
-                  : 'Tanpa templat')}
+              {templateId ? (template?.name ?? 'Templat terpilih') : 'Tanpa templat'}
             </span>
           </span>
           <Button variant="secondary" disabled={busy} onClick={() => setPickerOpen(true)}>
@@ -211,12 +283,19 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
           </FormField>
         </div>
 
-        <section aria-labelledby="ttd-judul" className="space-y-2">
+        <FieldValueInputs fields={fields} register={form.register} errors={errors.field_values} />
+
+        <section
+          ref={signerSection}
+          tabIndex={-1}
+          aria-labelledby="ttd-judul"
+          className="scroll-mt-20 space-y-2"
+        >
           <h2 id="ttd-judul" className="text-sm font-semibold">
             Penandatangan
           </h2>
           <Card>
-            <SignerPicker value={picked} onChange={setPicked} disabled={busy} />
+            <SignerPicker value={signers} onChange={setPicked} disabled={busy} />
           </Card>
           {errors.signer_ids?.message && (
             <p role="alert" className="text-sm font-medium text-danger-text">
@@ -237,6 +316,7 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
                   disabled={busy}
                   invalid={!!errors.body_html}
                   describedBy={a11y['aria-describedby']}
+                  extraPlaceholders={fieldPlaceholders(fields)}
                 />
               )}
             />

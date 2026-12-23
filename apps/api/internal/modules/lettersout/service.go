@@ -2,6 +2,7 @@ package lettersout
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"regexp"
@@ -53,11 +54,17 @@ type Service struct {
 	d     *app.Deps
 	files *files.Service
 	docs  documents.Service
+	// toPDF merender HTML surat (A4); diganti di tes untuk memeriksa HTML yang dicetak.
+	toPDF func(ctx context.Context, htmlDoc string) ([]byte, error)
 }
 
 // NewService membuat Service.
 func NewService(d *app.Deps) *Service {
-	return &Service{d: d, files: files.NewService(d), docs: documents.NewService(d)}
+	s := &Service{d: d, files: files.NewService(d), docs: documents.NewService(d)}
+	s.toPDF = func(ctx context.Context, htmlDoc string) ([]byte, error) {
+		return d.PDF.HTMLToPDF(ctx, htmlDoc, pdf.Options{PageSize: "A4"})
+	}
+	return s
 }
 
 func pgDate(t time.Time) pgtype.Date { return pgtype.Date{Time: t, Valid: true} }
@@ -109,13 +116,12 @@ func derefStr(s *string) string {
 	return *s
 }
 
-// cleanBody menyanitasi isi HTML dari klien dan menolak placeholder tak dikenal.
-func cleanBody(field, body string) (string, error) {
-	clean := sanitize.HTML(body)
-	if bad := unknownPlaceholders(clean); len(bad) > 0 {
-		return "", fieldErr(field, "Placeholder tidak dikenal: {{"+bad[0]+"}}")
+// checkPlaceholders menolak placeholder tak dikenal (termasuk isian yang tidak terdefinisi).
+func checkPlaceholders(body string, fields []api.LetterField) error {
+	if bad := unknownPlaceholders(body, fields); len(bad) > 0 {
+		return fieldErr("body_html", "Placeholder tidak dikenal: {{"+bad[0]+"}}")
 	}
-	return clean, nil
+	return nil
 }
 
 // ---- templat ----
@@ -143,7 +149,18 @@ func (s *Service) GetTemplate(ctx context.Context, orgID, id uuid.UUID) (db.Lett
 
 // CreateTemplate membuat templat (HTML disanitasi, placeholder divalidasi).
 func (s *Service) CreateTemplate(ctx context.Context, c pauth.Claims, req api.CreateLetterTemplateRequest) (db.LetterTemplate, error) {
-	body, err := cleanBody("body_html", req.BodyHtml)
+	defs := []api.LetterField{}
+	if req.Fields != nil {
+		var err error
+		if defs, err = cleanFields(*req.Fields); err != nil {
+			return db.LetterTemplate{}, err
+		}
+	}
+	body := sanitize.HTML(req.BodyHtml)
+	if err := checkPlaceholders(body, defs); err != nil {
+		return db.LetterTemplate{}, err
+	}
+	fields, err := json.Marshal(defs)
 	if err != nil {
 		return db.LetterTemplate{}, err
 	}
@@ -155,7 +172,7 @@ func (s *Service) CreateTemplate(ctx context.Context, c pauth.Claims, req api.Cr
 	err = s.d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		var err error
 		out, err = q.InsertLetterTemplate(ctx, db.InsertLetterTemplateParams{OrgID: c.OrgID, Name: strings.TrimSpace(req.Name),
-			Code: strings.TrimSpace(req.Code), SubjectDefault: derefStr(req.SubjectDefault), BodyHtml: body, IsActive: active})
+			Code: strings.TrimSpace(req.Code), SubjectDefault: derefStr(req.SubjectDefault), BodyHtml: body, IsActive: active, Fields: fields})
 		if err != nil {
 			return err
 		}
@@ -177,14 +194,38 @@ func (s *Service) UpdateTemplate(ctx context.Context, c pauth.Claims, id uuid.UU
 		p.Code = &v
 	}
 	if req.BodyHtml != nil {
-		body, err := cleanBody("body_html", *req.BodyHtml)
-		if err != nil {
+		body := sanitize.HTML(*req.BodyHtml)
+		p.BodyHtml = &body
+	}
+	var defs []api.LetterField
+	if req.Fields != nil {
+		var err error
+		if defs, err = cleanFields(*req.Fields); err != nil {
 			return db.LetterTemplate{}, err
 		}
-		p.BodyHtml = &body
+		if p.Fields, err = json.Marshal(defs); err != nil {
+			return db.LetterTemplate{}, err
+		}
 	}
 	var out db.LetterTemplate
 	err := s.d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		// Isi dan definisi isian harus tetap cocok walau hanya salah satu yang dikirim.
+		if p.BodyHtml != nil || req.Fields != nil {
+			t, err := q.LockLetterTemplate(ctx, db.LockLetterTemplateParams{OrgID: c.OrgID, ID: id})
+			if err != nil {
+				return err
+			}
+			body, effective := t.BodyHtml, defs
+			if p.BodyHtml != nil {
+				body = *p.BodyHtml
+			}
+			if req.Fields == nil {
+				effective = decodeFields(t.Fields)
+			}
+			if err := checkPlaceholders(body, effective); err != nil {
+				return err
+			}
+		}
 		var err error
 		out, err = q.UpdateLetterTemplate(ctx, p)
 		if err != nil {
@@ -299,6 +340,7 @@ func (s *Service) Create(ctx context.Context, c pauth.Claims, req api.CreateLett
 		if err := validateSigners(ctx, q, c.OrgID, signers); err != nil {
 			return err
 		}
+		defs := []api.LetterField{}
 		if req.TemplateId != nil {
 			t, err := q.GetLetterTemplate(ctx, db.GetLetterTemplateParams{OrgID: c.OrgID, ID: *req.TemplateId})
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -310,8 +352,25 @@ func (s *Service) Create(ctx context.Context, c pauth.Claims, req api.CreateLett
 			if strings.TrimSpace(body) == "" {
 				body = t.BodyHtml
 			}
+			defs = decodeFields(t.Fields)
 		}
-		clean, err := cleanBody("body_html", body)
+		clean := sanitize.HTML(body)
+		if err := checkPlaceholders(clean, defs); err != nil {
+			return err
+		}
+		var input map[string]string
+		if req.FieldValues != nil {
+			input = *req.FieldValues
+		}
+		values, err := checkValues(defs, input)
+		if err != nil {
+			return err
+		}
+		fieldsJSON, err := json.Marshal(defs)
+		if err != nil {
+			return err
+		}
+		valuesJSON, err := json.Marshal(values)
 		if err != nil {
 			return err
 		}
@@ -320,7 +379,8 @@ func (s *Service) Create(ctx context.Context, c pauth.Claims, req api.CreateLett
 		}
 		out, err = q.InsertLetterOut(ctx, db.InsertLetterOutParams{OrgID: c.OrgID, TemplateID: req.TemplateId, Code: req.Code,
 			Recipient: strings.TrimSpace(req.Recipient), Subject: strings.TrimSpace(req.Subject), BodyHtml: clean,
-			LetterDate: pgDate(req.LetterDate.Time), SignerIds: signers, CreatedBy: &c.UserID})
+			LetterDate: pgDate(req.LetterDate.Time), SignerIds: signers, CreatedBy: &c.UserID,
+			Fields: fieldsJSON, FieldValues: valuesJSON})
 		if err != nil {
 			return err
 		}
@@ -352,10 +412,7 @@ func (s *Service) Update(ctx context.Context, c pauth.Claims, id uuid.UUID, req 
 		fields = append(fields, "subject")
 	}
 	if req.BodyHtml != nil {
-		clean, err := cleanBody("body_html", *req.BodyHtml)
-		if err != nil {
-			return db.LettersOut{}, err
-		}
+		clean := sanitize.HTML(*req.BodyHtml)
 		p.BodyHtml = &clean
 		fields = append(fields, "body_html")
 	}
@@ -384,15 +441,14 @@ func (s *Service) Update(ctx context.Context, c pauth.Claims, id uuid.UUID, req 
 				return err
 			}
 		}
+		changed, err := applyFields(ctx, q, l, req, &p)
+		if err != nil {
+			return err
+		}
 		if req.TemplateId != nil {
-			if _, err := q.GetLetterTemplate(ctx, db.GetLetterTemplateParams{OrgID: c.OrgID, ID: *req.TemplateId}); err != nil {
-				if errors.Is(err, pgx.ErrNoRows) {
-					return fieldErr("template_id", "Templat tidak ditemukan")
-				}
-				return err
-			}
 			fields = append(fields, "template_id")
 		}
+		fields = append(fields, changed...)
 		out, err = q.UpdateLetterOutDraft(ctx, p)
 		if err != nil {
 			return err
@@ -401,6 +457,68 @@ func (s *Service) Update(ctx context.Context, c pauth.Claims, id uuid.UUID, req 
 			Summary: "Mengubah draf surat keluar " + out.Subject, Changes: map[string]any{"fields": fields}})
 	})
 	return out, err
+}
+
+// applyFields menentukan definisi dan nilai isian draf setelah perubahan, mengisinya ke p, dan memeriksa isi surat
+// terhadapnya. Mengembalikan nama kolom isian yang berubah (untuk audit).
+func applyFields(ctx context.Context, q *db.Queries, l db.LettersOut, req api.UpdateLetterOutRequest, p *db.UpdateLetterOutDraftParams) ([]string, error) {
+	// template_id yang tidak berubah diterima walau templatnya sudah dihapus (form mengirimnya di setiap simpan).
+	switched := req.TemplateId != nil && (l.TemplateID == nil || *l.TemplateID != *req.TemplateId)
+	body := l.BodyHtml
+	if p.BodyHtml != nil {
+		body = *p.BodyHtml
+	}
+	defs, values := decodeFields(l.Fields), decodeValues(l.FieldValues)
+	before := len(defs)
+	switch {
+	case switched:
+		t, err := q.GetLetterTemplate(ctx, db.GetLetterTemplateParams{OrgID: l.OrgID, ID: *req.TemplateId})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fieldErr("template_id", "Templat tidak ditemukan")
+		}
+		if err != nil {
+			return nil, err
+		}
+		defs = decodeFields(t.Fields)
+		values = keptValues(defs, values)
+	case p.BodyHtml != nil && l.TemplateID != nil && len(unknownPlaceholders(body, defs)) > 0:
+		t, err := q.GetLetterTemplate(ctx, db.GetLetterTemplateParams{OrgID: l.OrgID, ID: *l.TemplateID})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if err == nil {
+			defs = addReferenced(body, defs, decodeFields(t.Fields))
+		}
+	}
+	if p.BodyHtml != nil || switched {
+		if err := checkPlaceholders(body, defs); err != nil {
+			return nil, err
+		}
+	}
+	if req.FieldValues != nil {
+		var err error
+		if values, err = checkValues(defs, *req.FieldValues); err != nil {
+			return nil, err
+		}
+	}
+	var changed []string
+	if switched || len(defs) != before {
+		b, err := json.Marshal(defs)
+		if err != nil {
+			return nil, err
+		}
+		p.Fields = b
+		changed = append(changed, "fields")
+	}
+	if req.FieldValues != nil || switched {
+		b, err := json.Marshal(values)
+		if err != nil {
+			return nil, err
+		}
+		p.FieldValues = b
+		changed = append(changed, "field_values")
+	}
+	return changed, nil
 }
 
 // Delete soft delete draf (belum bernomor).
@@ -444,6 +562,19 @@ func (s *Service) Submit(ctx context.Context, c pauth.Claims, id uuid.UUID) (db.
 		}
 		if len(l.SignerIds) < 1 {
 			errs = append(errs, httpx.FieldError{Field: "signer_ids", Message: "Minimal satu penandatangan"})
+		}
+		values := decodeValues(l.FieldValues)
+		for _, f := range decodeFields(l.Fields) {
+			if f.Required && strings.TrimSpace(values[f.Key]) == "" {
+				errs = append(errs, httpx.FieldError{Field: "field_values." + f.Key, Message: f.Label + " wajib diisi"})
+			}
+		}
+		if len(officerTitles(l.BodyHtml)) > 0 {
+			o, err := loadOrgRender(ctx, q, c.OrgID)
+			if err != nil {
+				return err
+			}
+			errs = append(errs, officerErrors(l.BodyHtml, o.officers)...)
 		}
 		if len(errs) > 0 {
 			return httpx.Validation("Surat belum lengkap", errs...)
@@ -532,6 +663,7 @@ type orgRender struct {
 	org      db.GetOrganizationRow
 	settings db.OrganizationSetting
 	loc      *time.Location
+	officers []db.ListActivePeriodOfficersRow // pemegang jabatan periode aktif hari ini
 }
 
 func loadOrgRender(ctx context.Context, q *db.Queries, orgID uuid.UUID) (orgRender, error) {
@@ -543,7 +675,23 @@ func loadOrgRender(ctx context.Context, q *db.Queries, orgID uuid.UUID) (orgRend
 	if err != nil {
 		return orgRender{}, err
 	}
-	return orgRender{org: org, settings: st, loc: loadZone(st.Timezone)}, nil
+	loc := loadZone(st.Timezone)
+	officers, err := q.ListActivePeriodOfficers(ctx, db.ListActivePeriodOfficersParams{OrgID: orgID, Today: pgDate(time.Now().In(loc))})
+	if err != nil {
+		return orgRender{}, err
+	}
+	return orgRender{org: org, settings: st, loc: loc, officers: officers}, nil
+}
+
+// officerErrors satu galat per jabatan di isi surat yang tidak punya pemegang di periode aktif.
+func officerErrors(body string, officers []db.ListActivePeriodOfficersRow) []httpx.FieldError {
+	var errs []httpx.FieldError
+	for _, title := range officerTitles(body) {
+		if _, ok := officerName(officers, title); !ok {
+			errs = append(errs, httpx.FieldError{Field: "body_html", Message: "Jabatan " + title + " belum terisi di periode aktif"})
+		}
+	}
+	return errs
 }
 
 // letterTime tanggal surat sebagai waktu pada zona org (dasar period_key dan {BULAN}/{TAHUN}).
@@ -573,11 +721,11 @@ func (s *Service) logo(ctx context.Context, q *db.Queries, o orgRender) []byte {
 	return b
 }
 
-// renderHTML menyusun HTML surat lengkap (kop + isi dengan placeholder terisi).
-func (s *Service) renderHTML(ctx context.Context, q *db.Queries, o orgRender, l db.LettersOut, number string) string {
+// renderHTML menyusun HTML surat lengkap (kop + isi dengan placeholder terisi). blank mengganti isian kosong.
+func (s *Service) renderHTML(ctx context.Context, q *db.Queries, o orgRender, l db.LettersOut, number, blank string) string {
 	body := sanitize.HTML(l.BodyHtml)
 	v := letterValues{Nomor: number, Tanggal: formatDateID(o.letterTime(l)), Perihal: l.Subject, Penerima: l.Recipient,
-		Org: o.org.Name, AlamatOrg: o.org.Address}
+		Org: o.org.Name, AlamatOrg: o.org.Address, Officers: o.officers, Isian: fieldHTML(decodeFields(l.Fields), decodeValues(l.FieldValues), blank)}
 	filled := fillPlaceholders(body, v)
 	if !hasNomorPlaceholder(body) {
 		filled = headerBlock(v) + filled
@@ -602,6 +750,9 @@ func (s *Service) Approve(ctx context.Context, c pauth.Claims, id uuid.UUID) (db
 		if err != nil {
 			return err
 		}
+		if errs := officerErrors(l.BodyHtml, o.officers); len(errs) > 0 {
+			return httpx.Validation(errs[0].Message, errs...)
+		}
 		when := o.letterTime(l)
 		scopeKey := seq.ScopeKey(o.settings.LetterNumberScope, "letters_out", l.Code)
 		periodKey := seq.PeriodKey(o.settings.LetterNumberReset, when)
@@ -613,12 +764,12 @@ func (s *Service) Approve(ctx context.Context, c pauth.Claims, id uuid.UUID) (db
 		if err != nil {
 			return httpx.Validation("Format penomoran tidak valid: " + err.Error())
 		}
-		html := s.renderHTML(ctx, q, o, l, number)
-		data, err := s.d.PDF.HTMLToPDF(ctx, html, pdf.Options{PageSize: "A4"})
+		html := s.renderHTML(ctx, q, o, l, number, "")
+		data, err := s.toPDF(ctx, html)
 		if err != nil && ctx.Err() == nil {
 			// Chromium sesekali gagal start saat beban tinggi; satu kali coba ulang (masih di dalam transaksi, tanpa nomor bolong).
 			s.d.Log.Warn().Err(err).Str("letter_id", id.String()).Msg("lettersout: render PDF gagal, mencoba ulang sekali")
-			data, err = s.d.PDF.HTMLToPDF(ctx, html, pdf.Options{PageSize: "A4"})
+			data, err = s.toPDF(ctx, html)
 		}
 		if err != nil {
 			return err
@@ -670,8 +821,8 @@ func (s *Service) Preview(ctx context.Context, orgID, id uuid.UUID) ([]byte, err
 	if l.NumberText != nil {
 		number = *l.NumberText
 	}
-	html := pdf.Watermark(s.renderHTML(ctx, s.d.Q, o, l, number), "DRAFT")
-	return s.d.PDF.HTMLToPDF(ctx, html, pdf.Options{PageSize: "A4"})
+	html := pdf.Watermark(s.renderHTML(ctx, s.d.Q, o, l, number, blankPreview), "DRAFT")
+	return s.toPDF(ctx, html)
 }
 
 // OpenPDF membuka PDF resmi: published -> berkas bertanda tangan; signing/void -> PDF bernomor tanpa TTD.

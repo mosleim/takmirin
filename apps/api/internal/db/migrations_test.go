@@ -219,8 +219,8 @@ func TestMigrationColumns(t *testing.T) {
 		"documents":                std + " title category kind source_letter_out_id file_id file_sha256 status locked_at signed_file_id signed_sha256 verify_code completed_at declined_reason created_by",
 		"document_signatures":      "id org_id document_id signer_user_id step_order status signed_at decline_reason doc_sha256 signature_file_id ip user_agent created_at updated_at",
 		"audit_logs":               "id org_id actor_user_id actor_name action entity_type entity_id summary changes ip user_agent request_id created_at",
-		"letter_templates":         std + " name code subject_default body_html is_active",
-		"letters_out":              std + " template_id code recipient subject body_html letter_date status review_note signer_ids number_seq number_text number_scope_key number_period_key document_id created_by submitted_at approved_at published_at voided_at void_reason",
+		"letter_templates":         std + " name code subject_default body_html is_active fields",
+		"letters_out":              std + " template_id code recipient subject body_html letter_date status review_note signer_ids number_seq number_text number_scope_key number_period_key document_id created_by submitted_at approved_at published_at voided_at void_reason fields field_values",
 		"letter_number_counters":   "org_id scope_key period_key last_value updated_at",
 		"public_pages":             std + " slug title content_md is_published show_in_nav sort_order published_at created_by",
 		"notifications":            "id org_id user_id type title body link read_at created_at",
@@ -233,6 +233,8 @@ func TestMigrationColumns(t *testing.T) {
 		"masjid_donation_plans":    std + " donor_id amount frequency day_of_week day_of_month start_on end_on purpose is_active last_generated_on",
 		"masjid_donations":         std + " donor_id donor_name amount status received_on due_on method purpose is_anonymous receipt_no plan_id cash_transaction_id note",
 		"masjid_cash_transactions": std + " occurred_on type category amount description source donation_id attachment_file_id created_by",
+		"signup_requests":          std + " org_name org_kind slug full_name email password_hash token_hash expires_at",
+		"password_reset_tokens":    std + " user_id email token_hash expires_at",
 	}
 
 	rows, err := conn.Query(ctx, `SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'`)

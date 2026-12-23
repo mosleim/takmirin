@@ -5,6 +5,7 @@
  * Kontrak API Takmirin (satu-satunya sumber kebenaran). Respons sukses dibungkus {data} (list: {data, meta}); error application/problem+json.
  * OpenAPI spec version: 1.0.0
  */
+import type { LetterField } from './letterField'
 
 export interface LetterTemplate {
   /** @maxLength 100000 */
@@ -12,6 +13,7 @@ export interface LetterTemplate {
   /** @maxLength 20 */
   code: string
   created_at: string
+  fields: LetterField[]
   id: string
   is_active: boolean
   /** @maxLength 200 */

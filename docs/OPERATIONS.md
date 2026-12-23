@@ -12,13 +12,19 @@ Dibaca dari `.env` (dev: `docker-compose.yml`) atau berkas `ENV_FILE` (prod: `do
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | ya | untuk kontainer `db`; samakan dengan `DATABASE_URL` |
 | `JWT_SECRET` | ya | rahasia penandatangan JWT akses; acak, >= 32 karakter (`openssl rand -hex 32`). App menolak start bila kosong, < 32 karakter, atau berisi placeholder (GANTI/CHANGE-ME/EXAMPLE) di luar dev/test |
 | `COOKIE_SECURE` | ya (`true`) | cookie `Secure`; wajib `true` di belakang HTTPS |
-| `PUBLIC_BASE_URL` | ya | URL publik `https://...` (dipakai tautan/QR verifikasi dan pembuat tautan) |
+| `PUBLIC_BASE_URL` | ya | URL publik `https://...` (dipakai tautan/QR verifikasi dan pembuat tautan, termasuk tautan atur ulang sandi di email: **harus benar** di mode satu domain; bila `BASE_DOMAIN` diisi hanya skema dan port-nya yang dipakai) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | **ya** | app **gagal start** di luar dev/test bila kosong atau berisi placeholder. Lihat bagian 2 |
 | `VAPID_SUBJECT` | disarankan | `mailto:` kontak admin untuk push service |
-| `TRUSTED_PROXY` | **ya** di belakang proxy | IP/CIDR (pisah koma) proxy yang boleh dipercaya header `X-Real-IP`/`X-Forwarded-For`. Isi IP/CIDR reverse proxy Anda (Caddy/nginx/Traefik; di jaringan Docker mis. `172.16.0.0/12`); tanpa proxy biarkan kosong. Kosong di belakang proxy = semua klien tampak berasal dari IP proxy dan pembatas laju login (5 gagal/menit per IP+email) menjadi per-proxy, bukan per-klien |
+| `TRUSTED_PROXY` | **ya** di belakang proxy | IP/CIDR (pisah koma) proxy yang boleh dipercaya header `X-Forwarded-For`/`X-Real-IP`. Proxy itu **wajib menyetel atau menambahkan `X-Forwarded-For`** (Caddy dan cloudflared sudah; nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`): IP klien diambil dari entri paling kanan yang bukan proxy tepercaya, dan `X-Real-IP` hanya dipakai bila `X-Forwarded-For` tidak ada sama sekali. Isi IP/CIDR reverse proxy Anda (Caddy/nginx/Traefik; di jaringan Docker mis. `172.16.0.0/12`); tanpa proxy biarkan kosong. Kosong di belakang proxy = semua klien tampak berasal dari IP proxy dan pembatas laju login (5 gagal/menit per IP+organisasi+email) menjadi per-proxy, bukan per-klien |
 | `STORAGE_DIR` | tidak (`/data/storage`) | direktori berkas (volume `storage`) |
 | `CHROME_BIN` | tidak (`/usr/bin/chromium`) | Chromium untuk render PDF |
-| `DEFAULT_ORG_SLUG` | disarankan (`organisasi`) | slug organisasi yang dipakai login dan situs publik `/p/<slug>`; pengunjung tanpa sesi di `/` melihat beranda situs publik organisasi ini (ke `/login` bila situs publiknya dimatikan); `bootstrap` membuat organisasi dengan slug ini |
+| `DEFAULT_ORG_SLUG` | disarankan (`organisasi`) | slug organisasi yang dipakai login dan situs publik `/p/<slug>`; pengunjung tanpa sesi di `/` melihat beranda situs publik organisasi ini (ke `/login` bila situs publiknya dimatikan); `bootstrap` membuat organisasi dengan slug ini. Bila `BASE_DOMAIN` diisi hanya dipakai `bootstrap` |
+| `BASE_DOMAIN` | tidak (kosong) | kosong = satu domain. Diisi (hanya nama domain, mis. `example.org`; tanpa skema, port, atau path) = tiap organisasi dilayani di `<slug>.<BASE_DOMAIN>`. Lihat bagian 4 |
+| `RESEND_API_KEY` / `MAIL_FROM` | tidak | email keluar lewat Resend. Harus diisi **keduanya**; salah satu saja = email mati (peringatan di log saat start). Lihat bagian 5 |
+| `SIGNUP_ORIGIN` | tidak (kosong) | kosong = pendaftaran mandiri mati. Diisi = origin halaman depan (`skema://host`, tanpa path); butuh `BASE_DOMAIN`, `RESEND_API_KEY`, `MAIL_FROM`, kalau tidak server menolak start |
+| `TURNSTILE_SECRET_KEY` | **ya** bila `SIGNUP_ORIGIN` diisi di server publik | rahasia Cloudflare Turnstile. Kosong = pendaftaran diterima tanpa pemeriksaan anti-bot (peringatan di log saat start) |
+| `RESERVED_SLUGS` | tidak | alamat tambahan yang tidak boleh didaftarkan, dipisah koma. Lihat bagian 5 |
+| `SIGNUP_DAILY_LIMIT` | tidak (`50`) | batas pendaftaran seluruh server per 24 jam; jaga di bawah kuota kirim Resend |
 | `AUTO_MIGRATE` | tidak | `true` = terapkan migrasi saat start (kunci advisory Postgres; aman bila beberapa instans start bersamaan) |
 | `MIGRATIONS_DIR` / `WEB_DIR` | tidak | sudah diset di image (`/app/migrations`, `/app/web`); jangan ubah kecuali membangun image sendiri |
 | `BOOTSTRAP_ORG_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | hanya untuk `bootstrap` | opsional `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ORG_KIND` (`umum`\|`masjid`). Sandi >= 12 karakter; berikan lewat `run -e`, jangan simpan di `.env` |
@@ -65,9 +71,58 @@ docker compose -f docker-compose.prod.yml up -d
 Pembaruan versi: ubah `TAKMIRIN_TAG`, `docker compose -f docker-compose.prod.yml pull && ... up -d` (cadangkan DB dulu; migrasi hanya maju, rollback = tag lama + pulihkan cadangan). Pengguna menerima toast "Versi baru tersedia" di PWA; tidak ada reload otomatis. Healthcheck kontainer memakai `server healthcheck` (GET `/api/v1/health`).
 
 ### Rilis (maintainer)
-`git tag v1.2.3 && git push origin v1.2.3` memicu `.github/workflows/release.yml`: build multi-arch (amd64+arm64), push ke GHCR (`1.2.3`, `1.2`, `1`, `latest`; pra-rilis hanya tag penuh), lalu GitHub Release dengan catatan otomatis. Hanya `GITHUB_TOKEN` (job image: `packages: write`; job release: `contents: write`). Sekali setelah rilis pertama, ubah visibilitas paket ke **Public** (Package settings) agar dapat ditarik tanpa login. CI (`ci.yml`) pada push/PR ke `main` menjalankan `make check` dan `make image-smoke` tanpa secret. Disarankan: proteksi tag `v*` (Settings > Rules) agar hanya maintainer dapat membuatnya.
+`git tag v1.2.3 && git push origin v1.2.3` memicu `.github/workflows/release.yml`: build multi-arch (amd64+arm64), push ke GHCR (`1.2.3`, `1.2`, `1`, `latest`; pra-rilis hanya tag penuh), lalu GitHub Release dengan catatan otomatis. Hanya `GITHUB_TOKEN` (job image: `packages: write`; job release: `contents: write`). Sekali setelah rilis pertama, ubah visibilitas paket ke **Public** (Package settings) agar dapat ditarik tanpa login. CI (`ci.yml`) pada push/PR ke `main` menjalankan `make check`, `make test-web test-landing`, dan `make image-smoke` tanpa secret. Disarankan: proteksi tag `v*` (Settings > Rules) agar hanya maintainer dapat membuatnya.
 
-## 4. Backup dan pemulihan
+## 4. Mode banyak domain
+Dengan `BASE_DOMAIN=example.org`, organisasi ber-slug `masjid-a` dilayani di `masjid-a.example.org`. Organisasi ditentukan dari header `Host` (`X-Forwarded-Host` tidak dipercaya): login, sesi, dan situs publik organisasi lain ditolak; host tanpa organisasi terdaftar (termasuk `example.org` sendiri dan subdomain bertingkat) menampilkan "Organisasi tidak ditemukan" dan tidak pernah jatuh ke `DEFAULT_ORG_SLUG`. Health check tidak bergantung pada host. Verifikasi dokumen dan berkas publik hanya dibuka di host organisasi pemiliknya (host organisasi lain mendapat 404) atau di host tanpa organisasi, mis. domain lama pada QR yang sudah tercetak. Tautan dan QR verifikasi dokumen baru memakai `<skema>://<slug>.<BASE_DOMAIN>/verifikasi/<kode>`; dokumen yang sudah terbit tidak berubah.
+
+**Sebelum menyalakannya pada instalasi yang sudah berisi data**, slug tiap organisasi harus sama dengan subdomain yang akan dipakainya (periksa dengan `server org list`; bila berbeda, ubah `organizations.slug` lewat SQL). Saat mengganti slug, ubah juga `DEFAULT_ORG_SLUG` ke slug baru pada saat yang sama (lalu restart aplikasi); tautan lama `/p/<slug-lama>` berhenti berfungsi. Bila QR dokumen yang sudah terbit memuat domain lama, domain itu harus tetap mengarah ke aplikasi.
+
+**DNS, sertifikat, proxy**
+- Arahkan DNS wildcard `*.example.org` ke server atau tunnel. Rekaman khusus yang sudah ada tetap menang atas wildcard.
+- Sertifikat TLS harus mencakup `*.example.org` (wildcard hanya satu tingkat).
+- Di tunnel atau reverse proxy, letakkan aturan nama khusus **di atas** aturan wildcard.
+- Proxy/tunnel **wajib meneruskan header `Host` asli** ke aplikasi (jangan diganti dengan alamat upstream). nginx: `proxy_set_header Host $host;`; Caddy meneruskannya secara bawaan; di Cloudflare Tunnel jangan mengisi `httpHostHeader`.
+
+**Mengelola organisasi** (subperintah biner `server`, hanya butuh `DATABASE_URL`):
+```bash
+docker compose -f docker-compose.prod.yml run --rm app org list              # organisasi aktif
+docker compose -f docker-compose.prod.yml run --rm app org disable <slug>
+```
+`disable` dimaksudkan untuk mode banyak domain: alamat organisasi menjadi "tidak ditemukan", sesinya ditolak, dan pekerja latar tidak lagi memprosesnya; data tidak dihapus. Di mode satu domain sesi yang sudah ada milik organisasi nonaktif **tetap berfungsi**, jadi jangan mengandalkannya untuk memutus akses. Verifikasi dokumen dan berkas publik organisasi nonaktif juga tidak dapat dibuka (404), di kedua mode. Tidak ada subperintah `enable`; pulihkan lewat SQL:
+```bash
+docker compose -f docker-compose.prod.yml exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB" -c "UPDATE organizations SET deleted_at = NULL WHERE slug = '\''<slug>'\''"'
+```
+`bootstrap` hanya membuat organisasi pertama; organisasi berikutnya dibuat lewat pendaftaran mandiri (bagian 5).
+
+## 5. Email, lupa sandi, dan pendaftaran mandiri
+Kedua fitur opsional dan mati secara bawaan. Instalasi satu domain tidak wajib punya Resend atau Turnstile.
+
+### Email (Resend)
+1. Di Resend, tambahkan domain pengirim lalu pasang rekaman DNS yang diminta sampai domain berstatus **terverifikasi**. Tanpa itu pengiriman ditolak.
+2. Isi `RESEND_API_KEY` dan `MAIL_FROM` (alamat pada domain tersebut) lalu restart. Simpan kunci hanya di `.env` server.
+
+Email lupa sandi dikirim di latar belakang: kegagalan kirim tidak tampak di layar pengguna, periksa log server. Email verifikasi pendaftaran dikirim saat itu juga: bila gagal, pendaftar mendapat pesan galat, permintaannya dihapus (alamat lepas lagi), dan ia bisa mencoba ulang; sebabnya ada di log server.
+
+### Lupa sandi
+Aktif bila email disetel: halaman masuk menampilkan "Lupa sandi?" (`/lupa-sandi`). Tautan di email menuju `<alamat organisasi>/atur-sandi?token=...`, dibangun dari `PUBLIC_BASE_URL` (mode satu domain) atau `<slug>.<BASE_DOMAIN>` (mode banyak domain), tidak pernah dari header `Host`. Jawaban selalu sama, email terdaftar atau tidak. Tautan berlaku 1 jam, sekali pakai, dan hanya yang terakhir diminta; memakainya mengakhiri semua sesi pengguna. Batas: 10 permintaan per jam per IP, 3 email per jam per alamat di tiap organisasi, dan 30 email per organisasi dalam 24 jam bergulir (permintaan di atas batas dijawab sama, tanpa email). Batas per alamat sengaja tidak lintas organisasi agar organisasi lain tidak bisa memblokir pemulihan sandi seseorang. Perhitungkan batas harian ini terhadap kuota kirim Resend bila banyak organisasi.
+
+### Pendaftaran mandiri
+Butuh `BASE_DOMAIN`, email, dan `SIGNUP_ORIGIN`. Halaman depan (formulir daftar, `apps/landing`) dipasang **terpisah** di `SIGNUP_ORIGIN` dan tidak ikut image ini; cara membangun dan memasangnya ada di `apps/landing/README.md`. Ia memanggil `/api/v1/public/signup*` di host yang sama: di host itu `/api/*` harus diteruskan ke aplikasi, sisanya ke aset statis. Bila sebagai gantinya halaman depan dibangun dengan `VITE_API_BASE` ke origin lain, hanya `SIGNUP_ORIGIN` yang diizinkan lintas origin. Tautan verifikasi di email menuju `<SIGNUP_ORIGIN>/verifikasi?token=...`, berlaku 24 jam, sekali pakai; organisasi baru dibuat saat verifikasi. Email itu hanya memuat alamat email penerima, alamat organisasi, dan tautan; nama organisasi dan nama admin sengaja tidak dimuat karena ditulis peminta yang belum terverifikasi. Permintaan kedaluwarsa dibersihkan pekerja latar (`WORKER_ENABLED`).
+
+**Routing halaman depan di Cloudflare** (mis. host `daftar.example.org`, aplikasi di balik Cloudflare Tunnel):
+- Host halaman depan **tidak boleh** host yang sudah tercetak di QR dokumen terbit (tautan `/verifikasi/<kode>`), mis. host aplikasi lama dari masa satu domain. Rute tanpa Worker untuk `/verifikasi/*` tidak cukup, karena `/assets/*` milik halaman aplikasi tetap mengenai Worker.
+- Aktifkan **Always Use HTTPS** (SSL/TLS > Edge Certificates): formulir daftar mengirim kata sandi.
+- Host itu harus punya rekaman DNS ber-proxy yang menuju tunnel (rekaman wildcard `*.example.org` sudah cukup), dan tunnel harus meneruskan host itu ke aplikasi.
+- Buat dua rute Workers di zona: `daftar.example.org/*` ke Worker halaman depan, dan `daftar.example.org/api/*` **tanpa Worker** (*None*). Rute yang lebih spesifik menang, sehingga `/api/*` sampai ke aplikasi.
+- Jangan memakai *Custom Domain* Worker untuk host ini: Custom Domain mengarahkan semua jalur ke Worker dan tidak menyisakan origin untuk `/api/*`.
+
+Sebelum membukanya di server publik:
+- **Isi `TURNSTILE_SECRET_KEY`.** Ini satu-satunya penahan nyata terhadap pendaftaran otomatis; batas per IP, per email, dan `SIGNUP_DAILY_LIMIT` hanya membatasi kerusakan (dan kuota harian yang habis menutup pendaftaran bagi semua orang). Halaman depan harus memasang widget dengan site key pasangannya.
+- **Isi `RESERVED_SLUGS`** dengan setiap subdomain lain yang sudah dipakai, mis. `RESERVED_SLUGS=blog,status`. Bawaan yang sudah terlarang: `www api app admin mail signup files default-site`; bila `SIGNUP_ORIGIN` berbentuk `<label>.<BASE_DOMAIN>`, label itu ikut terlarang otomatis. Terutama di server bersama, tanpa ini orang bisa mendaftarkan nama yang menabrak atau meniru layanan lain.
+- Pastikan `TRUSTED_PROXY` benar dan proxy menyetel/menambahkan `X-Forwarded-For`, kalau tidak batas per IP berlaku untuk semua orang sekaligus.
+
+## 6. Backup dan pemulihan
 Dua hal yang harus dicadangkan bersama: basis data **dan** volume berkas (PDF surat, TTD, lampiran). Simpan keduanya dari saat yang sama.
 ```bash
 # DB
@@ -80,20 +135,20 @@ docker run --rm -v takmirin_storage:/data -v "$PWD":/backup alpine tar xzf /back
 ```
 Jadwalkan harian (cron) dan uji pemulihan berkala di mesin lain. Hash berkas (`file_sha256`/`signed_sha256`) pada tabel `documents` memungkinkan memeriksa bahwa berkas hasil pulih utuh.
 
-## 5. Catatan keamanan
+## 7. Catatan keamanan
 - `JWT_SECRET`: acak panjang, jangan sama dengan contoh, jangan di-commit; mengganti nilainya memutus semua sesi akses (refresh token tetap ada di DB).
 - `COOKIE_SECURE=true` + HTTPS wajib; cookie `access_token`/`refresh_token` httpOnly `SameSite=Lax`, `csrf_token` terbaca skrip (double-submit).
-- Kata sandi: Argon2id; pembatas laju login 5 gagal/menit per IP+email (butuh `TRUSTED_PROXY` benar).
+- Kata sandi: Argon2id; pembatas laju login 5 gagal/menit per IP+organisasi+email (butuh `TRUSTED_PROXY` benar).
 - Akun demo (`*@alhikmah.test`, sandi `Password123!`) hanya untuk dev/QA; seed menolak berjalan di luar `APP_ENV=dev`.
 - Isi surat dari klien disanitasi (`sanitize.HTML`) sebelum dirender ke PDF; halaman publik memakai Markdown tersanitasi tanpa HTML mentah.
 - Berkas hanya dapat diunduh lewat `/files/{id}` berotorisasi (kecuali berkas publik terdaftar); isolasi antar-organisasi lewat `org_id` pada setiap query.
 - Backup berisi data pribadi anggota/donatur: enkripsi dan batasi aksesnya.
 
-## 6. Batasan yang diketahui
+## 8. Batasan yang diketahui
 1. **Konkurensi persetujuan surat keluar.** `approve` menahan satu koneksi DB dan kunci penomoran selama render PDF Chromium (~1 detik per surat); render dibatasi 2 bersamaan (timeout 20 dtk) dan request punya batas 30 dtk. Uji e2e 30 persetujuan paralel lulus (~25 dtk total, nomor unik dan kontigu), tetapi burst > ~35 persetujuan pada satu organisasi dapat memicu 500/timeout 30 dtk karena antrean render dan kolam koneksi (`pgxpool` bawaan `max(4, CPU)`). Praktik: setujui surat bertahap; satu organisasi jarang menyetujui puluhan surat sekaligus. Penomoran tetap aman (rollback = tanpa nomor bolong), pengguna cukup mengulang.
 2. **Privasi pihak ketiga di halaman publik.** Gambar Markdown eksternal pada halaman situs publik dimuat dari domain asalnya (browser pengunjung menghubungi domain itu) dan UI memuat font Google (Google Fonts); keduanya membocorkan IP pengunjung ke pihak ketiga. Mitigasi: host gambar sendiri lewat unggah berkas dan sematkan font secara lokal bila privasi pengunjung krusial.
-3. **Tanpa email/WhatsApp.** Notifikasi hanya in-app + Web Push (lihat catatan iOS).
-4. **Satu organisasi per pengguna**, tanpa fitur lintas-organisasi; multi-org hanya "siap" di level data (`org_id`).
+3. **Tanpa notifikasi email/WhatsApp.** Email hanya untuk lupa sandi dan verifikasi pendaftaran (bagian 5); notifikasi hanya in-app + Web Push (lihat catatan iOS).
+4. **Satu organisasi per pengguna**, tanpa fitur lintas-organisasi. Banyak organisasi dalam satu instalasi dilayani per subdomain (bagian 4).
 5. **Satu instance api** untuk worker lebih aman; beberapa instance diperbolehkan (kunci advisory mencegah pekerjaan ganda) tetapi cache modul/`me` tidak dibagi.
 6. **Penyimpanan berkas di disk lokal** (volume Docker); tanpa S3. Skala ke beberapa host membutuhkan volume bersama.
 7. **Seed**: kas manual berjumlah 62 transaksi (termasuk `saldo_awal`) + 30 dari donasi (dokumentasi tugas 13-be menulis 61; yang benar 62).

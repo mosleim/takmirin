@@ -15,13 +15,14 @@ import (
 	"github.com/takmirin/api/internal/platform/auth"
 	"github.com/takmirin/api/internal/platform/httpx"
 	"github.com/takmirin/api/internal/platform/rbac"
+	"github.com/takmirin/api/internal/platform/tenant"
 )
 
 // MaxRequestBytes batas ukuran body request (berkas terbesar 20 MB + overhead multipart).
 const MaxRequestBytes = 26 << 20
 
 // NewRouter merakit middleware global dan memasang semua modul.
-// Urutan: requestID -> logger -> recover -> CSRF -> Authenticate -> Authorize -> validator OpenAPI -> handler.
+// Urutan: requestID -> logger -> recover -> CORS/gerbang fitur -> CSRF -> Authenticate -> organisasi host -> Authorize -> validator OpenAPI -> handler.
 func NewRouter(d *app.Deps) (http.Handler, error) {
 	httpx.SetLogger(d.Log)
 	resolver, err := rbac.NewResolver(d.Spec)
@@ -42,8 +43,12 @@ func NewRouter(d *app.Deps) (http.Handler, error) {
 		})
 	})
 	r.Use(audit.Middleware)
+	r.Use(corsFor(d.Cfg.SignupOrigin))
+	r.Use(featureGate(d.Cfg.SignupEnabled(), isSignupPath, "Pendaftaran mandiri tidak aktif"))
+	r.Use(featureGate(d.Cfg.MailEnabled(), isPasswordResetPath, "Lupa sandi tidak aktif"))
 	r.Use(auth.CSRF(csrfExempt(resolver)))
 	r.Use(d.Auth.Authenticate)
+	r.Use(tenant.Middleware(d.Cfg, resolver, d.Q))
 	r.Use(rbac.Authorize(resolver, d.Modules))
 	r.Use(httpx.OapiValidator(d.Spec))
 	// Rute di luar kontrak sudah ditolak validator (404); ini jaring pengaman bila ada rute tanpa handler.

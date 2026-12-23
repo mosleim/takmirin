@@ -8,6 +8,6 @@
 import type { Problem } from './problem'
 
 /**
- * Tidak ditemukan (NOT_FOUND / MODULE_DISABLED)
+ * Tidak ditemukan (NOT_FOUND / MODULE_DISABLED / ORG_NOT_FOUND)
  */
 export type NotFoundResponse = Problem

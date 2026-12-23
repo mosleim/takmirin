@@ -5,6 +5,7 @@
  * Kontrak API Takmirin (satu-satunya sumber kebenaran). Respons sukses dibungkus {data} (list: {data, meta}); error application/problem+json.
  * OpenAPI spec version: 1.0.0
  */
+import type { UpdateLetterOutRequestFieldValues } from './updateLetterOutRequestFieldValues'
 
 export interface UpdateLetterOutRequest {
   /** @maxLength 100000 */
@@ -14,6 +15,7 @@ export interface UpdateLetterOutRequest {
    * @maxLength 20
    */
   code?: string
+  field_values?: UpdateLetterOutRequestFieldValues
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   letter_date?: string
   /**

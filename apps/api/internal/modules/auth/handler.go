@@ -100,6 +100,39 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 	httpx.OK(w, me)
 }
 
+// GetAuthConfig memberi tahu halaman login fitur yang aktif.
+func (h *Handler) GetAuthConfig(w http.ResponseWriter, _ *http.Request) {
+	httpx.OK(w, api.AuthConfig{PasswordReset: h.d.Cfg.MailEnabled()})
+}
+
+// ForgotPassword meminta tautan atur ulang sandi; jawabannya tidak bergantung pada ada tidaknya akun.
+func (h *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var req api.ForgotPasswordRequest
+	if err := httpx.Bind(r, &req); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	if err := h.svc.ForgotPassword(r.Context(), req.Email, clientIP(r)); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, api.OkResult{Ok: true})
+}
+
+// ResetPassword mengganti sandi memakai token dari email.
+func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	var req api.ResetPasswordRequest
+	if err := httpx.Bind(r, &req); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	if err := h.svc.ResetPassword(r.Context(), req.Token, req.Password, clientIP(r)); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.NoContent(w)
+}
+
 // ChangePassword mengganti sandi sendiri.
 func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	var req api.ChangePasswordRequest

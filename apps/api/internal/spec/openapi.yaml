@@ -42,6 +42,8 @@ tags:
     description: Donatur dan donasi (modul masjid)
   - name: dashboard
     description: Beranda
+  - name: signup
+    description: Pendaftaran organisasi mandiri (aktif hanya bila SIGNUP_ORIGIN diisi)
 security:
   - cookieAuth: []
 paths:
@@ -188,6 +190,75 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "422":
           $ref: '#/components/responses/ValidationError'
+  /auth/config:
+    get:
+      operationId: getAuthConfig
+      tags:
+        - auth
+      summary: Fitur masuk yang aktif di server ini
+      x-permission: public
+      security: []
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthConfigResponse'
+  /auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      tags:
+        - auth
+      summary: Minta tautan atur ulang sandi lewat email
+      description: Jawaban selalu sama, email terdaftar atau tidak. 404 bila email keluar tidak disetel.
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResultResponse'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+  /auth/reset-password:
+    post:
+      operationId: resetPassword
+      tags:
+        - auth
+      summary: Ganti sandi memakai token dari email
+      description: Token berlaku 1 jam dan sekali pakai; semua sesi pengguna dicabut.
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        "204":
+          description: Berhasil tanpa isi
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+        "429":
+          $ref: '#/components/responses/RateLimited'
   /users:
     get:
       operationId: listUsers
@@ -2641,7 +2712,7 @@ paths:
       operationId: getPublicDefaultSite
       tags:
         - site
-      summary: 'Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi'
+      summary: 'Situs publik organisasi host (BASE_DOMAIN) atau DEFAULT_ORG_SLUG, dipakai beranda `/` tanpa sesi; 404 ORG_NOT_FOUND bila host tanpa organisasi'
       x-permission: public
       security: []
       responses:
@@ -4193,6 +4264,95 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         "403":
           $ref: '#/components/responses/Forbidden'
+  /public/signup/slug:
+    get:
+      operationId: checkSignupSlug
+      tags:
+        - signup
+      summary: Cek ketersediaan alamat organisasi; 404 bila pendaftaran mandiri mati
+      description: 'Hasilnya hanya petunjuk. Alamat yang ditahan permintaan tertunda milik pemanggil sendiri juga terbaca terpakai, padahal POST /public/signup dengan email yang sama tetap menerimanya (kirim ulang).'
+      x-permission: public
+      security: []
+      parameters:
+        - name: slug
+          in: query
+          required: true
+          description: Alamat yang dicek (spasi tepi dibuang, huruf dikecilkan)
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupSlugStatusResponse'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+  /public/signup:
+    post:
+      operationId: createSignup
+      tags:
+        - signup
+      summary: Daftarkan organisasi; tautan verifikasi dikirim ke email pendaftar
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+      responses:
+        "200":
+          description: Permintaan disimpan dan email terkirim
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResultResponse'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+  /public/signup/verify:
+    post:
+      operationId: verifySignup
+      tags:
+        - signup
+      summary: Tukar token dari email menjadi organisasi aktif
+      description: 'Sandi yang tidak cocok dibalas 422 pada field password; token tetap berlaku. 409 INVALID_STATE untuk tautan tak berlaku, 409 CONFLICT bila alamat keburu dipakai (hanya setelah sandi cocok).'
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupVerifyRequest'
+      responses:
+        "200":
+          description: Organisasi dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupVerifiedResponse'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+        "429":
+          $ref: '#/components/responses/RateLimited'
 components:
   securitySchemes:
     cookieAuth:
@@ -4292,7 +4452,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     NotFound:
-      description: Tidak ditemukan (NOT_FOUND / MODULE_DISABLED)
+      description: Tidak ditemukan (NOT_FOUND / MODULE_DISABLED / ORG_NOT_FOUND)
       content:
         application/problem+json:
           schema:
@@ -4658,6 +4818,84 @@ components:
         - kas:report
         - donors:read
         - donors:write
+    SignupRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - org_name
+        - org_kind
+        - slug
+        - full_name
+        - email
+        - password
+      properties:
+        org_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Nama organisasi, tanpa karakter kendali atau baris baru
+        org_kind:
+          type: string
+          enum:
+            - umum
+            - masjid
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Alamat; setelah dinormalkan 3-40 karakter a-z 0-9 -, tidak diawali/diakhiri -, tidak berawalan xn--
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Nama admin, tanpa karakter kendali atau baris baru
+        email:
+          type: string
+          minLength: 3
+          maxLength: 254
+          description: Alamat email saja (tanpa nama tampilan); spasi tepi dan huruf besar dinormalkan server
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+        turnstile_token:
+          type: string
+          maxLength: 2048
+          description: Wajib bila server memakai Turnstile
+    SignupVerifyRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - password
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+        password:
+          type: string
+          description: Kata sandi yang diisi saat mendaftar (12-128 karakter). Batasnya diperiksa server, bukan validator kontrak, agar isian di luar batas dijawab sebagai sandi tidak cocok pada field password.
+    SignupSlugStatus:
+      type: object
+      required:
+        - available
+      properties:
+        available:
+          type: boolean
+        reason:
+          type: string
+          description: Alasan tidak tersedia
+    SignupVerified:
+      type: object
+      required:
+        - slug
+        - login_url
+      properties:
+        slug:
+          type: string
+        login_url:
+          type: string
     OkResult:
       type: object
       required:
@@ -4732,6 +4970,39 @@ components:
       required:
         - file
       description: 'Multipart: satu berkas.'
+    AuthConfig:
+      type: object
+      required:
+        - password_reset
+      properties:
+        password_reset:
+          type: boolean
+    ForgotPasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          minLength: 3
+          maxLength: 254
+          description: Spasi tepi dan huruf besar dinormalkan server
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - password
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
     LoginRequest:
       type: object
       properties:
@@ -6343,6 +6614,31 @@ components:
         created_at:
           type: string
           format: date-time
+    LetterField:
+      type: object
+      required:
+        - key
+        - label
+        - type
+        - required
+      properties:
+        key:
+          type: string
+          pattern: ^[a-z0-9_]{1,40}$
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        type:
+          type: string
+          enum:
+            - text
+            - long_text
+            - date
+            - time
+        required:
+          type: boolean
+      additionalProperties: false
     LetterTemplate:
       type: object
       required:
@@ -6352,9 +6648,14 @@ components:
         - subject_default
         - body_html
         - is_active
+        - fields
         - created_at
         - updated_at
       properties:
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/LetterField'
         id:
           type: string
           format: uuid
@@ -6382,6 +6683,11 @@ components:
     CreateLetterTemplateRequest:
       type: object
       properties:
+        fields:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/LetterField'
         name:
           type: string
           maxLength: 200
@@ -6406,6 +6712,11 @@ components:
     UpdateLetterTemplateRequest:
       type: object
       properties:
+        fields:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/LetterField'
         name:
           type: string
           maxLength: 200
@@ -6433,6 +6744,8 @@ components:
         - recipient
         - subject
         - body_html
+        - fields
+        - field_values
         - letter_date
         - status
         - review_note
@@ -6449,6 +6762,15 @@ components:
         - created_at
         - updated_at
       properties:
+        fields:
+          type: array
+          description: Disalin dari templat; hanya baca.
+          items:
+            $ref: '#/components/schemas/LetterField'
+        field_values:
+          type: object
+          additionalProperties:
+            type: string
         id:
           type: string
           format: uuid
@@ -6527,6 +6849,11 @@ components:
     CreateLetterOutRequest:
       type: object
       properties:
+        field_values:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 2000
         template_id:
           type: string
           format: uuid
@@ -6566,6 +6893,11 @@ components:
     UpdateLetterOutRequest:
       type: object
       properties:
+        field_values:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 2000
         template_id:
           type: string
           format: uuid
@@ -8155,6 +8487,20 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/Health'
+    SignupSlugStatusResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/SignupSlugStatus'
+    SignupVerifiedResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/SignupVerified'
     OkResultResponse:
       type: object
       required:
@@ -8162,6 +8508,13 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/OkResult'
+    AuthConfigResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/AuthConfig'
     MeResponse:
       type: object
       required:

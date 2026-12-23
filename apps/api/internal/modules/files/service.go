@@ -25,6 +25,7 @@ import (
 	"github.com/takmirin/api/internal/platform/httpx"
 	"github.com/takmirin/api/internal/platform/rbac"
 	"github.com/takmirin/api/internal/platform/storage"
+	"github.com/takmirin/api/internal/platform/tenant"
 )
 
 const (
@@ -187,6 +188,10 @@ func (s *Service) OpenPublic(ctx context.Context, id uuid.UUID) (db.File, io.Rea
 	f, err := s.d.Q.GetPublicFile(ctx, id)
 	if err != nil {
 		return db.File{}, nil, err
+	}
+	// Host milik organisasi lain: sama seperti berkas tidak ada. Host tanpa organisasi (domain lama) tetap dilayani.
+	if o, ok := tenant.FromContext(ctx); ok && o.ID != f.OrgID {
+		return db.File{}, nil, pgx.ErrNoRows
 	}
 	rc, err := s.d.Storage.Open(ctx, f.StorageKey)
 	if errors.Is(err, storage.ErrNotFound) {

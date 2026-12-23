@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net/netip"
 	"sync"
 	"time"
 )
@@ -12,6 +13,7 @@ type Limiter struct {
 	window time.Duration
 	now    func() time.Time
 	hits   map[string][]time.Time
+	swept  time.Time // sapuan kunci kedaluwarsa terakhir (hanya Allow)
 }
 
 // NewLimiter membuat limiter: maksimal max kegagalan per window.
@@ -50,9 +52,42 @@ func (l *Limiter) Fail(key string) {
 	l.hits[key] = append(l.hits[key], l.now())
 }
 
+// Allow mencatat satu percobaan dan melaporkan apakah masih di dalam batas, secara atomik
+// (dipakai bila setiap percobaan dihitung, bukan hanya kegagalan). Percobaan yang ditolak tidak dicatat.
+func (l *Limiter) Allow(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	// Kunci yang tidak pernah dipakai lagi harus tetap terbuang: endpoint publik bisa dipanggil dari banyak IP.
+	if now := l.now(); now.Sub(l.swept) >= l.window {
+		for k := range l.hits {
+			l.prune(k)
+		}
+		l.swept = now
+	}
+	if len(l.prune(key)) >= l.max {
+		return false
+	}
+	l.hits[key] = append(l.hits[key], l.now())
+	return true
+}
+
 // Reset menghapus catatan kunci (setelah login sukses).
 func (l *Limiter) Reset(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.hits, key)
+}
+
+// IPKey adalah kunci limiter untuk alamat klien: satu pelanggan IPv6 lazim memegang satu /64 penuh, jadi
+// IPv6 dihitung per /64.
+func IPKey(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil || a.Unmap().Is4() {
+		return ip
+	}
+	p, err := a.WithZone("").Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return p.String()
 }

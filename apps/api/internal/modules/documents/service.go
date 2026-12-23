@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/takmirin/api/internal/app"
+	"github.com/takmirin/api/internal/config"
 	db "github.com/takmirin/api/internal/db/gen"
 	"github.com/takmirin/api/internal/modules/files"
 	"github.com/takmirin/api/internal/platform/audit"
@@ -29,6 +30,7 @@ import (
 	"github.com/takmirin/api/internal/platform/notify"
 	"github.com/takmirin/api/internal/platform/pdf"
 	"github.com/takmirin/api/internal/platform/rbac"
+	"github.com/takmirin/api/internal/platform/tenant"
 )
 
 const (
@@ -449,6 +451,11 @@ func (s *service) Sign(ctx context.Context, c pauth.Claims, id uuid.UUID, ip *ne
 	return s.Get(ctx, c.OrgID, id)
 }
 
+// verifyURL adalah tautan verifikasi dokumen di alamat organisasi.
+func verifyURL(cfg config.Config, slug, code string) string {
+	return tenant.PublicURL(cfg, slug) + "/verifikasi/" + code
+}
+
 // finalize membuat Lembar Pengesahan, menggabungkannya dengan berkas asli, dan menyelesaikan dokumen (dalam tx pemanggil).
 func (s *service) finalize(ctx context.Context, tx pgx.Tx, q *db.Queries, c pauth.Claims, doc Document, orig []byte) (Document, error) {
 	org, err := q.GetOrgForSheet(ctx, c.OrgID)
@@ -461,7 +468,7 @@ func (s *service) finalize(ctx context.Context, tx pgx.Tx, q *db.Queries, c paut
 		return Document{}, err
 	}
 	data := sheetData{Title: doc.Title, VerifyCode: doc.VerifyCode, SHA256: doc.FileSha256,
-		VerifyURL: strings.TrimRight(s.d.Cfg.PublicBaseURL, "/") + "/verifikasi/" + doc.VerifyCode}
+		VerifyURL: verifyURL(s.d.Cfg, org.Slug, doc.VerifyCode)}
 	for _, sg := range m[doc.ID] {
 		ss := sheetSigner{Order: int(sg.StepOrder), Name: sg.SignerName, Role: sg.SignerRole}
 		if sg.SignedAt != nil {
@@ -744,6 +751,10 @@ func (s *service) Verify(ctx context.Context, code string) (verifyOut, error) {
 	row, err := s.d.Q.GetDocumentByVerifyCode(ctx, code)
 	if err != nil {
 		return verifyOut{}, err
+	}
+	// Host milik organisasi lain: sama seperti kode tidak dikenal. Host tanpa organisasi (domain lama) tetap dilayani.
+	if o, ok := tenant.FromContext(ctx); ok && o.ID != row.OrgID {
+		return verifyOut{}, pgx.ErrNoRows
 	}
 	out := verifyOut{Row: row}
 	if row.Status != "signed" || row.SignedFileID == nil || row.SignedSha256 == nil {

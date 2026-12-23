@@ -1,12 +1,5 @@
 import { EditorContent, useEditor } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import Table from '@tiptap/extension-table'
-import TableCell from '@tiptap/extension-table-cell'
-import TableHeader from '@tiptap/extension-table-header'
-import TableRow from '@tiptap/extension-table-row'
-import TextAlign from '@tiptap/extension-text-align'
-import Underline from '@tiptap/extension-underline'
 import {
   AlignCenter,
   AlignJustify,
@@ -17,6 +10,7 @@ import {
   Heading2,
   Heading3,
   Italic,
+  LayoutTemplate,
   List,
   ListOrdered,
   Redo2,
@@ -28,20 +22,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { cn } from '@/lib/cn'
+import { extensions, insertBlock } from './blocks'
+import { BlockSheet } from './BlockSheet'
 import { PLACEHOLDERS } from './labels'
 import './RichTextEditor.css'
-
-// Hanya elemen yang lolos sanitasi backend (internal/platform/sanitize): p, br, strong, em, u, s, ul, ol, li,
-// h1-h4, blockquote, tabel, hr; style hanya text-align. Kode/blok kode dimatikan karena akan dibuang server.
-const extensions = [
-  StarterKit.configure({ code: false, codeBlock: false, heading: { levels: [1, 2, 3] } }),
-  Underline,
-  TextAlign.configure({ types: ['heading', 'paragraph'] }),
-  Table.configure({ resizable: false }),
-  TableRow,
-  TableHeader,
-  TableCell,
-]
 
 interface ToolButton {
   key: string
@@ -55,6 +39,12 @@ interface ToolButton {
 
 const btn =
   'inline-flex min-h-(--size-btn) min-w-(--size-btn) shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold text-text transition-colors hover:bg-primary-soft disabled:opacity-40 disabled:hover:bg-transparent aria-pressed:bg-primary-soft aria-pressed:text-primary'
+
+/** HTML editor; '' bila kosong. Tiptap menganggap tabel bersel kosong "kosong" juga, padahal harus disimpan. */
+function editorHtml(editor: Editor) {
+  const html = editor.getHTML()
+  return editor.isEmpty && !html.includes('<table') ? '' : html
+}
 
 /** Posisi atas visual viewport saat keyboard virtual menggeser tampilan; 0 bila tidak ada pergeseran. */
 function useVisualViewportOffset(active: boolean) {
@@ -75,7 +65,15 @@ function useVisualViewportOffset(active: boolean) {
   return offset
 }
 
-function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: () => void }) {
+function Toolbar({
+  editor,
+  onInsert,
+  onBlock,
+}: {
+  editor: Editor
+  onInsert: () => void
+  onBlock: () => void
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const [rover, setRover] = useState('insert')
   const [focused, setFocused] = useState(false)
@@ -92,6 +90,14 @@ function Toolbar({ editor, onInsert }: { editor: Editor; onInsert: () => void })
         icon: <Braces />,
         text: 'Sisipkan',
         run: onInsert,
+      },
+      {
+        key: 'block',
+        label: 'Sisipkan blok',
+        icon: <LayoutTemplate />,
+        text: 'Blok',
+        disabled: inTable,
+        run: onBlock,
       },
     ],
     [
@@ -315,6 +321,8 @@ export interface RichTextEditorProps {
   invalid?: boolean
   describedBy?: string
   className?: string
+  /** Entri tambahan menu "Sisipkan" (isian khusus templat). */
+  extraPlaceholders?: { name: string; label: string; hint: string }[]
 }
 
 /**
@@ -330,8 +338,10 @@ export function RichTextEditor({
   invalid,
   describedBy,
   className,
+  extraPlaceholders = [],
 }: RichTextEditorProps) {
   const [insertOpen, setInsertOpen] = useState(false)
+  const [blockOpen, setBlockOpen] = useState(false)
   const onChangeRef = useRef(onChange)
   useEffect(() => {
     onChangeRef.current = onChange
@@ -352,7 +362,7 @@ export function RichTextEditor({
         ...(describedBy ? { 'aria-describedby': describedBy } : {}),
       },
     },
-    onUpdate: ({ editor: ed }) => onChangeRef.current?.(ed.isEmpty ? '' : ed.getHTML()),
+    onUpdate: ({ editor: ed }) => onChangeRef.current?.(editorHtml(ed)),
   })
 
   useEffect(() => {
@@ -362,14 +372,26 @@ export function RichTextEditor({
   // sinkronkan perubahan dari luar (templat, reset) tanpa memicu onUpdate
   useEffect(() => {
     if (!editor) return
-    const current = editor.isEmpty ? '' : editor.getHTML()
+    const current = editorHtml(editor)
     if (value !== current) editor.commands.setContent(value, false)
   }, [editor, value])
+
+  /**
+   * Sesudah sheet ditutup. Bukan `commands.focus()`: <dialog> sudah mengembalikan fokus ke editor, sehingga
+   * Tiptap tidak memulihkan seleksi DOM dan ketikan berikutnya hilang.
+   */
+  const refocus = () => requestAnimationFrame(() => editor?.view.focus())
 
   const insert = (name: string) => {
     setInsertOpen(false)
     editor?.commands.insertContent(`{{${name}}}`)
-    requestAnimationFrame(() => editor?.commands.focus())
+    refocus()
+  }
+
+  const insertLayout = (html: string) => {
+    setBlockOpen(false)
+    if (editor) insertBlock(editor, html)
+    refocus()
   }
 
   if (!editor) return null
@@ -385,9 +407,18 @@ export function RichTextEditor({
             disabled && 'opacity-60',
           )}
         >
-          {editable && <Toolbar editor={editor} onInsert={() => setInsertOpen(true)} />}
+          {editable && (
+            <Toolbar
+              editor={editor}
+              onInsert={() => setInsertOpen(true)}
+              onBlock={() => setBlockOpen(true)}
+            />
+          )}
           <EditorContent editor={editor} />
         </div>
+      )}
+      {!readOnly && (
+        <BlockSheet open={blockOpen} onClose={() => setBlockOpen(false)} onInsert={insertLayout} />
       )}
       {!readOnly && (
         <BottomSheet
@@ -397,7 +428,7 @@ export function RichTextEditor({
           description="Placeholder diganti otomatis saat PDF dibuat."
         >
           <ul className="divide-y divide-border pb-2">
-            {PLACEHOLDERS.map((p) => (
+            {[...extraPlaceholders, ...PLACEHOLDERS].map((p) => (
               <li key={p.name}>
                 <button
                   type="button"
@@ -406,7 +437,7 @@ export function RichTextEditor({
                 >
                   <span className="font-semibold">
                     {p.label}{' '}
-                    <code className="ml-1 text-sm font-normal text-primary">{`{{${p.name}}}`}</code>
+                    <code className="ml-1 text-sm font-normal break-all text-primary">{`{{${p.name}}}`}</code>
                   </span>
                   <span className="text-sm text-muted">{p.hint}</span>
                 </button>

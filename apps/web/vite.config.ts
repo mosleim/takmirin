@@ -49,6 +49,7 @@ export default defineConfig({
     port: 5173,
     allowedHosts: true,
     watch: { usePolling: true },
-    proxy: { '/api': { target: proxyTarget, changeOrigin: true } },
+    // Host asli diteruskan ke api: mode banyak domain (BASE_DOMAIN) menentukan organisasi darinya.
+    proxy: { '/api': { target: proxyTarget, changeOrigin: false } },
   },
 })

@@ -12,7 +12,7 @@ SELECT * FROM documents WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL FOR
 -- name: GetDocumentByVerifyCode :one
 -- rules:allow-no-org endpoint publik verifikasi: verify_code unik global; org diturunkan dari baris dokumen
 SELECT d.*, o.name AS org_name
-FROM documents d JOIN organizations o ON o.id = d.org_id
+FROM documents d JOIN organizations o ON o.id = d.org_id AND o.deleted_at IS NULL
 WHERE d.verify_code = $1 AND d.deleted_at IS NULL;
 
 -- name: ListDocuments :many
@@ -130,6 +130,6 @@ WHERE org_id = @org_id AND deleted_at IS NULL AND is_active AND role = ANY(@role
 UPDATE users SET signature_file_id = @file_id WHERE org_id = @org_id AND id = @id AND deleted_at IS NULL;
 
 -- name: GetOrgForSheet :one
-SELECT o.id, o.name, o.address, s.timezone
+SELECT o.id, o.slug, o.name, o.address, s.timezone
 FROM organizations o JOIN organization_settings s ON s.org_id = o.id
 WHERE o.id = $1 AND o.deleted_at IS NULL;
