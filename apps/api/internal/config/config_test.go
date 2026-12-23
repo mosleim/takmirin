@@ -73,3 +73,90 @@ func TestLoad_BaseDomainRejectsNonDomain(t *testing.T) {
 		t.Fatalf("spasi tepi harus dibuang: %q %v", c.BaseDomain, err)
 	}
 }
+
+// setSignupEnv mengosongkan seluruh env pendaftaran/email lalu mengisi yang diberikan.
+func setSignupEnv(t *testing.T, env map[string]string) {
+	t.Helper()
+	t.Setenv("DATABASE_URL", "postgres://x")
+	t.Setenv("APP_ENV", "dev")
+	for _, k := range []string{"BASE_DOMAIN", "SIGNUP_ORIGIN", "RESERVED_SLUGS", "RESEND_API_KEY", "MAIL_FROM", "TURNSTILE_SECRET_KEY", "SIGNUP_DAILY_LIMIT"} {
+		t.Setenv(k, env[k])
+	}
+}
+
+func fullSignupEnv() map[string]string {
+	return map[string]string{"BASE_DOMAIN": "induk.test", "SIGNUP_ORIGIN": "https://depan.test", "RESEND_API_KEY": "re_x", "MAIL_FROM": "no-reply@induk.test"}
+}
+
+func TestSignupConfig(t *testing.T) {
+	for _, missing := range []string{"BASE_DOMAIN", "RESEND_API_KEY", "MAIL_FROM"} {
+		env := fullSignupEnv()
+		env[missing] = "  "
+		setSignupEnv(t, env)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "SIGNUP_ORIGIN") {
+			t.Fatalf("tanpa %s harus ditolak: %v", missing, err)
+		}
+	}
+
+	env := fullSignupEnv()
+	env["SIGNUP_ORIGIN"] = " https://Depan.test/ "
+	env["RESERVED_SLUGS"] = " Takmirin-API, ,depan "
+	env["TURNSTILE_SECRET_KEY"] = "rahasia"
+	env["SIGNUP_DAILY_LIMIT"] = "7"
+	setSignupEnv(t, env)
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.SignupEnabled() || !c.MailEnabled() {
+		t.Fatal("pendaftaran dan email harus aktif")
+	}
+	if c.SignupOrigin != "https://depan.test" || c.ResendAPIKey != "re_x" || c.MailFrom != "no-reply@induk.test" || c.TurnstileSecretKey != "rahasia" || c.SignupDailyLimit != 7 {
+		t.Fatalf("nilai salah: %+v", c)
+	}
+	if strings.Join(c.ReservedSlugs, "|") != "takmirin-api|depan" {
+		t.Fatalf("RESERVED_SLUGS: %q", c.ReservedSlugs)
+	}
+
+	setSignupEnv(t, nil)
+	c, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.SignupEnabled() || c.MailEnabled() || c.SignupDailyLimit != 50 || len(c.ReservedSlugs) != 0 {
+		t.Fatalf("bawaan salah: %+v", c)
+	}
+
+	// Lupa sandi di mode satu domain: email aktif tanpa pendaftaran.
+	setSignupEnv(t, map[string]string{"RESEND_API_KEY": "re_x", "MAIL_FROM": "no-reply@x.test"})
+	if c, err = Load(); err != nil || !c.MailEnabled() || c.SignupEnabled() {
+		t.Fatalf("email saja: %+v %v", c, err)
+	}
+}
+
+func TestSignupConfig_Invalid(t *testing.T) {
+	for k, v := range map[string]string{"SIGNUP_ORIGIN": "depan.test", "SIGNUP_DAILY_LIMIT": "banyak"} {
+		env := fullSignupEnv()
+		env[k] = v
+		setSignupEnv(t, env)
+		if _, err := Load(); err == nil {
+			t.Fatalf("%s=%q harus ditolak", k, v)
+		}
+	}
+	for _, v := range []string{"https://depan.test/daftar", "ftp://depan.test", "https://u@depan.test", "https://depan.test?x=1", "https://"} {
+		env := fullSignupEnv()
+		env["SIGNUP_ORIGIN"] = v
+		setSignupEnv(t, env)
+		if _, err := Load(); err == nil {
+			t.Fatalf("SIGNUP_ORIGIN=%q harus ditolak", v)
+		}
+	}
+	for _, v := range []string{"0", "-1"} {
+		env := fullSignupEnv()
+		env["SIGNUP_DAILY_LIMIT"] = v
+		setSignupEnv(t, env)
+		if _, err := Load(); err == nil {
+			t.Fatalf("SIGNUP_DAILY_LIMIT=%q harus ditolak", v)
+		}
+	}
+}

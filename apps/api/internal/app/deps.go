@@ -13,6 +13,7 @@ import (
 	"github.com/takmirin/api/internal/config"
 	db "github.com/takmirin/api/internal/db/gen"
 	"github.com/takmirin/api/internal/platform/auth"
+	"github.com/takmirin/api/internal/platform/mail"
 	pmodules "github.com/takmirin/api/internal/platform/modules"
 	"github.com/takmirin/api/internal/platform/pdf"
 	"github.com/takmirin/api/internal/platform/storage"
@@ -29,6 +30,8 @@ type Deps struct {
 	Storage storage.Store
 	PDF     *pdf.Renderer
 	Modules *pmodules.Checker
+	// Mail nil bila email keluar tidak disetel (Cfg.MailEnabled false).
+	Mail *mail.Queue
 }
 
 // NewDeps merakit Deps lengkap dari konfigurasi, pool, dan spec.
@@ -38,13 +41,21 @@ func NewDeps(cfg config.Config, pool *pgxpool.Pool, log zerolog.Logger, spec *op
 		return nil, fmt.Errorf("storage: %w", err)
 	}
 	q := db.New(pool)
-	return &Deps{
+	d := &Deps{
 		Cfg: cfg, Pool: pool, Q: q, Log: log, Spec: spec,
 		Auth:    auth.NewManager(cfg.JWTSecret, cfg.CookieSecure),
 		Storage: store,
 		PDF:     pdf.New(cfg.ChromeBin),
 		Modules: pmodules.NewChecker(q),
-	}, nil
+	}
+	if cfg.MailEnabled() {
+		var sender mail.Sender = mail.NewResend(cfg.ResendAPIKey, cfg.MailFrom, "")
+		if cfg.AppEnv == "dev" && cfg.ResendAPIKey == "log" {
+			sender = mail.LogSender{Log: log}
+		}
+		d.Mail = mail.NewQueue(sender, log)
+	}
+	return d, nil
 }
 
 // Tx menjalankan fn dalam satu transaksi; commit bila nil, rollback bila error/panic.

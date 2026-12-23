@@ -196,6 +196,9 @@ func run(log zerolog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if d.Mail != nil {
+		defer d.Mail.Wait()
+	}
 	handler, err := server.NewRouter(d)
 	if err != nil {
 		return err
