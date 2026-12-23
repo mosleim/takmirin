@@ -108,7 +108,7 @@ func TestSignup_StoresRequestAndSendsOneEmail(t *testing.T) {
 	m := e.Mail.Sent[0]
 	assert.Equal(t, "budi@contoh.test", m.To)
 	for _, body := range []string{m.Text, m.HTML} {
-		for _, want := range []string{"Budi Santoso", "budi@contoh.test", "Masjid Baru", "masjid-baru.induk.test", "24 jam", "abaikan"} {
+		for _, want := range []string{"budi@contoh.test", "masjid-baru.induk.test", "24 jam", "abaikan"} {
 			assert.Contains(t, body, want)
 		}
 		assert.NotContains(t, body, "sandi-rahasia-123")
@@ -181,16 +181,25 @@ func TestSignup_AcceptsDottedNames(t *testing.T) {
 	ok(t, register(e, "192.0.2.1", body))
 }
 
-func TestSignup_EscapesUserTextInHTML(t *testing.T) {
+// Peminta anonim bisa menulis apa saja di nama (domain polos pun ditautkan klien email): email dari domain
+// pengelola hanya memuat alamat penerima, alamat organisasi, dan tautan.
+func TestSignup_MailHasNoCallerText(t *testing.T) {
 	e := newEnv(t)
-	body := with(form("masjid-baru", "budi@contoh.test"), "org_name", `<a href="//jahat.test">Klik</a>`)
-	body["full_name"] = `<img src=x onerror=alert(1)>`
+	body := with(form("masjid-baru", "budi@contoh.test"), "org_name", `Menang undian di jahat.test <img src=x>`)
+	body["full_name"] = `Segera buka penipu.test`
 	ok(t, register(e, "192.0.2.1", body))
 	m := e.Mail.Sent[0]
-	assert.NotContains(t, m.HTML, "<img")
-	assert.NotContains(t, m.HTML, `<a href="//jahat.test">`)
-	assert.Contains(t, m.HTML, "&lt;img")
-	assert.NotContains(t, m.Subject, "Klik", "teks pengguna tidak masuk judul")
+	for _, part := range []string{m.Subject, m.Text, m.HTML} {
+		for _, bad := range []string{"jahat", "penipu", "undian", "Segera", "<img", "&lt;img"} {
+			assert.NotContains(t, part, bad)
+		}
+	}
+	for _, part := range []string{m.Text, m.HTML} {
+		assert.Contains(t, part, "budi@contoh.test")
+		assert.Contains(t, part, "masjid-baru.induk.test")
+		assert.Contains(t, part, "/verifikasi?token=")
+		assert.Contains(t, part, "Jika Anda tidak merasa mendaftar, abaikan email ini.")
+	}
 }
 
 func TestSignup_SlugTaken(t *testing.T) {

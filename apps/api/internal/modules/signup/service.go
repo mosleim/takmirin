@@ -105,7 +105,7 @@ func cleanName(field, label, v string, max int) (string, *httpx.FieldError) {
 		return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp, unicode.Bidi_Control)
 	}):
 		return v, bad("memuat karakter yang tidak diizinkan")
-	// Teks ini masuk ke email untuk alamat yang belum terverifikasi: jangan sampai membawa tautan.
+	// Nama ditulis peminta anonim dan tampil di aplikasi serta situs publik: jangan sampai membawa tautan.
 	case strings.Contains(v, "://") || strings.Contains(strings.ToLower(v), "www."):
 		return v, bad("tidak boleh memuat tautan")
 	}
@@ -208,7 +208,7 @@ func (s *Service) Create(ctx context.Context, req api.SignupRequest, ip string) 
 	// Lepas dari konteks request: klien yang putus tidak boleh meninggalkan alamat tertahan tanpa email.
 	bg := context.WithoutCancel(ctx)
 	link := s.d.Cfg.SignupOrigin + "/verifikasi?token=" + url.QueryEscape(token)
-	msg := verificationEmail(req.Email, req.FullName, req.OrgName, tenant.PublicURL(s.d.Cfg, req.Slug), link)
+	msg := verificationEmail(req.Email, tenant.PublicURL(s.d.Cfg, req.Slug), link)
 	if err := s.d.Mail.Sender.Send(bg, msg); err != nil {
 		if derr := s.d.Q.DeleteSignupRequest(bg, requestID); derr != nil {
 			err = errors.Join(err, derr)

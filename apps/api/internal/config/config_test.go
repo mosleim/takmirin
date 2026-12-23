@@ -146,6 +146,25 @@ func TestSignupConfig(t *testing.T) {
 	}
 }
 
+// Label halaman depan yang berada di bawah BASE_DOMAIN terlarang otomatis, tanpa RESERVED_SLUGS.
+func TestSignupConfig_ReservesOriginLabel(t *testing.T) {
+	for origin, want := range map[string]string{
+		"https://daftar.induk.test": "daftar", "https://Daftar.Induk.test:8443": "daftar",
+		"https://induk.test": "", "https://a.b.induk.test": "", "https://daftar.lain.test": "", "https://daftarinduk.test": "",
+	} {
+		env := fullSignupEnv()
+		env["SIGNUP_ORIGIN"] = origin
+		setSignupEnv(t, env)
+		c, err := Load()
+		if err != nil {
+			t.Fatalf("%q: %v", origin, err)
+		}
+		if got := strings.Join(c.ReservedSlugs, "|"); got != want {
+			t.Fatalf("SIGNUP_ORIGIN %q: ReservedSlugs %q, ingin %q", origin, got, want)
+		}
+	}
+}
+
 func TestSignupConfig_Invalid(t *testing.T) {
 	for k, v := range map[string]string{"SIGNUP_ORIGIN": "depan.test", "SIGNUP_DAILY_LIMIT": "banyak"} {
 		env := fullSignupEnv()

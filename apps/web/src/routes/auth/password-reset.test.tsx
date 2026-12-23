@@ -131,21 +131,35 @@ describe('/atur-sandi', () => {
     expect(requestNewLink()).toHaveAttribute('href', '/lupa-sandi')
   })
 
-  it('422 pada field token (tautan rusak): tautan tidak berlaku', async () => {
+  it('token lebih dari 200 karakter (tautan rusak): langsung tidak berlaku', async () => {
+    open(`/atur-sandi?token=${'a'.repeat(201)}`)
+    expect(await invalidLink()).toBeInTheDocument()
+    expect(screen.queryByLabelText('Sandi baru')).not.toBeInTheDocument()
+  })
+
+  it('token tepat 200 karakter masih boleh dicoba', async () => {
+    open(`/atur-sandi?token=${'a'.repeat(200)}`)
+    expect(await screen.findByLabelText('Sandi baru')).toBeInTheDocument()
+  })
+
+  it('422: pesan umum, rincian mentah dari server tidak tampil', async () => {
+    // bentuk asli jawaban validator OpenAPI server: tanpa daftar errors
     mockReset(() =>
       HttpResponse.json(
         {
-          type: 'about:blank',
-          title: 'Galat',
           status: 422,
-          errors: [{ field: 'token', message: 'terlalu panjang' }],
+          code: 'VALIDATION_ERROR',
+          detail:
+            'request body has an error: doesn\'t match schema #/components/schemas/ResetPasswordRequest: Error at "/token": maximum string length is 200',
         },
         { status: 422 },
       ),
     )
-    open('/atur-sandi?token=rusak')
+    open('/atur-sandi?token=abc')
     await submitPassword('rahasia-panjang-1')
-    expect(await invalidLink()).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sandi belum bisa disimpan')
+    expect(screen.queryByText(/request body|schema|maximum string/)).not.toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('sandi kurang dari 12 karakter ditolak di form', async () => {

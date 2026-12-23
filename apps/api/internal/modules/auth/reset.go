@@ -21,8 +21,12 @@ import (
 
 const (
 	resetTTL = time.Hour
-	// maxResetsPerHour: batas email per alamat (lintas akun dan organisasi), agar kotak surat dan kuota pengiriman tidak bisa dihabiskan.
+	// maxResetsPerHour: batas email per alamat di satu organisasi. Sengaja tidak lintas organisasi: siapa pun
+	// bisa membuat organisasi berisi alamat korban lalu menghabiskan jatahnya, memblokir pemulihan sandi aslinya.
 	maxResetsPerHour = 3
+	// maxOrgResetsPerDay: batas email per organisasi per 24 jam, agar satu penyewa tidak bisa menghabiskan
+	// kuota pengiriman bersama.
+	maxOrgResetsPerDay = 30
 )
 
 // errBadResetLink sama untuk semua sebab (acak, terpakai, kedaluwarsa, digantikan, organisasi lain).
@@ -61,8 +65,8 @@ func (s *Service) issueReset(ctx context.Context, slug, email string) (msg mail.
 		return msg, false, err
 	}
 	err = s.d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		// Urutan kunci: alamat email dulu, baru baris pengguna.
-		if err := q.LockPasswordResetEmail(ctx, email); err != nil {
+		// Urutan kunci: organisasi dulu, baru baris pengguna.
+		if err := q.LockPasswordResetOrg(ctx, org.ID); err != nil {
 			return err
 		}
 		u, err := q.LockResetUserByEmail(ctx, db.LockResetUserByEmailParams{OrgID: org.ID, Email: email})
@@ -72,8 +76,12 @@ func (s *Service) issueReset(ctx context.Context, slug, email string) (msg mail.
 		if err != nil {
 			return err
 		}
-		n, err := q.CountRecentPasswordResets(ctx, email)
+		n, err := q.CountRecentPasswordResets(ctx, db.CountRecentPasswordResetsParams{OrgID: org.ID, Email: email})
 		if err != nil || n >= maxResetsPerHour {
+			return err
+		}
+		n, err = q.CountOrgPasswordResets(ctx, org.ID)
+		if err != nil || n >= maxOrgResetsPerDay {
 			return err
 		}
 		if err := (repository{q}).retireResets(ctx, org.ID, u.ID); err != nil {

@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { errorMessage } from '@/components/ui/ErrorState'
 import { StickyActionBar } from '@/components/ui/StickyActionBar'
-import { applyApiErrors } from '@/form/applyApiErrors'
 import { useZodForm } from '@/form/useZodForm'
 import { useReset } from '@/hooks/usePasswordReset'
 import { ApiError } from '@/lib/api-mutator'
@@ -19,6 +18,9 @@ const schema = z
     confirm: z.string().min(1, 'Ulangi sandi baru'),
   })
   .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Konfirmasi sandi tidak sama' })
+
+// sama dengan maxLength token di kontrak; yang lebih panjang pasti tautan rusak
+const MAX_TOKEN = 200
 
 const backToLogin = (
   <Link to="/login" className="mt-5 flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-primary">
@@ -65,9 +67,10 @@ function ResetForm({ token, onInvalid }: { token: string; onInvalid: () => void 
       await reset.mutateAsync({ data: { token, password } })
       await navigate('/login', { replace: true })
     } catch (err) {
-      // 422 pada `token` = tautan terpotong/rusak; form tidak punya field itu
-      if (err instanceof ApiError && (err.status === 409 || err.errors.some((e) => e.field === 'token'))) onInvalid()
-      else if (err instanceof ApiError && err.errors.length > 0) applyApiErrors(form, err)
+      const status = err instanceof ApiError ? err.status : 0
+      if (status === 409) onInvalid()
+      // detail 422 berasal dari validator skema (bahasa Inggris), jangan ditampilkan
+      else if (status === 422) setFormError('Sandi belum bisa disimpan. Periksa isian, atau minta tautan baru.')
       else setFormError(errorMessage(err))
     }
   })
@@ -108,6 +111,6 @@ export function Component() {
   const token = params.get('token')
   // token yang ditolak server diingat per nilainya, agar tautan lain di rute yang sama tetap bisa dipakai
   const [rejected, setRejected] = useState<string | null>(null)
-  if (!token || token === rejected) return <InvalidLink />
+  if (!token || token.length > MAX_TOKEN || token === rejected) return <InvalidLink />
   return <ResetForm key={token} token={token} onInvalid={() => setRejected(token)} />
 }

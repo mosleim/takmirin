@@ -31,14 +31,32 @@ func (q *Queries) ConsumePasswordReset(ctx context.Context, arg ConsumePasswordR
 	return result.RowsAffected(), nil
 }
 
-const countRecentPasswordResets = `-- name: CountRecentPasswordResets :one
+const countOrgPasswordResets = `-- name: CountOrgPasswordResets :one
 SELECT count(*) FROM password_reset_tokens
-WHERE email = $1 AND created_at > now() - interval '1 hour'
+WHERE org_id = $1 AND created_at > now() - interval '24 hours'
 `
 
-// rules:allow-no-org batas email berlaku per alamat di seluruh server, baris yang sudah digantikan tetap dihitung
-func (q *Queries) CountRecentPasswordResets(ctx context.Context, email string) (int64, error) {
-	row := q.db.QueryRow(ctx, countRecentPasswordResets, email)
+// Batas per organisasi; baris yang sudah digantikan tetap dihitung.
+func (q *Queries) CountOrgPasswordResets(ctx context.Context, orgID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countOrgPasswordResets, orgID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countRecentPasswordResets = `-- name: CountRecentPasswordResets :one
+SELECT count(*) FROM password_reset_tokens
+WHERE org_id = $1 AND email = $2 AND created_at > now() - interval '1 hour'
+`
+
+type CountRecentPasswordResetsParams struct {
+	OrgID uuid.UUID
+	Email string
+}
+
+// Batas per alamat di satu organisasi; baris yang sudah digantikan tetap dihitung.
+func (q *Queries) CountRecentPasswordResets(ctx context.Context, arg CountRecentPasswordResetsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentPasswordResets, arg.OrgID, arg.Email)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -173,13 +191,13 @@ func (q *Queries) GetRefreshTokenForUpdate(ctx context.Context, tokenHash string
 	return i, err
 }
 
-const lockPasswordResetEmail = `-- name: LockPasswordResetEmail :exec
-SELECT pg_advisory_xact_lock(hashtextextended('takmirin:reset:' || lower($1::text), 0))
+const lockPasswordResetOrg = `-- name: LockPasswordResetOrg :exec
+SELECT pg_advisory_xact_lock(hashtextextended('takmirin:reset:' || ($1::uuid)::text, 0))
 `
 
-// rules:allow-no-org kunci per alamat email, lintas akun dan organisasi, agar batasnya tidak bisa dibalap
-func (q *Queries) LockPasswordResetEmail(ctx context.Context, email string) error {
-	_, err := q.db.Exec(ctx, lockPasswordResetEmail, email)
+// Kunci per organisasi sampai commit, agar kedua batas email tidak bisa dibalap.
+func (q *Queries) LockPasswordResetOrg(ctx context.Context, orgID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockPasswordResetOrg, orgID)
 	return err
 }
 

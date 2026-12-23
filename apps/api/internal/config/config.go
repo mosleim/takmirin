@@ -124,6 +124,10 @@ func Load() (Config, error) {
 		if c.BaseDomain == "" || !c.MailEnabled() {
 			return c, errors.New("SIGNUP_ORIGIN membutuhkan BASE_DOMAIN, RESEND_API_KEY, dan MAIL_FROM")
 		}
+		// Halaman depan yang tinggal di bawah BASE_DOMAIN: alamatnya tidak boleh didaftarkan organisasi.
+		if label, ok := strings.CutSuffix(u.Hostname(), "."+c.BaseDomain); ok && !strings.Contains(label, ".") {
+			c.ReservedSlugs = append(c.ReservedSlugs, label)
+		}
 	}
 	if v := os.Getenv("COOKIE_SECURE"); v != "" {
 		b, err := strconv.ParseBool(v)

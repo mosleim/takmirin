@@ -3,7 +3,7 @@ CREATE TABLE password_reset_tokens (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id     uuid NOT NULL REFERENCES organizations(id),
   user_id    uuid NOT NULL REFERENCES users(id),
-  -- Alamat yang dikirimi: batas jumlah email dihitung per alamat, lintas akun dan organisasi.
+  -- Alamat yang dikirimi: batas jumlah email dihitung per alamat di tiap organisasi.
   email      citext NOT NULL,
   token_hash text NOT NULL UNIQUE,
   expires_at timestamptz NOT NULL,

@@ -361,8 +361,9 @@ func TestForgotPassword_MailHasNoTenantText(t *testing.T) {
 	assert.Contains(t, m.HTML, "Alamat: https://"+hostA)
 }
 
-// Jatah dihitung per alamat email, bukan per akun: organisasi lain atau akun yang dibuat ulang tidak menambahnya.
-func TestForgotPassword_LimitPerEmailAcrossAccounts(t *testing.T) {
+// Jatah dihitung per (organisasi, alamat): organisasi lain tidak bisa menghabiskannya (memblokir pemulihan
+// sandi korban), dan akun yang dibuat ulang di organisasi yang sama tidak menambahnya.
+func TestForgotPassword_LimitPerOrgAndEmail(t *testing.T) {
 	e := multiEnv(t)
 	orgB := e.CreateOrg("org-b")
 	u := e.CreateUser("sekretaris")
@@ -373,43 +374,79 @@ func TestForgotPassword_LimitPerEmailAcrossAccounts(t *testing.T) {
 		require.Equal(t, http.StatusOK, forgot(e, host, fmt.Sprintf("198.51.100.%d", i), u.Email).Code)
 		e.Deps.Mail.Wait()
 	}
-	ask(hostA, 1)
-	ask(hostA, 2)
-	ask(hostB, 3)
-	ask(hostB, 4)
+	for i := range 4 {
+		ask(hostB, i+1)
+	}
 	assert.Len(t, e.Mail.Sent, 3)
+	for i := range 4 {
+		ask(hostA, i+5)
+	}
+	assert.Len(t, e.Mail.Sent, 6, "permintaan di organisasi lain tidak memakai jatah organisasi ini")
 
 	exec(t, e, `UPDATE users SET deleted_at = now() WHERE id = $1`, u.ID)
 	_, err := e.Pool.Exec(context.Background(), `INSERT INTO users (org_id, email, password_hash, full_name, role)
 		VALUES ($1, $2, 'x', 'Baru', 'sekretaris')`, e.OrgID, u.Email)
 	require.NoError(t, err)
-	ask(hostA, 5)
-	assert.Len(t, e.Mail.Sent, 3, "akun yang dibuat ulang tidak mendapat jatah baru")
+	ask(hostA, 9)
+	assert.Len(t, e.Mail.Sent, 6, "akun yang dibuat ulang tidak mendapat jatah baru")
 }
 
-func TestForgotPassword_ConcurrentAcrossOrgsKeepsEmailLimit(t *testing.T) {
+// seedResets menambah n baris token lama (sudah digantikan) milik organisasi user.
+func seedResets(t *testing.T, e *testutil.Env, userID any, n int) {
+	t.Helper()
+	exec(t, e, `INSERT INTO password_reset_tokens (org_id, user_id, email, token_hash, expires_at, created_at, deleted_at)
+		SELECT u.org_id, u.id, 'lain@test.local', 'seed-' || u.id || '-' || i, now(), now() - interval '2 hours', now()
+		FROM users u, generate_series(1, $2::int) i WHERE u.id = $1`, userID, n)
+}
+
+// Satu organisasi tidak boleh menghabiskan kuota email bersama: 30 per 24 jam.
+func TestForgotPassword_OrgDailyLimit(t *testing.T) {
 	e := multiEnv(t)
-	u := e.CreateUser("sekretaris")
-	hosts := []string{hostA}
-	for i := range 5 {
-		slug := fmt.Sprintf("org-%d", i)
-		other := e.CreateUserIn(e.CreateOrg(slug), "sekretaris")
-		exec(t, e, `UPDATE users SET email = $2 WHERE id = $1`, other.ID, u.Email)
-		hosts = append(hosts, slug+".induk.test")
+	orgB := e.CreateOrg("org-b")
+	u1, u2 := e.CreateUser("sekretaris"), e.CreateUser("bendahara")
+	other := e.CreateUserIn(orgB, "sekretaris")
+	seedResets(t, e, u1.ID, 29)
+
+	ask := func(host, email string, i int) *testutil.Response {
+		resp := forgot(e, host, fmt.Sprintf("198.51.100.%d", i), email)
+		e.Deps.Mail.Wait()
+		return resp
 	}
+	sent := ask(hostA, u1.Email, 1)
+	assert.Len(t, e.Mail.Sent, 1)
+	capped := ask(hostA, u2.Email, 2)
+	assert.Len(t, e.Mail.Sent, 1, "batas harian organisasi")
+	assert.Equal(t, sent.Code, capped.Code)
+	assert.Equal(t, sent.Body.String(), capped.Body.String())
+
+	ask(hostB, other.Email, 3)
+	assert.Len(t, e.Mail.Sent, 2, "organisasi lain tidak terpengaruh")
+
+	exec(t, e, `UPDATE password_reset_tokens SET created_at = created_at - interval '23 hours' WHERE email = 'lain@test.local'`)
+	ask(hostA, u2.Email, 4)
+	assert.Len(t, e.Mail.Sent, 3, "jendela bergulir 24 jam")
+}
+
+func TestForgotPassword_ConcurrentKeepsOrgDailyLimit(t *testing.T) {
+	e := multiEnv(t)
+	var emails []string
+	for range 6 {
+		emails = append(emails, e.CreateUser("sekretaris").Email)
+	}
+	seedResets(t, e, e.CreateUser("bendahara").ID, 28)
 	// Tahan penulisan token sampai semua permintaan berjalan, agar benar-benar bersamaan.
 	ctx := context.Background()
 	tx, err := e.Pool.Begin(ctx)
 	require.NoError(t, err)
 	_, err = tx.Exec(ctx, `LOCK TABLE password_reset_tokens IN SHARE ROW EXCLUSIVE MODE`)
 	require.NoError(t, err)
-	for i, host := range hosts {
-		require.Equal(t, http.StatusOK, forgot(e, host, fmt.Sprintf("198.51.100.%d", i+1), u.Email).Code)
+	for i, email := range emails {
+		require.Equal(t, http.StatusOK, forgot(e, hostA, fmt.Sprintf("198.51.100.%d", i+1), email).Code)
 	}
 	time.Sleep(500 * time.Millisecond)
 	require.NoError(t, tx.Rollback(ctx))
 	e.Deps.Mail.Wait()
-	assert.Len(t, e.Mail.Sent, 3)
+	assert.Len(t, e.Mail.Sent, 2)
 }
 
 func TestResetPassword_DiesWhenAccountChangedByAdmin(t *testing.T) {
