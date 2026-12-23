@@ -102,7 +102,7 @@ Kedua fitur opsional dan mati secara bawaan. Instalasi satu domain tidak wajib p
 1. Di Resend, tambahkan domain pengirim lalu pasang rekaman DNS yang diminta sampai domain berstatus **terverifikasi**. Tanpa itu pengiriman ditolak.
 2. Isi `RESEND_API_KEY` dan `MAIL_FROM` (alamat pada domain tersebut) lalu restart. Simpan kunci hanya di `.env` server.
 
-Email dikirim di latar belakang: kegagalan kirim tidak tampak di layar pengguna, periksa log server.
+Email lupa sandi dikirim di latar belakang: kegagalan kirim tidak tampak di layar pengguna, periksa log server. Email verifikasi pendaftaran dikirim saat itu juga: bila gagal, pendaftar mendapat pesan galat, permintaannya dihapus (alamat lepas lagi), dan ia bisa mencoba ulang; sebabnya ada di log server.
 
 ### Lupa sandi
 Aktif bila email disetel: halaman masuk menampilkan "Lupa sandi?" (`/lupa-sandi`). Tautan di email menuju `<alamat organisasi>/atur-sandi?token=...`, dibangun dari `PUBLIC_BASE_URL` (mode satu domain) atau `<slug>.<BASE_DOMAIN>` (mode banyak domain), tidak pernah dari header `Host`. Jawaban selalu sama, email terdaftar atau tidak. Tautan berlaku 1 jam, sekali pakai, dan hanya yang terakhir diminta; memakainya mengakhiri semua sesi pengguna. Batas: 10 permintaan per jam per IP dan 3 email per jam per alamat.

@@ -65,7 +65,8 @@ function ResetForm({ token, onInvalid }: { token: string; onInvalid: () => void 
       await reset.mutateAsync({ data: { token, password } })
       await navigate('/login', { replace: true })
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) onInvalid()
+      // 422 pada `token` = tautan terpotong/rusak; form tidak punya field itu
+      if (err instanceof ApiError && (err.status === 409 || err.errors.some((e) => e.field === 'token'))) onInvalid()
       else if (err instanceof ApiError && err.errors.length > 0) applyApiErrors(form, err)
       else setFormError(errorMessage(err))
     }

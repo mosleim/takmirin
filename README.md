@@ -50,7 +50,7 @@ Halaman publik: `/p/al-hikmah` (jadwal, kajian, struktur, laporan kas `/p/al-hik
 ```
 apps/api            Go (cmd/server, cmd/seed, internal/modules/<tag>, internal/platform/*)
 apps/web            React + Vite PWA (src/routes/<fitur>, src/hooks, src/lib/api-generated)
-packages/openapi    openapi.yaml - satu-satunya kontrak API (153 operasi)
+packages/openapi    openapi.yaml - satu-satunya kontrak API (160 operasi)
 packages/db         migrations/, queries/ (sqlc), sqlc.yaml
 e2e                 Playwright (tests/, support/, fixtures/)
 Dockerfile          image tunggal (API + web + Chromium); docker-compose.prod.yml = app + Postgres
@@ -155,4 +155,4 @@ Ringkas untuk self-hosting: Anda boleh memakai dan memodifikasi Takmirin untuk o
 > **EN:** Licensed under the GNU AGPL v3.0 only (`AGPL-3.0-only`); see [`LICENSE`](LICENSE).
 
 ## Status proyek
-Semua tugas `01`-`14` selesai (`make tasks`). Ringkasan: 153 operasi OpenAPI berimplementasi penuh (tanpa stub), 18 modul backend (satu per tag OpenAPI), 14 fitur web, PWA dengan prompt pembaruan, seed lengkap, suite e2e Playwright (mobile + desktop). Risiko dan batasan yang diketahui ada di `docs/OPERATIONS.md` bagian "Batasan yang diketahui"; ringkasan akhir proyek di `specs/tasks/14-qa-e2e-docs.md` bagian "Laporan akhir".
+Semua tugas `01`-`14` selesai (`make tasks`). Ringkasan: 160 operasi OpenAPI berimplementasi penuh (tanpa stub), 19 modul backend (satu per tag OpenAPI), 14 fitur web, PWA dengan prompt pembaruan, seed lengkap, suite e2e Playwright (mobile + desktop). Risiko dan batasan yang diketahui ada di `docs/OPERATIONS.md` bagian "Batasan yang diketahui"; ringkasan akhir proyek di `specs/tasks/14-qa-e2e-docs.md` bagian "Laporan akhir".

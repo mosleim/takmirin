@@ -131,6 +131,23 @@ describe('/atur-sandi', () => {
     expect(requestNewLink()).toHaveAttribute('href', '/lupa-sandi')
   })
 
+  it('422 pada field token (tautan rusak): tautan tidak berlaku', async () => {
+    mockReset(() =>
+      HttpResponse.json(
+        {
+          type: 'about:blank',
+          title: 'Galat',
+          status: 422,
+          errors: [{ field: 'token', message: 'terlalu panjang' }],
+        },
+        { status: 422 },
+      ),
+    )
+    open('/atur-sandi?token=rusak')
+    await submitPassword('rahasia-panjang-1')
+    expect(await invalidLink()).toBeInTheDocument()
+  })
+
   it('sandi kurang dari 12 karakter ditolak di form', async () => {
     const bodies = mockReset()
     open('/atur-sandi?token=abc')
