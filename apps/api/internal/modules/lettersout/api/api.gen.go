@@ -18,6 +18,14 @@ const (
 	CookieAuthScopes = "cookieAuth.Scopes"
 )
 
+// Defines values for LetterFieldType.
+const (
+	Date     LetterFieldType = "date"
+	LongText LetterFieldType = "long_text"
+	Text     LetterFieldType = "text"
+	Time     LetterFieldType = "time"
+)
+
 // Defines values for LetterOutStatus.
 const (
 	Draft     LetterOutStatus = "draft"
@@ -36,22 +44,24 @@ const (
 
 // CreateLetterOutRequest defines model for CreateLetterOutRequest.
 type CreateLetterOutRequest struct {
-	BodyHtml   string                `json:"body_html"`
-	Code       string                `json:"code"`
-	LetterDate openapi_types.Date    `json:"letter_date"`
-	Recipient  string                `json:"recipient"`
-	SignerIds  *[]openapi_types.UUID `json:"signer_ids,omitempty"`
-	Subject    string                `json:"subject"`
-	TemplateId *openapi_types.UUID   `json:"template_id"`
+	BodyHtml    string                `json:"body_html"`
+	Code        string                `json:"code"`
+	FieldValues *map[string]string    `json:"field_values,omitempty"`
+	LetterDate  openapi_types.Date    `json:"letter_date"`
+	Recipient   string                `json:"recipient"`
+	SignerIds   *[]openapi_types.UUID `json:"signer_ids,omitempty"`
+	Subject     string                `json:"subject"`
+	TemplateId  *openapi_types.UUID   `json:"template_id"`
 }
 
 // CreateLetterTemplateRequest defines model for CreateLetterTemplateRequest.
 type CreateLetterTemplateRequest struct {
-	BodyHtml       string  `json:"body_html"`
-	Code           string  `json:"code"`
-	IsActive       *bool   `json:"is_active,omitempty"`
-	Name           string  `json:"name"`
-	SubjectDefault *string `json:"subject_default,omitempty"`
+	BodyHtml       string         `json:"body_html"`
+	Code           string         `json:"code"`
+	Fields         *[]LetterField `json:"fields,omitempty"`
+	IsActive       *bool          `json:"is_active,omitempty"`
+	Name           string         `json:"name"`
+	SubjectDefault *string        `json:"subject_default,omitempty"`
 }
 
 // FieldError defines model for FieldError.
@@ -60,14 +70,29 @@ type FieldError struct {
 	Message string `json:"message"`
 }
 
+// LetterField defines model for LetterField.
+type LetterField struct {
+	Key      string          `json:"key"`
+	Label    string          `json:"label"`
+	Required bool            `json:"required"`
+	Type     LetterFieldType `json:"type"`
+}
+
+// LetterFieldType defines model for LetterField.Type.
+type LetterFieldType string
+
 // LetterOut defines model for LetterOut.
 type LetterOut struct {
-	ApprovedAt  *time.Time           `json:"approved_at"`
-	BodyHtml    string               `json:"body_html"`
-	Code        string               `json:"code"`
-	CreatedAt   time.Time            `json:"created_at"`
-	CreatedBy   *openapi_types.UUID  `json:"created_by"`
-	DocumentId  *openapi_types.UUID  `json:"document_id"`
+	ApprovedAt  *time.Time          `json:"approved_at"`
+	BodyHtml    string              `json:"body_html"`
+	Code        string              `json:"code"`
+	CreatedAt   time.Time           `json:"created_at"`
+	CreatedBy   *openapi_types.UUID `json:"created_by"`
+	DocumentId  *openapi_types.UUID `json:"document_id"`
+	FieldValues map[string]string   `json:"field_values"`
+
+	// Fields Disalin dari templat; hanya baca.
+	Fields      []LetterField        `json:"fields"`
 	Id          openapi_types.UUID   `json:"id"`
 	LetterDate  openapi_types.Date   `json:"letter_date"`
 	NumberSeq   *int                 `json:"number_seq"`
@@ -104,6 +129,7 @@ type LetterTemplate struct {
 	BodyHtml       string             `json:"body_html"`
 	Code           string             `json:"code"`
 	CreatedAt      time.Time          `json:"created_at"`
+	Fields         []LetterField      `json:"fields"`
 	Id             openapi_types.UUID `json:"id"`
 	IsActive       bool               `json:"is_active"`
 	Name           string             `json:"name"`
@@ -192,22 +218,24 @@ type RejectLetterOutRequest struct {
 
 // UpdateLetterOutRequest defines model for UpdateLetterOutRequest.
 type UpdateLetterOutRequest struct {
-	BodyHtml   *string               `json:"body_html,omitempty"`
-	Code       *string               `json:"code,omitempty"`
-	LetterDate *openapi_types.Date   `json:"letter_date,omitempty"`
-	Recipient  *string               `json:"recipient,omitempty"`
-	SignerIds  *[]openapi_types.UUID `json:"signer_ids,omitempty"`
-	Subject    *string               `json:"subject,omitempty"`
-	TemplateId *openapi_types.UUID   `json:"template_id"`
+	BodyHtml    *string               `json:"body_html,omitempty"`
+	Code        *string               `json:"code,omitempty"`
+	FieldValues *map[string]string    `json:"field_values,omitempty"`
+	LetterDate  *openapi_types.Date   `json:"letter_date,omitempty"`
+	Recipient   *string               `json:"recipient,omitempty"`
+	SignerIds   *[]openapi_types.UUID `json:"signer_ids,omitempty"`
+	Subject     *string               `json:"subject,omitempty"`
+	TemplateId  *openapi_types.UUID   `json:"template_id"`
 }
 
 // UpdateLetterTemplateRequest defines model for UpdateLetterTemplateRequest.
 type UpdateLetterTemplateRequest struct {
-	BodyHtml       *string `json:"body_html,omitempty"`
-	Code           *string `json:"code,omitempty"`
-	IsActive       *bool   `json:"is_active,omitempty"`
-	Name           *string `json:"name,omitempty"`
-	SubjectDefault *string `json:"subject_default,omitempty"`
+	BodyHtml       *string        `json:"body_html,omitempty"`
+	Code           *string        `json:"code,omitempty"`
+	Fields         *[]LetterField `json:"fields,omitempty"`
+	IsActive       *bool          `json:"is_active,omitempty"`
+	Name           *string        `json:"name,omitempty"`
+	SubjectDefault *string        `json:"subject_default,omitempty"`
 }
 
 // VoidLetterOutRequest defines model for VoidLetterOutRequest.

@@ -6614,6 +6614,31 @@ components:
         created_at:
           type: string
           format: date-time
+    LetterField:
+      type: object
+      required:
+        - key
+        - label
+        - type
+        - required
+      properties:
+        key:
+          type: string
+          pattern: ^[a-z0-9_]{1,40}$
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        type:
+          type: string
+          enum:
+            - text
+            - long_text
+            - date
+            - time
+        required:
+          type: boolean
+      additionalProperties: false
     LetterTemplate:
       type: object
       required:
@@ -6623,9 +6648,14 @@ components:
         - subject_default
         - body_html
         - is_active
+        - fields
         - created_at
         - updated_at
       properties:
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/LetterField'
         id:
           type: string
           format: uuid
@@ -6653,6 +6683,11 @@ components:
     CreateLetterTemplateRequest:
       type: object
       properties:
+        fields:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/LetterField'
         name:
           type: string
           maxLength: 200
@@ -6677,6 +6712,11 @@ components:
     UpdateLetterTemplateRequest:
       type: object
       properties:
+        fields:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/LetterField'
         name:
           type: string
           maxLength: 200
@@ -6704,6 +6744,8 @@ components:
         - recipient
         - subject
         - body_html
+        - fields
+        - field_values
         - letter_date
         - status
         - review_note
@@ -6720,6 +6762,15 @@ components:
         - created_at
         - updated_at
       properties:
+        fields:
+          type: array
+          description: Disalin dari templat; hanya baca.
+          items:
+            $ref: '#/components/schemas/LetterField'
+        field_values:
+          type: object
+          additionalProperties:
+            type: string
         id:
           type: string
           format: uuid
@@ -6798,6 +6849,11 @@ components:
     CreateLetterOutRequest:
       type: object
       properties:
+        field_values:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 2000
         template_id:
           type: string
           format: uuid
@@ -6837,6 +6893,11 @@ components:
     UpdateLetterOutRequest:
       type: object
       properties:
+        field_values:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 2000
         template_id:
           type: string
           format: uuid

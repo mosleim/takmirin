@@ -125,6 +125,7 @@ type LetterTemplate struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	DeletedAt      *time.Time
+	Fields         []byte
 }
 
 type LettersIn struct {
@@ -171,6 +172,8 @@ type LettersOut struct {
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	DeletedAt       *time.Time
+	Fields          []byte
+	FieldValues     []byte
 }
 
 type MasjidCashTransaction struct {

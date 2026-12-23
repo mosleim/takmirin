@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/takmirin/api/internal/modules/lettersout/api"
 )
 
 // placeholders yang diizinkan di templat/isi surat.
@@ -18,9 +20,13 @@ const unnumbered = "[BELUM DIBERI NOMOR]"
 var monthsID = []string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 
 // unknownPlaceholders mengembalikan nama placeholder tak dikenal (urut kemunculan, unik).
-func unknownPlaceholders(body string) []string {
+// {{isian.k}} dikenal hanya bila k ada di fields.
+func unknownPlaceholders(body string, fields []api.LetterField) []string {
 	var out []string
 	seen := map[string]bool{}
+	for _, f := range fields {
+		seen[fieldPrefix+f.Key] = true
+	}
 	for _, m := range placeholderRe.FindAllStringSubmatch(body, -1) {
 		if !placeholderNames[m[1]] && !seen[m[1]] {
 			seen[m[1]] = true
@@ -42,19 +48,25 @@ func hasNomorPlaceholder(body string) bool {
 // letterValues nilai pengisi placeholder (belum di-escape).
 type letterValues struct {
 	Nomor, Tanggal, Perihal, Penerima, Org, AlamatOrg string
+	// Isian HTML siap sisip per nama "isian.<kunci>" (sudah di-escape, lihat fieldHTML).
+	Isian map[string]string
 }
 
 func formatDateID(t time.Time) string {
 	return fmt.Sprintf("%d %s %d", t.Day(), monthsID[t.Month()-1], t.Year())
 }
 
-// fillPlaceholders mengganti placeholder dengan nilai ter-escape; yang tak dikenal dibiarkan.
+// fillPlaceholders mengganti placeholder dengan nilai ter-escape, satu kali jalan (nilai tidak dibaca ulang);
+// yang tak dikenal dibiarkan.
 func fillPlaceholders(body string, v letterValues) string {
 	vals := map[string]string{"nomor": v.Nomor, "tanggal": v.Tanggal, "perihal": v.Perihal, "penerima": v.Penerima, "org": v.Org, "alamat_org": v.AlamatOrg}
 	return placeholderRe.ReplaceAllStringFunc(body, func(tok string) string {
 		name := placeholderRe.FindStringSubmatch(tok)[1]
 		if val, ok := vals[name]; ok {
 			return html.EscapeString(val)
+		}
+		if val, ok := v.Isian[name]; ok {
+			return val
 		}
 		return tok
 	})
