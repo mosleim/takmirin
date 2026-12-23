@@ -44,6 +44,9 @@ export function HomePage() {
         <p className="mt-2 text-muted">
           Aplikasi untuk pengurus: surat, dokumen, anggota, dan kegiatan, nyaman dipakai dari HP.
         </p>
+        <p className="mt-3 text-muted">
+          <span className="text-2xl font-bold text-primary">Rp30.000</span> per bulan per organisasi.
+        </p>
       </header>
 
       <section aria-labelledby="daftar" className="lg:col-start-2 lg:row-span-2 lg:row-start-1">

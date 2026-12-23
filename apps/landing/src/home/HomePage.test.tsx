@@ -18,6 +18,12 @@ it('rute / menampilkan perkenalan, fitur, dan formulir daftar', () => {
   expect(screen.getByText('Data pendaftaran hanya dipakai untuk membuat akun.')).toBeInTheDocument()
 })
 
+it('mencantumkan harga berlangganan', () => {
+  render(<HomePage />)
+  expect(screen.getByText('Rp30.000')).toBeInTheDocument()
+  expect(screen.getByText(/per bulan per organisasi/)).toBeInTheDocument()
+})
+
 it('tautan pasang sendiri menuju VITE_REPO_URL', () => {
   config.repoUrl = 'https://git.example.test/takmirin'
   render(<HomePage />)
