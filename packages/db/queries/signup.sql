@@ -34,6 +34,11 @@ RETURNING id;
 -- rules:allow-no-org permintaan yang emailnya gagal dikirim
 UPDATE signup_requests SET deleted_at = now() WHERE id = $1 AND org_id IS NULL AND deleted_at IS NULL;
 
+-- name: GetPendingSignupByToken :one
+-- rules:allow-no-org organisasinya belum ada; tanpa kunci, hanya untuk memeriksa sandi di luar transaksi
+SELECT * FROM signup_requests
+WHERE token_hash = $1 AND org_id IS NULL AND deleted_at IS NULL AND expires_at > now();
+
 -- name: LockPendingSignupByToken :one
 -- rules:allow-no-org organisasinya belum ada; dikunci agar satu token hanya bisa ditukar sekali
 SELECT * FROM signup_requests

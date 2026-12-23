@@ -26,6 +26,8 @@ const (
 	// requestTTL umur tautan verifikasi; selama itu alamatnya ditahan.
 	requestTTL = 24 * time.Hour
 	msgTaken   = "Alamat sudah dipakai"
+	// msgBadLink: tautan verifikasi acak, sudah dipakai, diganti, atau kedaluwarsa.
+	msgBadLink = "Tautan tidak berlaku"
 	// msgWrongPassword: sandi verifikasi berbeda dari yang diisi saat mendaftar.
 	msgWrongPassword = "Kata sandi tidak cocok dengan yang diisi saat mendaftar"
 	// Batas panjang (karakter), sama dengan kontrak.

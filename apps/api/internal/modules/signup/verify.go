@@ -28,17 +28,29 @@ func (s *Service) Verify(ctx context.Context, token, password, ip string) (api.S
 	if !s.verifies.Allow(pauth.IPKey(ip)) {
 		return api.SignupVerified{}, httpx.RateLimited("Terlalu banyak percobaan verifikasi. Coba lagi sebentar lagi.")
 	}
+	tokenHash := pauth.HashToken(token)
+	// Argon2 dijalankan di luar transaksi: bila di bawah kunci baris, banjir permintaan atas satu token menghabiskan
+	// pool koneksi semua organisasi. Aman tanpa memeriksa ulang hash: token_hash unik dan daftar ulang menyisipkan
+	// baris baru (token baru), jadi hash sandi milik token ini tidak bisa berganti; baris yang keburu dipakai,
+	// diganti, atau kedaluwarsa tidak lagi ditemukan oleh kunci di bawah.
+	p, err := s.d.Q.GetPendingSignupByToken(ctx, tokenHash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return api.SignupVerified{}, httpx.InvalidState(msgBadLink)
+	}
+	if err != nil {
+		return api.SignupVerified{}, err
+	}
+	if err := checkPassword(password, p.PasswordHash); err != nil {
+		return api.SignupVerified{}, err
+	}
 	var slug string
-	err := s.d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	err = s.d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		// Verifikasi kedua atas token yang sama menunggu di sini, lalu tidak menemukan baris.
-		p, err := q.LockPendingSignupByToken(ctx, pauth.HashToken(token))
+		p, err := q.LockPendingSignupByToken(ctx, tokenHash)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return httpx.InvalidState("Tautan tidak berlaku")
+			return httpx.InvalidState(msgBadLink)
 		}
 		if err != nil {
-			return err
-		}
-		if err := checkPassword(password, p.PasswordHash); err != nil {
 			return err
 		}
 		org, _, err := orgcreate.Create(ctx, tx, q, orgcreate.Params{Name: p.OrgName, Slug: p.Slug, Kind: p.OrgKind,

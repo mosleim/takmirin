@@ -121,6 +121,33 @@ func (q *Queries) GetPendingSignupBySlug(ctx context.Context, slug string) (Sign
 	return i, err
 }
 
+const getPendingSignupByToken = `-- name: GetPendingSignupByToken :one
+SELECT id, org_id, org_name, org_kind, slug, full_name, email, password_hash, token_hash, expires_at, created_at, updated_at, deleted_at FROM signup_requests
+WHERE token_hash = $1 AND org_id IS NULL AND deleted_at IS NULL AND expires_at > now()
+`
+
+// rules:allow-no-org organisasinya belum ada; tanpa kunci, hanya untuk memeriksa sandi di luar transaksi
+func (q *Queries) GetPendingSignupByToken(ctx context.Context, tokenHash string) (SignupRequest, error) {
+	row := q.db.QueryRow(ctx, getPendingSignupByToken, tokenHash)
+	var i SignupRequest
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.OrgName,
+		&i.OrgKind,
+		&i.Slug,
+		&i.FullName,
+		&i.Email,
+		&i.PasswordHash,
+		&i.TokenHash,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const lockPendingSignupByToken = `-- name: LockPendingSignupByToken :one
 SELECT id, org_id, org_name, org_kind, slug, full_name, email, password_hash, token_hash, expires_at, created_at, updated_at, deleted_at FROM signup_requests
 WHERE token_hash = $1 AND org_id IS NULL AND deleted_at IS NULL AND expires_at > now()

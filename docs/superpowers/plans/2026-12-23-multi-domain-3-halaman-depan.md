@@ -81,7 +81,7 @@
 - [ ] **Step 1: Tes gagal**
   - Membuka `/verifikasi?token=x` belum memanggil API; ada isian "Kata sandi" (yang diisi saat mendaftar) dan tombol "Aktifkan organisasi"; panggilan `verifySignup(token, password)` terjadi setelah tombol ditekan.
   - Sukses → alamat organisasi dan tombol "Masuk" ke `login_url`.
-  - 422 pada field `password` → pesannya tampil di isian dan bisa dicoba lagi; 422 tanpa `errors` → pesan umum Indonesia, `detail` tidak ditampilkan.
+  - 422 pada field `password` → pesannya tampil di isian dan bisa dicoba lagi, dan di bawah isian tampil kalimat persis ini: "Lupa kata sandi, atau bukan Anda yang mengisi formulir pendaftaran? Daftar lagi dengan email dan alamat yang sama."; 422 tanpa `errors` → pesan umum Indonesia, `detail` tidak ditampilkan.
   - Tanpa token, token lebih dari 200 karakter, atau 409 `INVALID_STATE` → "Tautan tidak berlaku. Bila organisasi Anda sudah aktif, langsung buka alamatnya untuk masuk."
   - 409 `CONFLICT` → tampilkan `detail` dari server (alamat keburu dipakai).
   - 429 → pesan dari server.

@@ -182,6 +182,31 @@ func TestVerify_SlugTakenMeanwhile(t *testing.T) {
 	assert.Zero(t, count(t, e, `SELECT count(*) FROM signup_requests WHERE org_id IS NOT NULL`))
 }
 
+// Argon2 tidak boleh berjalan selagi memegang kunci baris atau transaksi: banjir permintaan atas satu token akan
+// menghabiskan pool milik semua organisasi. Selagi baris dikunci pihak lain, sandi salah tetap langsung dijawab.
+func TestVerify_PasswordCheckedWithoutRowLock(t *testing.T) {
+	e := newEnv(t)
+	token := signupToken(t, e, "masjid-baru", "budi@contoh.test")
+
+	ctx := context.Background()
+	tx, err := e.Pool.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx, `SELECT 1 FROM signup_requests FOR UPDATE`)
+	require.NoError(t, err)
+
+	done := make(chan *testutil.Response, 1)
+	go func() { done <- verifyWith(e, token, "sandi-yang-salah") }()
+	select {
+	case resp := <-done:
+		assertWrongPassword(t, resp)
+	case <-time.After(10 * time.Second):
+		require.NoError(t, tx.Rollback(ctx))
+		<-done
+		t.Fatal("pemeriksaan sandi menunggu kunci baris")
+	}
+}
+
 // Dua verifikasi bersamaan atas token yang sama: keduanya ditahan di kunci baris lalu dilepas sekaligus.
 func TestVerify_Concurrent(t *testing.T) {
 	e := newEnv(t)
@@ -204,7 +229,11 @@ func TestVerify_Concurrent(t *testing.T) {
 			res[i] = verify(e, token)
 		}()
 	}
-	time.Sleep(500 * time.Millisecond)
+	// Tunggu sampai keduanya lolos pemeriksaan sandi dan antre di kunci.
+	assert.Eventually(t, func() bool {
+		return count(t, e, `SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event_type = 'Lock' AND query LIKE '%LockPendingSignupByToken%'`) == 2
+	}, 10*time.Second, 50*time.Millisecond)
 	require.NoError(t, tx.Rollback(ctx))
 	wg.Wait()
 

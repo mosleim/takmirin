@@ -84,7 +84,7 @@
 - Consumes: `app.Deps.Mail`, `Config.SignupEnabled()`.
 - Produces:
   - Tabel `signup_requests`: `id, org_id uuid NULL REFERENCES organizations, org_name, org_kind, slug, full_name, email citext, password_hash, token_hash UNIQUE, expires_at, created_at, updated_at, deleted_at`; unique parsial `(slug) WHERE deleted_at IS NULL AND org_id IS NULL`. `org_id` terisi setelah diverifikasi.
-  - Kontrak (tag `signup`, `x-permission: public`): `GET /public/signup/slug?slug=` `checkSignupSlug` → `{available: bool, reason?: string}`; `POST /public/signup` `createSignup` `{org_name, org_kind, slug, full_name, email, password, turnstile_token?}` → `OkResult` (409 alamat terpakai, 422, 429); `POST /public/signup/verify` `verifySignup` `{token}` → `{slug, login_url}`.
+  - Kontrak (tag `signup`, `x-permission: public`): `GET /public/signup/slug?slug=` `checkSignupSlug` → `{available: bool, reason?: string}`; `POST /public/signup` `createSignup` `{org_name, org_kind, slug, full_name, email, password, turnstile_token?}` → `OkResult` (409 alamat terpakai, 422, 429); `POST /public/signup/verify` `verifySignup` `{token, password}` → `{slug, login_url}`.
   - `func ValidateSlug(slug string, reserved []string) error` di `slug.go`
   - `func corsFor(origin string) func(http.Handler) http.Handler`: hanya path `/api/v1/public/signup*`, `Allow-Methods GET, POST`, `Allow-Headers Content-Type`, preflight 204, tanpa credentials; dipasang sebelum CSRF.
 
