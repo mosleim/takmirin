@@ -7,6 +7,7 @@ const DEAD = 'Tautan tidak berlaku. Bila organisasi Anda sudah aktif, langsung b
 const FORGOT =
   'Lupa kata sandi, atau bukan Anda yang mengisi formulir pendaftaran? Daftar lagi dengan email dan alamat yang sama.'
 const GENERAL = 'Verifikasi tidak bisa diproses. Coba lagi.'
+const UNAVAILABLE = 'Verifikasi tidak bisa dilakukan. Hubungi pengelola layanan ini.'
 
 type Outcome =
   | { kind: 'form' }
@@ -22,7 +23,7 @@ interface Failure {
   general?: string
 }
 
-/** Kegagalan yang masih bisa dicoba lagi. `detail` 422/500 tidak ditampilkan. */
+/** Galat yang tetap di formulir. `detail` 422/500 tidak ditampilkan. */
 function fromServer(err: unknown): Failure {
   if (!(err instanceof ApiError)) return { general: GENERAL }
   switch (err.status) {
@@ -35,7 +36,9 @@ function fromServer(err: unknown): Failure {
       return password ? { password, mismatch: true } : { general: GENERAL }
     }
     default:
-      return { general: err.status >= 500 ? 'Terjadi kesalahan di server. Coba kirim lagi.' : GENERAL }
+      if (err.status >= 500) return { general: 'Terjadi kesalahan di server. Coba kirim lagi.' }
+      // 4xx lain (mis. 404) tidak akan berubah bila diulang.
+      return { general: err.status >= 400 ? UNAVAILABLE : GENERAL }
   }
 }
 
@@ -133,6 +136,7 @@ export function VerifyPage() {
             }}
             hint="Kata sandi yang Anda isi saat mendaftar."
             error={failure.password}
+            announce
             note={failure.mismatch ? FORGOT : undefined}
           />
         </div>

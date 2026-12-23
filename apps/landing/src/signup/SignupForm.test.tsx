@@ -120,13 +120,13 @@ describe('isian', () => {
 
     await user.type(field.orgName(), 'Kunjungi WWW.jahat.test')
     await user.type(field.fullName(), 'http://jahat.test')
-    await user.type(field.slug(), '{Control>}a{/Control}-x-')
+    await user.type(field.slug(), '{Control>}a{/Control}ab')
     await user.type(field.email(), 'ahmad@tanpatitik')
     fireEvent.change(field.password(), { target: { value: 'a'.repeat(129) } })
     await user.click(submitButton())
     expect(field.orgName()).toHaveAccessibleDescription('Nama organisasi tidak boleh memuat tautan')
     expect(field.fullName()).toHaveAccessibleDescription('Nama Anda tidak boleh memuat tautan')
-    expect(field.slug()).toHaveAccessibleDescription(/diawali atau diakhiri tanda hubung/)
+    expect(field.slug()).toHaveAccessibleDescription(/Alamat harus 3-40 karakter/)
     expect(field.email()).toHaveAccessibleDescription('Email tidak valid')
     expect(field.password()).toHaveAccessibleDescription(/Maksimal 128 karakter/)
 
@@ -136,6 +136,51 @@ describe('isian', () => {
     expect(field.orgName()).toHaveAccessibleDescription('Nama organisasi maksimal 120 karakter')
     expect(field.fullName()).toHaveAccessibleDescription('Nama Anda maksimal 100 karakter')
     expect(posts).toHaveLength(0)
+  })
+})
+
+describe('panjang dan alamat', () => {
+  it('batas panjang dihitung per karakter, bukan per unit UTF-16', async () => {
+    const user = setup()
+    await fill(user)
+    fireEvent.change(field.orgName(), { target: { value: '\u{1F54C}'.repeat(120) } })
+    fireEvent.change(field.slug(), { target: { value: 'masjid-emoji' } })
+    fireEvent.change(field.fullName(), { target: { value: '\u{1F54C}'.repeat(100) } })
+    fireEvent.change(field.password(), { target: { value: '\u{1F54C}'.repeat(128) } })
+    await user.click(submitButton())
+    expect(await screen.findByRole('heading', { name: 'Cek email Anda' })).toBeInTheDocument()
+    expect(posts).toHaveLength(1)
+  })
+
+  it('spasi dan tanda hubung di tepi alamat dipangkas saat keluar dari kolom', async () => {
+    const user = setup()
+    await user.type(field.slug(), '  al hikmah  ')
+    await user.tab()
+    expect(field.slug()).toHaveValue('al-hikmah')
+  })
+
+  it('kirim dengan Enter dari kolom alamat juga memangkas tepinya', async () => {
+    const user = setup()
+    await fill(user)
+    await user.clear(field.slug())
+    await user.type(field.slug(), ' -al-hikmah- {Enter}')
+    expect(await screen.findByRole('heading', { name: 'Cek email Anda' })).toBeInTheDocument()
+    expect(posts[0].slug).toBe('al-hikmah')
+  })
+
+  it('akhiran domain ikut dibacakan pada kolom alamat', () => {
+    setup()
+    expect(field.slug()).toHaveAccessibleDescription('.example.test')
+  })
+
+  it('wadah status alamat sudah terpasang sebelum ada isinya', async () => {
+    const user = setup()
+    const live = document.getElementById('isian-slug-status')
+    expect(live).toHaveAttribute('aria-live', 'polite')
+    expect(live).toBeEmptyDOMElement()
+    await user.type(field.slug(), 'masjid-baru')
+    expect(await screen.findByText('Alamat tersedia')).toBeInTheDocument()
+    expect(document.getElementById('isian-slug-status')).toBe(live)
   })
 })
 
@@ -356,6 +401,47 @@ describe('Turnstile', () => {
     await user.click(submitButton())
     await waitFor(() => expect(posts).toHaveLength(2))
     expect(posts[1].turnstile_token).toBe('token-2')
+  })
+
+  it('pesan anti-bot sebagai satu-satunya galat digulir ke layar', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    try {
+      window.turnstile = widget
+      const user = setup()
+      await waitFor(() => expect(widget.render).toHaveBeenCalled())
+      await fill(user)
+      await user.click(submitButton())
+      expect(screen.getByText('Selesaikan verifikasi anti-bot dulu.')).toBeInTheDocument()
+      expect(scroll).toHaveBeenCalledWith({ block: 'center' })
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it('skrip termuat tanpa window.turnstile: ada pesan dan bisa dicoba lagi', async () => {
+    const user = setup()
+    fireEvent.load(script()!)
+    expect(await screen.findByText(/Verifikasi anti-bot tidak bisa dimuat/)).toBeInTheDocument()
+    expect(script()).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Muat lagi' }))
+    window.turnstile = widget
+    fireEvent.load(script()!)
+    await waitFor(() => expect(widget.render).toHaveBeenCalled())
+  })
+
+  it('skrip yang tidak pernah selesai dimuat: pesan setelah 15 detik', async () => {
+    vi.useFakeTimers()
+    try {
+      setup()
+      await act(() => vi.advanceTimersByTimeAsync(14_000))
+      expect(screen.queryByText(/tidak bisa dimuat/)).not.toBeInTheDocument()
+      await act(() => vi.advanceTimersByTimeAsync(1_000))
+      expect(screen.getByText(/Verifikasi anti-bot tidak bisa dimuat/)).toBeInTheDocument()
+      expect(script()).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('token kedaluwarsa tidak dikirim', async () => {

@@ -1,5 +1,6 @@
 // SATU-SATUNYA tempat `fetch` boleh dipakai di halaman depan.
-// Panggilan lintas origin ke endpoint publik: tanpa cookie dan tanpa header CSRF.
+// Endpoint publik: satu host dengan halaman depan (/api/*), atau VITE_API_BASE bila lain.
+// Tanpa cookie dan tanpa header CSRF.
 import { config } from './config'
 
 export interface ApiFieldError {
@@ -60,6 +61,10 @@ async function request<T>(
   const { body, signal, timeoutMs } = init
   const timeout = timeoutMs === undefined ? undefined : new AbortController()
   const timer = timeout && setTimeout(() => timeout.abort(), timeoutMs)
+  // Signal pemanggil tidak boleh hilang ketika ada batas waktu.
+  const abort = () => timeout?.abort()
+  if (signal?.aborted) abort()
+  else signal?.addEventListener('abort', abort)
   let res: Response
   let json: Record<string, unknown> | null
   try {
@@ -76,6 +81,7 @@ async function request<T>(
     throw new ApiError({ status: 0, code: 'NETWORK' })
   } finally {
     clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
   }
   signal?.throwIfAborted()
   if (timeout?.signal.aborted) throw new ApiError({ status: 0, code: 'NETWORK' })
@@ -97,10 +103,10 @@ export function checkSlug(slug: string, signal?: AbortSignal): Promise<SlugStatu
   return request(`/slug?${new URLSearchParams({ slug })}`, { signal })
 }
 
-export async function createSignup(body: SignupBody): Promise<void> {
-  await request('', { body, timeoutMs: WRITE_TIMEOUT_MS })
+export async function createSignup(body: SignupBody, signal?: AbortSignal): Promise<void> {
+  await request('', { body, signal, timeoutMs: WRITE_TIMEOUT_MS })
 }
 
-export function verifySignup(token: string, password: string): Promise<VerifiedSignup> {
-  return request('/verify', { body: { token, password }, timeoutMs: WRITE_TIMEOUT_MS })
+export function verifySignup(token: string, password: string, signal?: AbortSignal): Promise<VerifiedSignup> {
+  return request('/verify', { body: { token, password }, signal, timeoutMs: WRITE_TIMEOUT_MS })
 }

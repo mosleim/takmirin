@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
 const SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+// Skrip yang tidak pernah selesai dimuat dianggap gagal.
+const LOAD_TIMEOUT_MS = 15_000
 
 interface TurnstileOptions {
   sitekey: string
@@ -57,9 +59,22 @@ export function Turnstile({
       })
     }
     let script: HTMLScriptElement | null = null
-    const onError = () => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stop = () => {
+      clearTimeout(timer)
+      script?.removeEventListener('load', onLoad)
+      script?.removeEventListener('error', fail)
+    }
+    const fail = () => {
+      stop()
       script?.remove()
       setFailed(true)
+    }
+    // Termuat tanpa `window.turnstile` (mis. diganti pemblokir iklan) juga gagal.
+    const onLoad = () => {
+      if (!window.turnstile) return fail()
+      stop()
+      mount()
     }
     if (window.turnstile) {
       mount()
@@ -71,12 +86,12 @@ export function Turnstile({
         script.async = true
         document.head.append(script)
       }
-      script.addEventListener('load', mount)
-      script.addEventListener('error', onError)
+      script.addEventListener('load', onLoad)
+      script.addEventListener('error', fail)
+      timer = setTimeout(fail, LOAD_TIMEOUT_MS)
     }
     return () => {
-      script?.removeEventListener('load', mount)
-      script?.removeEventListener('error', onError)
+      stop()
       if (widgetId.current !== undefined) window.turnstile?.remove(widgetId.current)
       widgetId.current = undefined
     }
@@ -90,7 +105,7 @@ export function Turnstile({
     <div>
       <div ref={box} />
       {failed && (
-        <div className="text-sm text-danger-text">
+        <div role="alert" className="text-sm text-danger-text">
           <p>Verifikasi anti-bot tidak bisa dimuat. Periksa koneksi atau pemblokir iklan.</p>
           <button
             type="button"

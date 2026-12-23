@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { ApiError, checkSlug, createSignup, verifySignup, type SignupBody } from './api'
+import { config } from './config'
 
 const BASE = 'https://api.example.test/api/v1/public/signup'
 
@@ -102,6 +103,27 @@ describe('verifySignup', () => {
   })
 })
 
+describe('tanpa VITE_API_BASE', () => {
+  const base = config.apiBase
+  beforeEach(() => {
+    config.apiBase = ''
+  })
+  afterEach(() => {
+    config.apiBase = base
+  })
+
+  it('memanggil /api/v1 di origin halaman', async () => {
+    const own = `${location.origin}/api/v1/public/signup`
+    server.use(
+      http.get(`${own}/slug`, () => HttpResponse.json({ data: { available: true } })),
+      http.post(own, () => HttpResponse.json({ data: { ok: true } })),
+    )
+    await expect(checkSlug('abc')).resolves.toEqual({ available: true })
+    await expect(createSignup(signup)).resolves.toBeUndefined()
+    expect(requests.map((r) => r.url)).toEqual([`${own}/slug?slug=abc`, own])
+  })
+})
+
 describe('batas waktu', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -111,6 +133,17 @@ describe('batas waktu', () => {
     ['createSignup', () => createSignup(signup)],
     ['verifySignup', () => verifySignup('tok', 'sandi')],
   ]
+
+  it.each<[string, (signal: AbortSignal) => Promise<unknown>]>([
+    ['createSignup', (signal) => createSignup(signup, signal)],
+    ['verifySignup', (signal) => verifySignup('tok', 'sandi', signal)],
+  ])('%s: signal pemanggil tetap berlaku di samping batas waktu', async (_name, call) => {
+    server.use(http.post(`${BASE}*`, () => new Promise<never>(() => {})))
+    const controller = new AbortController()
+    const result = call(controller.signal)
+    controller.abort()
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+  })
 
   it.each(writes)('%s: tanpa jawaban 30 detik menjadi ApiError status 0', async (_name, call) => {
     server.use(http.post(`${BASE}*`, () => new Promise<never>(() => {})))

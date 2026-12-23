@@ -183,3 +183,20 @@ it('409 CONFLICT: tampilkan detail server dan jalan untuk daftar lagi', async ()
   expect(screen.getByRole('link', { name: 'Daftar lagi' })).toHaveAttribute('href', '/')
   expect(screen.queryByText(DEAD)).not.toBeInTheDocument()
 })
+
+it('galat sandi diumumkan saat mengirim dengan Enter', async () => {
+  const user = setup()
+  await user.type(password(), '{Enter}')
+  expect(screen.getByRole('alert')).toHaveTextContent('Kata sandi wajib diisi')
+  reply = problem(422, { errors: [{ field: 'password', message: 'Kata sandi tidak cocok' }] })
+  await user.type(password(), 'salah-sekali-ini{Enter}')
+  expect(await screen.findByText('Kata sandi tidak cocok')).toHaveAttribute('role', 'alert')
+})
+
+it.each([400, 403, 404])('%i: tidak menyuruh mencoba lagi', async (status) => {
+  reply = problem(status, { detail: 'pesan server' })
+  await send()
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Verifikasi tidak bisa dilakukan. Hubungi pengelola layanan ini.')
+  expect(alert).not.toHaveTextContent(/coba/i)
+})

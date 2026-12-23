@@ -13,6 +13,7 @@ export function Field({
   status,
   note,
   suffix,
+  announce,
   ...input
 }: InputHTMLAttributes<HTMLInputElement> & {
   label: string
@@ -23,9 +24,11 @@ export function Field({
   /** Penjelasan tambahan di bawah galat. */
   note?: string
   suffix?: string
+  /** Umumkan galat lewat pembaca layar saat muncul. */
+  announce?: boolean
 }) {
   const id = `isian-${name}`
-  const described = [hint && `${id}-hint`, status && `${id}-status`, error && `${id}-error`, note && `${id}-note`]
+  const described = [suffix && `${id}-suffix`, hint && `${id}-hint`, status && `${id}-status`, error && `${id}-error`, note && `${id}-note`]
     .filter(Boolean)
     .join(' ')
   return (
@@ -42,20 +45,25 @@ export function Field({
           aria-describedby={described || undefined}
           {...input}
         />
-        {suffix && <span className="max-w-1/2 text-sm break-all text-muted">{suffix}</span>}
+        {suffix && (
+          <span id={`${id}-suffix`} className="max-w-1/2 shrink-0 text-sm break-all text-muted">
+            {suffix}
+          </span>
+        )}
       </div>
       {hint && (
         <p id={`${id}-hint`} className="mt-1 text-sm text-subtle">
           {hint}
         </p>
       )}
-      {status && (
-        <p id={`${id}-status`} aria-live="polite" className="mt-1 text-sm break-words">
+      {/* Tetap terpasang meski kosong, agar isi yang baru muncul diumumkan. */}
+      {status !== undefined && (
+        <p id={`${id}-status`} aria-live="polite" className="mt-1 text-sm break-words empty:mt-0">
           {status}
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-sm break-words text-danger-text">
+        <p id={`${id}-error`} role={announce ? 'alert' : undefined} className="mt-1 text-sm break-words text-danger-text">
           {error}
         </p>
       )}

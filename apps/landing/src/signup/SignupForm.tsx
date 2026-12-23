@@ -29,9 +29,12 @@ function toSlug(name: string): string {
     .replace(/-+$/, '')
 }
 
+const trimSlug = (slug: string) => slug.replace(/^[-\s]+|[-\s]+$/g, '')
+
 function nameError(label: string, value: string, max: number): string | undefined {
   if (!value) return `${label} wajib diisi`
-  if (value.length > max) return `${label} maksimal ${max} karakter`
+  // Server menghitung per karakter (code point), bukan per unit UTF-16.
+  if ([...value].length > max) return `${label} maksimal ${max} karakter`
   if (value.includes('://') || value.toLowerCase().includes('www.')) return `${label} tidak boleh memuat tautan`
 }
 
@@ -45,7 +48,7 @@ function validate(v: Values): Errors {
     password:
       [...v.password].length < 12
         ? 'Minimal 12 karakter'
-        : v.password.length > 128
+        : [...v.password].length > 128
           ? 'Maksimal 128 karakter'
           : undefined,
   }
@@ -85,6 +88,7 @@ export function SignupForm() {
   // Penjaga klik ganda: state `pending` baru terlihat setelah render berikutnya.
   const busy = useRef(false)
   const form = useRef<HTMLFormElement>(null)
+  const turnstileBox = useRef<HTMLDivElement>(null)
   const slugStatus = useSlugCheck(values.slug)
   const siteKey = config.turnstileSiteKey
 
@@ -105,7 +109,9 @@ export function SignupForm() {
   const showErrors = (next: Errors) => {
     setErrors(next)
     const first = FIELDS.find((name) => next[name])
-    if (first) (form.current?.elements.namedItem(first) as HTMLElement | null)?.focus()
+    // Widget anti-bot tidak bisa difokus; digulir agar pesannya tidak tertinggal di luar layar.
+    if (first === 'turnstile_token') turnstileBox.current?.scrollIntoView?.({ block: 'center' })
+    else if (first) (form.current?.elements.namedItem(first) as HTMLElement | null)?.focus()
   }
 
   async function submit(event: FormEvent) {
@@ -117,7 +123,9 @@ export function SignupForm() {
       org_name: values.org_name.trim(),
       full_name: values.full_name.trim(),
       email: values.email.trim(),
+      slug: trimSlug(values.slug),
     }
+    setValues((v) => ({ ...v, slug: body.slug }))
     const invalid = validate(body)
     if (siteKey && !token) invalid.turnstile_token = NEED_TURNSTILE
     showErrors(invalid)
@@ -206,6 +214,10 @@ export function SignupForm() {
           setSlugEdited(true)
           change({ slug: e.target.value.toLowerCase().replace(/\s+/g, '-') })
         }}
+        onBlur={() => {
+          const slug = trimSlug(values.slug)
+          if (slug !== values.slug) change({ slug })
+        }}
         autoCapitalize="none"
         autoComplete="off"
         spellCheck={false}
@@ -235,11 +247,15 @@ export function SignupForm() {
         error={errors.password}
       />
 
-      {siteKey && <Turnstile siteKey={siteKey} resetSignal={resetSignal} onToken={onToken} />}
-      {errors.turnstile_token && (
-        <p role="alert" className="text-sm text-danger-text">
-          {errors.turnstile_token}
-        </p>
+      {(siteKey || errors.turnstile_token) && (
+        <div ref={turnstileBox}>
+          {siteKey && <Turnstile siteKey={siteKey} resetSignal={resetSignal} onToken={onToken} />}
+          {errors.turnstile_token && (
+            <p role="alert" className="text-sm text-danger-text">
+              {errors.turnstile_token}
+            </p>
+          )}
+        </div>
       )}
 
       <SubmitBar error={general} pending={pending} pendingLabel="Mengirim…">

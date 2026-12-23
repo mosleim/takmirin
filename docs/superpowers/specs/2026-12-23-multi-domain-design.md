@@ -89,11 +89,11 @@ Catatan untuk pembangun: tabel permintaan pendaftaran belum punya `org_id`, jadi
 
 ### Tahap 3: halaman depan
 
-`apps/landing` di repo yang sama: situs statis (Vite + React), di luar image aplikasi, dipasang di Cloudflare. Alamat API dan kunci situs Turnstile dari setelan build; repo tidak memuat nilai milik server tertentu.
+`apps/landing` di repo yang sama: situs statis (Vite + React), di luar image aplikasi, dipasang di Cloudflare. Domain induk dan kunci situs Turnstile dari setelan build; repo tidak memuat nilai milik server tertentu.
 
 Isi: perkenalan singkat dan fitur, tautan pasang sendiri, formulir daftar, layar "cek email", halaman verifikasi dengan tautan ke alamat organisasi. Mobile-first 360px. Tampilan dikerjakan sebagai tugas `claude-design`.
 
-API dipanggil lewat satu nama host khusus di bawah domain induk (mis. `takmirin-api.mosleim.com`) yang masuk `RESERVED_SLUGS`.
+API berada di host yang sama dengan halaman depan dan hanya dibedakan jalurnya (`/api/*`): permintaan `/api/*` diteruskan ke aplikasi, sisanya dilayani aset statis. Tidak ada nama host khusus untuk API.
 
 ### Lupa sandi
 
