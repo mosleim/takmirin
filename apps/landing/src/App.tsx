@@ -1,11 +1,13 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
 
-// Isi kedua rute menyusul: formulir daftar, halaman verifikasi, dan tampilan halaman depan.
+import { VerifyPage } from './verify/VerifyPage'
+
+// Halaman depan (tampilan dan formulir daftar) menyusul.
 export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/verifikasi" element={<Page title="Verifikasi pendaftaran" />} />
+        <Route path="/verifikasi" element={<VerifyPage />} />
         <Route path="*" element={<Page title="Takmirin" />} />
       </Routes>
     </BrowserRouter>

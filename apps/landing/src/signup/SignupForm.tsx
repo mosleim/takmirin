@@ -1,6 +1,7 @@
-import { useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ApiError, createSignup, type SignupBody } from '../api'
 import { config } from '../config'
+import { Field, SubmitBar } from '../form'
 import { Turnstile } from './Turnstile'
 import { slugError, useSlugCheck } from './useSlugCheck'
 
@@ -15,9 +16,6 @@ const EMPTY: Values = { org_name: '', org_kind: 'masjid', slug: '', full_name: '
 
 const NEED_TURNSTILE = 'Selesaikan verifikasi anti-bot dulu.'
 const GENERAL = 'Pendaftaran tidak bisa diproses. Periksa isian lalu coba lagi.'
-
-const INPUT =
-  'min-h-11 w-full min-w-0 scroll-mb-28 rounded-sm border border-border bg-surface px-3 text-base text-text aria-invalid:border-danger'
 
 function toSlug(name: string): string {
   return name
@@ -244,73 +242,9 @@ export function SignupForm() {
         </p>
       )}
 
-      <div className="sticky bottom-0 border-t border-border bg-bg pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
-        {general && (
-          <p role="alert" className="mb-2 rounded-sm bg-danger-soft px-3 py-2 text-sm break-words text-danger-text">
-            {general}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={pending}
-          className="min-h-(--size-btn-lg) w-full rounded-md bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60"
-        >
-          {pending ? 'Mengirim…' : 'Daftar'}
-        </button>
-      </div>
+      <SubmitBar error={general} pending={pending} pendingLabel="Mengirim…">
+        Daftar
+      </SubmitBar>
     </form>
-  )
-}
-
-function Field({
-  label,
-  name,
-  error,
-  hint,
-  status,
-  suffix,
-  ...input
-}: InputHTMLAttributes<HTMLInputElement> & {
-  label: string
-  name: string
-  error?: string
-  hint?: string
-  status?: ReactNode
-  suffix?: string
-}) {
-  const id = `daftar-${name}`
-  const described = [hint && `${id}-hint`, status && `${id}-status`, error && `${id}-error`].filter(Boolean).join(' ')
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-semibold">
-        {label}
-      </label>
-      <div className="flex items-center gap-2">
-        <input
-          id={id}
-          name={name}
-          className={INPUT}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={described || undefined}
-          {...input}
-        />
-        {suffix && <span className="max-w-1/2 text-sm break-all text-muted">{suffix}</span>}
-      </div>
-      {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-sm text-subtle">
-          {hint}
-        </p>
-      )}
-      {status && (
-        <p id={`${id}-status`} aria-live="polite" className="mt-1 text-sm break-words">
-          {status}
-        </p>
-      )}
-      {error && (
-        <p id={`${id}-error`} className="mt-1 text-sm break-words text-danger-text">
-          {error}
-        </p>
-      )}
-    </div>
   )
 }
