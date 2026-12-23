@@ -70,14 +70,14 @@ Aktif hanya bila `SIGNUP_ORIGIN` (mis. `https://takmirin.mosleim.com`) diisi; se
 Endpoint publik (modul baru `signup`):
 - cek ketersediaan alamat;
 - daftar: nama organisasi, jenis (umum/masjid), alamat, nama admin, email, sandi (minimal 12 karakter);
-- verifikasi: menukar token dari email.
+- verifikasi: menukar token dari email, disertai sandi yang diisi saat mendaftar.
 
 CORS hanya untuk `SIGNUP_ORIGIN`, tanpa cookie.
 
 Alur:
 1. Daftar menyimpan permintaan (hash sandi, hash token) selama 24 jam dan menahan alamatnya. Belum ada organisasi.
-2. Resend mengirim tautan ke `SIGNUP_ORIGIN/verifikasi?token=...`. Halaman itu baru memverifikasi setelah tombol ditekan, supaya pemindai email tidak mengaktifkan sendiri. Bila pengiriman gagal, permintaan dihapus dan alamat dilepas.
-3. Verifikasi membuat organisasi, pengaturan, dan `super_admin` dalam satu transaksi dengan audit (logika yang sama dengan `bootstrap`), lalu mengembalikan alamat login organisasi. Token sekali pakai.
+2. Resend mengirim tautan ke `SIGNUP_ORIGIN/verifikasi?token=...`. Halaman itu meminta kata sandi yang diisi saat mendaftar dan baru memverifikasi setelah tombol ditekan, supaya pemindai email tidak mengaktifkan sendiri. Email memberi tahu bahwa sandi akan diminta lagi. Bila pengiriman gagal, permintaan dihapus dan alamat dilepas.
+3. Verifikasi lebih dulu mencocokkan sandi: orang lain yang tahu email dan alamat bisa mendaftar ulang dengan sandinya sendiri, dan tanpa pemeriksaan ini pemilik kotak surat yang mengeklik tautan terbaru akan mengaktifkan akun bersandi orang itu. Sandi salah: 422 pada `password`, tidak ada yang dibuat, token tetap berlaku. Sandi cocok: verifikasi membuat organisasi, pengaturan, dan `super_admin` dalam satu transaksi dengan audit (logika yang sama dengan `bootstrap`), lalu mengembalikan alamat login organisasi. Token sekali pakai.
 
 Alamat: 3 sampai 40 karakter `a-z 0-9 -`, tidak diawali atau diakhiri `-`, tidak berawalan `xn--`. Terlarang: daftar bawaan (`www`, `api`, `app`, `admin`, `mail`) ditambah `RESERVED_SLUGS` dari setelan.
 

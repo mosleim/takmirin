@@ -3,6 +3,8 @@ package signup
 import (
 	"context"
 	"errors"
+	"fmt"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -17,9 +19,12 @@ import (
 
 // Verify menukar token sekali pakai menjadi organisasi beserta super_admin-nya, dalam satu transaksi.
 //
+// Sandi yang diisi saat mendaftar diminta lagi: orang lain yang tahu email dan alamat bisa mendaftar ulang dengan
+// sandinya sendiri, dan pemilik kotak surat yang mengeklik tautannya tidak boleh mengaktifkan akun itu.
+//
 // Halaman depan membedakan dua kegagalan: INVALID_STATE (tautan acak, sudah dipakai, atau kedaluwarsa)
 // dan CONFLICT (tautan sah, tetapi alamatnya keburu dipakai).
-func (s *Service) Verify(ctx context.Context, token, ip string) (api.SignupVerified, error) {
+func (s *Service) Verify(ctx context.Context, token, password, ip string) (api.SignupVerified, error) {
 	if !s.verifies.Allow(pauth.IPKey(ip)) {
 		return api.SignupVerified{}, httpx.RateLimited("Terlalu banyak percobaan verifikasi. Coba lagi sebentar lagi.")
 	}
@@ -31,6 +36,9 @@ func (s *Service) Verify(ctx context.Context, token, ip string) (api.SignupVerif
 			return httpx.InvalidState("Tautan tidak berlaku")
 		}
 		if err != nil {
+			return err
+		}
+		if err := checkPassword(password, p.PasswordHash); err != nil {
 			return err
 		}
 		org, _, err := orgcreate.Create(ctx, tx, q, orgcreate.Params{Name: p.OrgName, Slug: p.Slug, Kind: p.OrgKind,
@@ -50,4 +58,19 @@ func (s *Service) Verify(ctx context.Context, token, ip string) (api.SignupVerif
 		return api.SignupVerified{}, err
 	}
 	return api.SignupVerified{Slug: slug, LoginUrl: tenant.PublicURL(s.d.Cfg, slug) + "/login"}, nil
+}
+
+// checkPassword mencocokkan sandi dengan hash permintaan. Sandi di luar batas kontrak daftar pasti tidak cocok,
+// jadi ditolak tanpa membayar Argon2.
+func checkPassword(password, hash string) error {
+	if n := utf8.RuneCountInString(password); n >= minPassword && n <= maxPassword {
+		ok, err := pauth.Verify(password, hash)
+		if err != nil {
+			return httpx.Internal(fmt.Errorf("signup: periksa kata sandi: %w", err))
+		}
+		if ok {
+			return nil
+		}
+	}
+	return httpx.Validation(msgWrongPassword, httpx.FieldError{Field: "password", Message: msgWrongPassword})
 }

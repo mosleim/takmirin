@@ -231,6 +231,7 @@ export const useCreateSignup = <
   return useMutation(mutationOptions)
 }
 /**
+ * Sandi yang tidak cocok dibalas 422 pada field password; token tetap berlaku. 409 INVALID_STATE untuk tautan tak berlaku, 409 CONFLICT bila alamat keburu dipakai (hanya setelah sandi cocok).
  * @summary Tukar token dari email menjadi organisasi aktif
  */
 export const verifySignup = (

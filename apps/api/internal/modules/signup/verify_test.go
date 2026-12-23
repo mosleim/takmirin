@@ -3,6 +3,7 @@ package signup_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,10 +13,16 @@ import (
 
 	"github.com/takmirin/api/internal/config"
 	"github.com/takmirin/api/internal/modules/signup"
+	"github.com/takmirin/api/internal/platform/httpx"
 	"github.com/takmirin/api/internal/platform/testutil"
 )
 
-const msgInvalidLink = "Tautan tidak berlaku"
+const (
+	msgInvalidLink   = "Tautan tidak berlaku"
+	msgWrongPassword = "Kata sandi tidak cocok dengan yang diisi saat mendaftar"
+	// formPassword: sandi yang diisi form().
+	formPassword = "sandi-rahasia-123"
+)
 
 // signupToken mendaftar lalu mengambil token dari email terakhir.
 func signupToken(t *testing.T, e *testutil.Env, slug, email string) string {
@@ -27,7 +34,21 @@ func signupToken(t *testing.T, e *testutil.Env, slug, email string) string {
 }
 
 func verify(e *testutil.Env, token string) *testutil.Response {
-	return e.NewClient().POST("/public/signup/verify", map[string]any{"token": token})
+	return verifyWith(e, token, formPassword)
+}
+
+func verifyWith(e *testutil.Env, token, password string) *testutil.Response {
+	return e.NewClient().POST("/public/signup/verify", map[string]any{"token": token, "password": password})
+}
+
+func assertWrongPassword(t *testing.T, resp *testutil.Response) {
+	t.Helper()
+	testutil.AssertProblem(t, resp, http.StatusUnprocessableEntity, "VALIDATION_ERROR")
+	var p struct {
+		Errors []httpx.FieldError `json:"errors"`
+	}
+	resp.JSON(t, &p)
+	assert.Equal(t, []httpx.FieldError{{Field: "password", Message: msgWrongPassword}}, p.Errors)
 }
 
 func assertInvalidLink(t *testing.T, resp *testutil.Response) {
@@ -64,7 +85,7 @@ func TestVerify_CreatesOrgAndAdminCanLogin(t *testing.T) {
 
 	c := e.NewClient()
 	c.Host = "masjid-baru.induk.test:8080"
-	login := c.Login("budi@contoh.test", "sandi-rahasia-123")
+	login := c.Login("budi@contoh.test", formPassword)
 	assert.Contains(t, login.Body.String(), `"super_admin"`)
 
 	assert.Equal(t, 1, count(t, e, `SELECT count(*) FROM signup_requests s JOIN organizations o ON o.id = s.org_id
@@ -94,6 +115,53 @@ func TestVerify_SecondClickAndBadTokens(t *testing.T) {
 	assert.Equal(t, after, totals(t, e))
 
 	testutil.AssertProblem(t, verify(e, ""), http.StatusUnprocessableEntity, "VALIDATION_ERROR")
+	testutil.AssertProblem(t, e.NewClient().POST("/public/signup/verify", map[string]any{"token": token}),
+		http.StatusUnprocessableEntity, "VALIDATION_ERROR")
+	// Token tak berlaku dijawab tanpa memeriksa sandi.
+	for _, tk := range []string{token, "token-ngawur", expired, old} {
+		assertInvalidLink(t, verifyWith(e, tk, "sandi-yang-salah"))
+	}
+}
+
+func TestVerify_WrongPassword(t *testing.T) {
+	e := newEnv(t)
+	token := signupToken(t, e, "masjid-baru", "budi@contoh.test")
+	before, audits := totals(t, e), count(t, e, `SELECT count(*) FROM audit_logs`)
+
+	// Kosong dan kepanjangan dijawab sama, bukan pesan Inggris dari validator kontrak.
+	for _, pw := range []string{"sandi-yang-salah", "", "pendek", strings.Repeat("a", 129)} {
+		assertWrongPassword(t, verifyWith(e, token, pw))
+	}
+	assert.Equal(t, before, totals(t, e))
+	assert.Equal(t, audits, count(t, e, `SELECT count(*) FROM audit_logs`))
+	assert.Zero(t, count(t, e, `SELECT count(*) FROM signup_requests WHERE org_id IS NOT NULL OR password_hash = ''`))
+
+	ok(t, verify(e, token))
+	assert.Equal(t, [2]int{before[0] + 1, before[1] + 1}, totals(t, e))
+}
+
+// Panjang maksimum kontrak daftar (128 karakter, bukan byte) harus tetap bisa diverifikasi.
+func TestVerify_LongestPassword(t *testing.T) {
+	e := newEnv(t)
+	pw := strings.Repeat("é", 128)
+	ok(t, register(e, "192.0.2.1", with(form("masjid-baru", "budi@contoh.test"), "password", pw)))
+	found := tokenRe.FindStringSubmatch(e.Mail.Sent[0].Text)
+	require.Len(t, found, 2)
+	ok(t, verifyWith(e, found[1], pw))
+}
+
+// Orang lain yang tahu email dan alamat mendaftar ulang dengan sandinya sendiri: pemilik kotak surat yang
+// mengeklik tautan terbaru dengan sandinya tidak boleh mengaktifkan akun bersandi orang lain.
+func TestVerify_PreHijackingRejected(t *testing.T) {
+	e := newEnv(t)
+	signupToken(t, e, "masjid-baru", "budi@contoh.test")
+	ok(t, register(e, "198.51.100.7", with(form("masjid-baru", "budi@contoh.test"), "password", "sandi-penyusup-456")))
+	found := tokenRe.FindStringSubmatch(e.Mail.Sent[len(e.Mail.Sent)-1].Text)
+	require.Len(t, found, 2)
+	before := totals(t, e)
+
+	assertWrongPassword(t, verify(e, found[1]))
+	assert.Equal(t, before, totals(t, e))
 }
 
 func TestVerify_SlugTakenMeanwhile(t *testing.T) {
@@ -106,6 +174,8 @@ func TestVerify_SlugTakenMeanwhile(t *testing.T) {
 
 	for _, tk := range []string{token, off, token} {
 		testutil.AssertProblem(t, verify(e, tk), http.StatusConflict, "CONFLICT")
+		// Keadaan alamat baru diberitahukan setelah sandi cocok.
+		assertWrongPassword(t, verifyWith(e, tk, "sandi-yang-salah"))
 	}
 	assert.Equal(t, before, totals(t, e))
 	assert.Equal(t, audits, count(t, e, `SELECT count(*) FROM audit_logs`))
@@ -148,10 +218,13 @@ func TestVerify_Concurrent(t *testing.T) {
 
 func TestVerify_RateLimit(t *testing.T) {
 	e := newEnv(t)
-	for range 20 {
+	// Sandi salah ikut dihitung batas per IP, sehingga sandi tidak bisa ditebak bebas.
+	token := signupToken(t, e, "masjid-baru", "budi@contoh.test")
+	for range 10 {
 		assertInvalidLink(t, verify(e, "token-ngawur"))
+		assertWrongPassword(t, verifyWith(e, token, "sandi-yang-salah"))
 	}
-	testutil.AssertProblem(t, verify(e, "token-ngawur"), http.StatusTooManyRequests, "RATE_LIMITED")
+	testutil.AssertProblem(t, verify(e, token), http.StatusTooManyRequests, "RATE_LIMITED")
 }
 
 func TestCleanupJob(t *testing.T) {

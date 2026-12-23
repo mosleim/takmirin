@@ -108,7 +108,7 @@ func TestSignup_StoresRequestAndSendsOneEmail(t *testing.T) {
 	m := e.Mail.Sent[0]
 	assert.Equal(t, "budi@contoh.test", m.To)
 	for _, body := range []string{m.Text, m.HTML} {
-		for _, want := range []string{"budi@contoh.test", "masjid-baru.induk.test", "24 jam", "abaikan"} {
+		for _, want := range []string{"budi@contoh.test", "masjid-baru.induk.test", "24 jam", "abaikan", "kata sandi yang Anda isi saat mendaftar"} {
 			assert.Contains(t, body, want)
 		}
 		assert.NotContains(t, body, "sandi-rahasia-123")

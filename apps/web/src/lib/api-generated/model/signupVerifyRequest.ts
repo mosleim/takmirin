@@ -7,6 +7,8 @@
  */
 
 export interface SignupVerifyRequest {
+  /** Kata sandi yang diisi saat mendaftar (12-128 karakter). Batasnya diperiksa server, bukan validator kontrak, agar isian di luar batas dijawab sebagai sandi tidak cocok pada field password. */
+  password: string
   /**
    * @minLength 1
    * @maxLength 200

@@ -4329,6 +4329,7 @@ paths:
       tags:
         - signup
       summary: Tukar token dari email menjadi organisasi aktif
+      description: 'Sandi yang tidak cocok dibalas 422 pada field password; token tetap berlaku. 409 INVALID_STATE untuk tautan tak berlaku, 409 CONFLICT bila alamat keburu dipakai (hanya setelah sandi cocok).'
       x-permission: public
       security: []
       requestBody:
@@ -4866,11 +4867,15 @@ components:
       additionalProperties: false
       required:
         - token
+        - password
       properties:
         token:
           type: string
           minLength: 1
           maxLength: 200
+        password:
+          type: string
+          description: Kata sandi yang diisi saat mendaftar (12-128 karakter). Batasnya diperiksa server, bukan validator kontrak, agar isian di luar batas dijawab sebagai sandi tidak cocok pada field password.
     SignupSlugStatus:
       type: object
       required:

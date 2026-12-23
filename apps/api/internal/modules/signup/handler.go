@@ -56,7 +56,7 @@ func (h *Handler) VerifySignup(w http.ResponseWriter, r *http.Request) {
 		httpx.Fail(w, r, err)
 		return
 	}
-	res, err := h.svc.Verify(r.Context(), req.Token, clientIP(r))
+	res, err := h.svc.Verify(r.Context(), req.Token, req.Password, clientIP(r))
 	if err != nil {
 		httpx.Fail(w, r, err)
 		return

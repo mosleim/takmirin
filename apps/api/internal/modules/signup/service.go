@@ -26,9 +26,11 @@ const (
 	// requestTTL umur tautan verifikasi; selama itu alamatnya ditahan.
 	requestTTL = 24 * time.Hour
 	msgTaken   = "Alamat sudah dipakai"
+	// msgWrongPassword: sandi verifikasi berbeda dari yang diisi saat mendaftar.
+	msgWrongPassword = "Kata sandi tidak cocok dengan yang diisi saat mendaftar"
 	// Batas panjang (karakter), sama dengan kontrak.
 	maxOrgName, maxFullName, maxEmail = 120, 100, 254
-	minPassword                       = 12
+	minPassword, maxPassword          = 12, 128
 	// maxPerEmail: batas permintaan per alamat email dalam 24 jam, agar satu kotak surat tidak bisa dibanjiri
 	// dengan berganti-ganti IP dan alamat.
 	maxPerEmail = 5

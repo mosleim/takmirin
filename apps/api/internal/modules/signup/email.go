@@ -13,7 +13,7 @@ import (
 func verificationEmail(to, orgURL, link string) mail.Message {
 	const (
 		intro  = "Ada permintaan pendaftaran organisasi di Takmirin dengan email dan alamat berikut."
-		action = "Untuk mengaktifkannya, buka tautan ini (berlaku 24 jam, sekali pakai):"
+		action = "Untuk mengaktifkannya, buka tautan ini (berlaku 24 jam, sekali pakai), lalu masukkan kata sandi yang Anda isi saat mendaftar:"
 		ignore = "Jika Anda tidak merasa mendaftar, abaikan email ini. Tanpa tautan itu dibuka, tidak ada yang dibuat."
 	)
 	text := fmt.Sprintf("Halo,\n\n%s\n\nEmail: %s\nAlamat: %s\n\n%s\n%s\n\n%s\n", intro, to, orgURL, action, link, ignore)

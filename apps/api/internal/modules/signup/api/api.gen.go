@@ -146,7 +146,9 @@ type SignupVerifiedResponse struct {
 
 // SignupVerifyRequest defines model for SignupVerifyRequest.
 type SignupVerifyRequest struct {
-	Token string `json:"token"`
+	// Password Kata sandi yang diisi saat mendaftar (12-128 karakter). Batasnya diperiksa server, bukan validator kontrak, agar isian di luar batas dijawab sebagai sandi tidak cocok pada field password.
+	Password string `json:"password"`
+	Token    string `json:"token"`
 }
 
 // Conflict defines model for Conflict.

@@ -37,9 +37,9 @@
 - Modify: `pnpm-lock.yaml`, `Makefile` (`test-landing` masuk `test`; lint dan typecheck landing masuk `lint`), `Dockerfile` (salin `apps/landing/package.json` sebelum `pnpm install --frozen-lockfile`)
 
 **Interfaces:**
-- Produces: `config: {apiBase, baseDomain, turnstileSiteKey, repoUrl}`; `class ApiError {status, code, detail, errors}`; `checkSlug(slug, signal): Promise<{available: boolean; reason?: string}>`; `createSignup(body): Promise<void>`; `verifySignup(token): Promise<{slug: string; login_url: string}>`. Rute: `/` dan `/verifikasi`.
+- Produces: `config: {apiBase, baseDomain, turnstileSiteKey, repoUrl}`; `class ApiError {status, code, detail, errors}`; `checkSlug(slug, signal): Promise<{available: boolean; reason?: string}>`; `createSignup(body): Promise<void>`; `verifySignup(token, password): Promise<{slug: string; login_url: string}>`. Rute: `/` dan `/verifikasi`.
 
-- [ ] **Step 1: Tes gagal:** ketiga fungsi memanggil `${apiBase}/api/v1/public/signup...` tanpa credentials; problem+json menjadi `ApiError` dengan `detail`; gagal jaringan menjadi `ApiError` `status: 0`.
+- [ ] **Step 1: Tes gagal:** ketiga fungsi memanggil `${apiBase}/api/v1/public/signup...` dengan `fetch` biasa, tanpa credentials dan tanpa header CSRF; problem+json menjadi `ApiError` dengan `detail` dan `errors`; gagal jaringan (termasuk 502 dari proxy tanpa header CORS) menjadi `ApiError` `status: 0`.
 - [ ] **Step 2:** `make test-landing`; gagal.
 - [ ] **Step 3:** Implementasikan.
 - [ ] **Step 4:** `make test-landing`, `make lint`, `make image-smoke` lulus (membuktikan image tidak rusak).
@@ -59,7 +59,11 @@
   - Alamat terisi otomatis dari nama organisasi (huruf kecil, spasi jadi `-`) sampai diubah manual.
   - Cek alamat ditunda 400 ms; respons usang diabaikan.
   - Sukses → "Cek email Anda" berisi alamat email.
-  - Gagal jaringan → isian tetap, "Tidak bisa menghubungi server. Coba lagi."; 409 → galat di kolom Alamat; 429 → pesan dari server.
+  - Gagal jaringan (termasuk 502 proxy tanpa header CORS) → isian tetap, "Tidak bisa menghubungi server. Coba lagi."; 409 → galat di kolom Alamat; 429 → pesan dari server.
+  - 422 dengan `errors` → galat di kolom masing-masing; 422 tanpa `errors` → pesan umum Indonesia, `detail` tidak ditampilkan.
+  - 500 → pesan umum; kirim ulang aman.
+  - Setelah tiap kirim yang gagal, widget Turnstile direset (galat field `turnstile_token` ikut ditampilkan).
+  - Cek alamat hanya saran: tombol daftar tidak dinonaktifkan karenanya.
   - Klik ganda → satu permintaan.
 - [ ] **Step 2:** Gagal.
 - [ ] **Step 3:** Implementasikan. Turnstile: skrip `https://challenges.cloudflare.com/turnstile/v0/api.js`, hanya bila site key diisi.
@@ -75,10 +79,13 @@
 - Consumes: `verifySignup`.
 
 - [ ] **Step 1: Tes gagal**
-  - Membuka `/verifikasi?token=x` belum memanggil API; panggilan terjadi setelah tombol "Aktifkan organisasi".
+  - Membuka `/verifikasi?token=x` belum memanggil API; ada isian "Kata sandi" (yang diisi saat mendaftar) dan tombol "Aktifkan organisasi"; panggilan `verifySignup(token, password)` terjadi setelah tombol ditekan.
   - Sukses → alamat organisasi dan tombol "Masuk" ke `login_url`.
-  - Tanpa token atau 409 → "Tautan tidak berlaku. Bila organisasi Anda sudah aktif, langsung buka alamatnya untuk masuk."
-  - Gagal jaringan → tombol bisa dicoba lagi.
+  - 422 pada field `password` → pesannya tampil di isian dan bisa dicoba lagi; 422 tanpa `errors` → pesan umum Indonesia, `detail` tidak ditampilkan.
+  - Tanpa token, token lebih dari 200 karakter, atau 409 `INVALID_STATE` → "Tautan tidak berlaku. Bila organisasi Anda sudah aktif, langsung buka alamatnya untuk masuk."
+  - 409 `CONFLICT` → tampilkan `detail` dari server (alamat keburu dipakai).
+  - 429 → pesan dari server.
+  - Gagal jaringan (termasuk 502 proxy tanpa header CORS) → tombol bisa dicoba lagi.
 - [ ] **Step 2:** Gagal.
 - [ ] **Step 3:** Implementasikan.
 - [ ] **Step 4:** Lulus.
