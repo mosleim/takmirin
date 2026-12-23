@@ -102,6 +102,32 @@ describe('verifySignup', () => {
   })
 })
 
+describe('batas waktu', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const writes: [string, () => Promise<unknown>][] = [
+    ['createSignup', () => createSignup(signup)],
+    ['verifySignup', () => verifySignup('tok', 'sandi')],
+  ]
+
+  it.each(writes)('%s: tanpa jawaban 30 detik menjadi ApiError status 0', async (_name, call) => {
+    server.use(http.post(`${BASE}*`, () => new Promise<never>(() => {})))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let settled: unknown
+    void call().catch((err: unknown) => {
+      settled = err
+    })
+    await vi.advanceTimersByTimeAsync(29_000)
+    expect(settled).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1_000)
+    vi.useRealTimers()
+    await vi.waitFor(() => expect(settled).toBeInstanceOf(ApiError))
+    expect(settled).toMatchObject({ status: 0, code: 'NETWORK' })
+  })
+})
+
 describe('galat', () => {
   const calls: [string, () => Promise<unknown>][] = [
     ['checkSlug', () => checkSlug('abc')],

@@ -46,25 +46,39 @@ export interface VerifiedSignup {
 
 const SIGNUP = '/api/v1/public/signup'
 
-/** Mengembalikan isi `data`. Pembatalan lewat signal tetap dilempar sebagai AbortError. */
-async function request<T>(path: string, init: { body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  const { body, signal } = init
+// Batas tunggu permintaan tulis, agar formulir tidak berputar selamanya.
+const WRITE_TIMEOUT_MS = 30_000
+
+/**
+ * Mengembalikan isi `data`. Pembatalan lewat signal tetap dilempar sebagai AbortError;
+ * lewat batas waktu dianggap gagal jaringan.
+ */
+async function request<T>(
+  path: string,
+  init: { body?: unknown; signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<T> {
+  const { body, signal, timeoutMs } = init
+  const timeout = timeoutMs === undefined ? undefined : new AbortController()
+  const timer = timeout && setTimeout(() => timeout.abort(), timeoutMs)
   let res: Response
+  let json: Record<string, unknown> | null
   try {
     res = await fetch(`${config.apiBase}${SIGNUP}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: 'omit',
-      signal,
+      signal: timeout?.signal ?? signal,
     })
+    json = (await res.json().catch(() => null)) as Record<string, unknown> | null
   } catch (err) {
     if (signal?.aborted) throw err
     throw new ApiError({ status: 0, code: 'NETWORK' })
+  } finally {
+    clearTimeout(timer)
   }
-
-  const json = (await res.json().catch(() => null)) as Record<string, unknown> | null
   signal?.throwIfAborted()
+  if (timeout?.signal.aborted) throw new ApiError({ status: 0, code: 'NETWORK' })
 
   if (!res.ok) {
     throw new ApiError({
@@ -84,9 +98,9 @@ export function checkSlug(slug: string, signal?: AbortSignal): Promise<SlugStatu
 }
 
 export async function createSignup(body: SignupBody): Promise<void> {
-  await request('', { body })
+  await request('', { body, timeoutMs: WRITE_TIMEOUT_MS })
 }
 
 export function verifySignup(token: string, password: string): Promise<VerifiedSignup> {
-  return request('/verify', { body: { token, password } })
+  return request('/verify', { body: { token, password }, timeoutMs: WRITE_TIMEOUT_MS })
 }

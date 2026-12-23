@@ -8,6 +8,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     css: false,
+    setupFiles: ['./src/test-setup.ts'],
     // Nilai tes tetap, agar .env milik pemasang tidak memengaruhi hasil.
     env: {
       VITE_API_BASE: 'https://api.example.test',
