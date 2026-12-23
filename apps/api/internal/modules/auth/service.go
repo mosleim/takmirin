@@ -32,12 +32,15 @@ type Service struct {
 	d       *app.Deps
 	limiter *pauth.Limiter
 	once    sync.Once
-	dummy   string // hash palsu agar waktu respons email tak dikenal ~ sama dengan password salah
+	dummy   string         // hash palsu agar waktu respons email tak dikenal ~ sama dengan password salah
+	forgots *pauth.Limiter // permintaan lupa sandi per IP
+	resets  *pauth.Limiter // percobaan atur ulang per IP
 }
 
 // NewService membuat Service dengan rate limiter login 5 kegagalan/menit per IP+organisasi+email.
 func NewService(d *app.Deps) *Service {
-	return &Service{d: d, limiter: pauth.NewLimiter(5, time.Minute)}
+	return &Service{d: d, limiter: pauth.NewLimiter(5, time.Minute), forgots: pauth.NewLimiter(10, time.Hour),
+		resets: pauth.NewLimiter(20, time.Minute)}
 }
 
 func parseIP(s string) *netip.Addr {
@@ -239,6 +242,9 @@ func (s *Service) ChangePassword(ctx context.Context, c pauth.Claims, current, n
 			err = repo.revokeExcept(ctx, c.OrgID, c.UserID, family)
 		}
 		if err != nil {
+			return err
+		}
+		if err := repo.retireResets(ctx, c.OrgID, c.UserID); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: audit.Update, EntityType: "user", EntityID: c.UserID, Summary: "Mengganti kata sandi"})

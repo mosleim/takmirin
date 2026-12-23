@@ -20,7 +20,7 @@ import (
 // Halaman depan membedakan dua kegagalan: INVALID_STATE (tautan acak, sudah dipakai, atau kedaluwarsa)
 // dan CONFLICT (tautan sah, tetapi alamatnya keburu dipakai).
 func (s *Service) Verify(ctx context.Context, token, ip string) (api.SignupVerified, error) {
-	if !s.verifies.Allow(limitKey(ip)) {
+	if !s.verifies.Allow(pauth.IPKey(ip)) {
 		return api.SignupVerified{}, httpx.RateLimited("Terlalu banyak percobaan verifikasi. Coba lagi sebentar lagi.")
 	}
 	var slug string

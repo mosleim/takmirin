@@ -364,6 +364,17 @@ type OrganizationSetting struct {
 	UpdatedAt          time.Time
 }
 
+type PasswordResetToken struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	UserID    uuid.UUID
+	TokenHash string
+	ExpiresAt time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt *time.Time
+}
+
 type Period struct {
 	ID        uuid.UUID
 	OrgID     uuid.UUID

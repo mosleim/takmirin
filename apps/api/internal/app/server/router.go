@@ -22,7 +22,7 @@ import (
 const MaxRequestBytes = 26 << 20
 
 // NewRouter merakit middleware global dan memasang semua modul.
-// Urutan: requestID -> logger -> recover -> CORS/gerbang pendaftaran -> CSRF -> Authenticate -> organisasi host -> Authorize -> validator OpenAPI -> handler.
+// Urutan: requestID -> logger -> recover -> CORS/gerbang fitur -> CSRF -> Authenticate -> organisasi host -> Authorize -> validator OpenAPI -> handler.
 func NewRouter(d *app.Deps) (http.Handler, error) {
 	httpx.SetLogger(d.Log)
 	resolver, err := rbac.NewResolver(d.Spec)
@@ -44,7 +44,8 @@ func NewRouter(d *app.Deps) (http.Handler, error) {
 	})
 	r.Use(audit.Middleware)
 	r.Use(corsFor(d.Cfg.SignupOrigin))
-	r.Use(signupGate(d.Cfg.SignupEnabled()))
+	r.Use(featureGate(d.Cfg.SignupEnabled(), isSignupPath, "Pendaftaran mandiri tidak aktif"))
+	r.Use(featureGate(d.Cfg.MailEnabled(), isPasswordResetPath, "Lupa sandi tidak aktif"))
 	r.Use(auth.CSRF(csrfExempt(resolver)))
 	r.Use(d.Auth.Authenticate)
 	r.Use(tenant.Middleware(d.Cfg, resolver, d.Q))

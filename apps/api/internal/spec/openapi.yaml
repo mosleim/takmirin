@@ -190,6 +190,75 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "422":
           $ref: '#/components/responses/ValidationError'
+  /auth/config:
+    get:
+      operationId: getAuthConfig
+      tags:
+        - auth
+      summary: Fitur masuk yang aktif di server ini
+      x-permission: public
+      security: []
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthConfigResponse'
+  /auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      tags:
+        - auth
+      summary: Minta tautan atur ulang sandi lewat email
+      description: Jawaban selalu sama, email terdaftar atau tidak. 404 bila email keluar tidak disetel.
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResultResponse'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+        "429":
+          $ref: '#/components/responses/RateLimited'
+  /auth/reset-password:
+    post:
+      operationId: resetPassword
+      tags:
+        - auth
+      summary: Ganti sandi memakai token dari email
+      description: Token berlaku 1 jam dan sekali pakai; semua sesi pengguna dicabut.
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        "204":
+          description: Berhasil tanpa isi
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+        "429":
+          $ref: '#/components/responses/RateLimited'
   /users:
     get:
       operationId: listUsers
@@ -4896,6 +4965,39 @@ components:
       required:
         - file
       description: 'Multipart: satu berkas.'
+    AuthConfig:
+      type: object
+      required:
+        - password_reset
+      properties:
+        password_reset:
+          type: boolean
+    ForgotPasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          minLength: 3
+          maxLength: 254
+          description: Spasi tepi dan huruf besar dinormalkan server
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - password
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
     LoginRequest:
       type: object
       properties:
@@ -8340,6 +8442,13 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/OkResult'
+    AuthConfigResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/AuthConfig'
     MeResponse:
       type: object
       required:

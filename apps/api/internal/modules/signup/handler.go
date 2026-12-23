@@ -3,7 +3,6 @@ package signup
 import (
 	"net"
 	"net/http"
-	"net/netip"
 
 	"github.com/takmirin/api/internal/app"
 	"github.com/takmirin/api/internal/modules/signup/api"
@@ -24,19 +23,6 @@ func clientIP(r *http.Request) string {
 		return h
 	}
 	return r.RemoteAddr
-}
-
-// limitKey: satu pelanggan IPv6 lazim memegang satu /64 penuh, jadi batas laju dihitung per /64.
-func limitKey(ip string) string {
-	a, err := netip.ParseAddr(ip)
-	if err != nil || a.Unmap().Is4() {
-		return ip
-	}
-	p, err := a.WithZone("").Prefix(64)
-	if err != nil {
-		return ip
-	}
-	return p.String()
 }
 
 // CheckSignupSlug cek ketersediaan alamat.

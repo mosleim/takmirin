@@ -234,6 +234,7 @@ func TestMigrationColumns(t *testing.T) {
 		"masjid_donations":         std + " donor_id donor_name amount status received_on due_on method purpose is_anonymous receipt_no plan_id cash_transaction_id note",
 		"masjid_cash_transactions": std + " occurred_on type category amount description source donation_id attachment_file_id created_by",
 		"signup_requests":          std + " org_name org_kind slug full_name email password_hash token_hash expires_at",
+		"password_reset_tokens":    std + " user_id token_hash expires_at",
 	}
 
 	rows, err := conn.Query(ctx, `SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'`)

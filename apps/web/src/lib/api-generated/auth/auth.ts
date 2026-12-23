@@ -20,12 +20,17 @@ import type {
   UseQueryResult,
 } from '@tanstack/react-query'
 import type {
+  AuthConfigResponse,
   ChangePasswordRequest,
+  ConflictResponse,
   ForbiddenResponse,
+  ForgotPasswordRequest,
   LoginRequest,
   MeResponse,
+  NotFoundResponse,
   OkResultResponse,
   RateLimitedResponse,
+  ResetPasswordRequest,
   UnauthorizedResponse,
   ValidationErrorResponse,
 } from '.././model'
@@ -444,6 +449,265 @@ export const useChangePassword = <
   TContext
 > => {
   const mutationOptions = getChangePasswordMutationOptions(options)
+
+  return useMutation(mutationOptions)
+}
+/**
+ * @summary Fitur masuk yang aktif di server ini
+ */
+export const getAuthConfig = (
+  options?: SecondParameter<typeof apiMutator>,
+  signal?: AbortSignal,
+) => {
+  return apiMutator<AuthConfigResponse>(
+    { url: `/api/v1/auth/config`, method: 'GET', signal },
+    options,
+  )
+}
+
+export const getGetAuthConfigQueryKey = () => {
+  return [`/api/v1/auth/config`] as const
+}
+
+export const getGetAuthConfigQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAuthConfig>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthConfig>>, TError, TData>>
+  request?: SecondParameter<typeof apiMutator>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetAuthConfigQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthConfig>>> = ({ signal }) =>
+    getAuthConfig(requestOptions, signal)
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthConfig>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData> }
+}
+
+export type GetAuthConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getAuthConfig>>>
+export type GetAuthConfigQueryError = unknown
+
+export function useGetAuthConfig<
+  TData = Awaited<ReturnType<typeof getAuthConfig>>,
+  TError = unknown,
+>(options: {
+  query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthConfig>>, TError, TData>> &
+    Pick<
+      DefinedInitialDataOptions<Awaited<ReturnType<typeof getAuthConfig>>, TError, TData>,
+      'initialData'
+    >
+  request?: SecondParameter<typeof apiMutator>
+}): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+export function useGetAuthConfig<
+  TData = Awaited<ReturnType<typeof getAuthConfig>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthConfig>>, TError, TData>> &
+    Pick<
+      UndefinedInitialDataOptions<Awaited<ReturnType<typeof getAuthConfig>>, TError, TData>,
+      'initialData'
+    >
+  request?: SecondParameter<typeof apiMutator>
+}): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+export function useGetAuthConfig<
+  TData = Awaited<ReturnType<typeof getAuthConfig>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthConfig>>, TError, TData>>
+  request?: SecondParameter<typeof apiMutator>
+}): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+/**
+ * @summary Fitur masuk yang aktif di server ini
+ */
+
+export function useGetAuthConfig<
+  TData = Awaited<ReturnType<typeof getAuthConfig>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthConfig>>, TError, TData>>
+  request?: SecondParameter<typeof apiMutator>
+}): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> } {
+  const queryOptions = getGetAuthConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData>
+  }
+
+  query.queryKey = queryOptions.queryKey
+
+  return query
+}
+
+/**
+ * Jawaban selalu sama, email terdaftar atau tidak. 404 bila email keluar tidak disetel.
+ * @summary Minta tautan atur ulang sandi lewat email
+ */
+export const forgotPassword = (
+  forgotPasswordRequest: ForgotPasswordRequest,
+  options?: SecondParameter<typeof apiMutator>,
+  signal?: AbortSignal,
+) => {
+  return apiMutator<OkResultResponse>(
+    {
+      url: `/api/v1/auth/forgot-password`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: forgotPasswordRequest,
+      signal,
+    },
+    options,
+  )
+}
+
+export const getForgotPasswordMutationOptions = <
+  TError = NotFoundResponse | ValidationErrorResponse | RateLimitedResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof forgotPassword>>,
+    TError,
+    { data: ForgotPasswordRequest },
+    TContext
+  >
+  request?: SecondParameter<typeof apiMutator>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof forgotPassword>>,
+  TError,
+  { data: ForgotPasswordRequest },
+  TContext
+> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {}
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof forgotPassword>>,
+    { data: ForgotPasswordRequest }
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return forgotPassword(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type ForgotPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof forgotPassword>>>
+export type ForgotPasswordMutationBody = ForgotPasswordRequest
+export type ForgotPasswordMutationError =
+  | NotFoundResponse
+  | ValidationErrorResponse
+  | RateLimitedResponse
+
+/**
+ * @summary Minta tautan atur ulang sandi lewat email
+ */
+export const useForgotPassword = <
+  TError = NotFoundResponse | ValidationErrorResponse | RateLimitedResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof forgotPassword>>,
+    TError,
+    { data: ForgotPasswordRequest },
+    TContext
+  >
+  request?: SecondParameter<typeof apiMutator>
+}): UseMutationResult<
+  Awaited<ReturnType<typeof forgotPassword>>,
+  TError,
+  { data: ForgotPasswordRequest },
+  TContext
+> => {
+  const mutationOptions = getForgotPasswordMutationOptions(options)
+
+  return useMutation(mutationOptions)
+}
+/**
+ * Token berlaku 1 jam dan sekali pakai; semua sesi pengguna dicabut.
+ * @summary Ganti sandi memakai token dari email
+ */
+export const resetPassword = (
+  resetPasswordRequest: ResetPasswordRequest,
+  options?: SecondParameter<typeof apiMutator>,
+  signal?: AbortSignal,
+) => {
+  return apiMutator<void>(
+    {
+      url: `/api/v1/auth/reset-password`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: resetPasswordRequest,
+      signal,
+    },
+    options,
+  )
+}
+
+export const getResetPasswordMutationOptions = <
+  TError = NotFoundResponse | ConflictResponse | ValidationErrorResponse | RateLimitedResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetPassword>>,
+    TError,
+    { data: ResetPasswordRequest },
+    TContext
+  >
+  request?: SecondParameter<typeof apiMutator>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetPassword>>,
+  TError,
+  { data: ResetPasswordRequest },
+  TContext
+> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {}
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetPassword>>,
+    { data: ResetPasswordRequest }
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return resetPassword(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type ResetPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof resetPassword>>>
+export type ResetPasswordMutationBody = ResetPasswordRequest
+export type ResetPasswordMutationError =
+  | NotFoundResponse
+  | ConflictResponse
+  | ValidationErrorResponse
+  | RateLimitedResponse
+
+/**
+ * @summary Ganti sandi memakai token dari email
+ */
+export const useResetPassword = <
+  TError = NotFoundResponse | ConflictResponse | ValidationErrorResponse | RateLimitedResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetPassword>>,
+    TError,
+    { data: ResetPasswordRequest },
+    TContext
+  >
+  request?: SecondParameter<typeof apiMutator>
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resetPassword>>,
+  TError,
+  { data: ResetPasswordRequest },
+  TContext
+> => {
+  const mutationOptions = getResetPasswordMutationOptions(options)
 
   return useMutation(mutationOptions)
 }

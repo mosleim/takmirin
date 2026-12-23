@@ -31,3 +31,35 @@ WHERE org_id = $1 AND user_id = $2 AND revoked_at IS NULL;
 -- name: RevokeUserRefreshTokensExceptFamily :exec
 UPDATE refresh_tokens SET revoked_at = now()
 WHERE org_id = @org_id AND user_id = @user_id AND family_id <> @except_family AND revoked_at IS NULL;
+
+-- name: LockResetUserByEmail :one
+-- Kunci baris pengguna: permintaan serentak untuk satu akun diproses bergantian.
+SELECT * FROM users
+WHERE org_id = @org_id AND email = @email AND is_active AND deleted_at IS NULL
+FOR UPDATE;
+
+-- name: LockResetUser :one
+SELECT * FROM users
+WHERE org_id = @org_id AND id = @id AND is_active AND deleted_at IS NULL
+FOR UPDATE;
+
+-- name: CountRecentPasswordResets :one
+-- Termasuk token yang sudah digantikan: yang dibatasi adalah jumlah email.
+SELECT count(*) FROM password_reset_tokens
+WHERE org_id = @org_id AND user_id = @user_id AND created_at > now() - interval '1 hour';
+
+-- name: CreatePasswordReset :exec
+INSERT INTO password_reset_tokens (org_id, user_id, token_hash, expires_at)
+VALUES (@org_id, @user_id, @token_hash, @expires_at);
+
+-- name: GetPasswordResetUser :one
+SELECT user_id FROM password_reset_tokens
+WHERE org_id = @org_id AND token_hash = @token_hash AND deleted_at IS NULL AND expires_at > now();
+
+-- name: ConsumePasswordReset :execrows
+UPDATE password_reset_tokens SET deleted_at = now()
+WHERE org_id = @org_id AND token_hash = @token_hash AND deleted_at IS NULL AND expires_at > now();
+
+-- name: RetirePasswordResets :exec
+UPDATE password_reset_tokens SET deleted_at = now()
+WHERE org_id = @org_id AND user_id = @user_id AND deleted_at IS NULL;

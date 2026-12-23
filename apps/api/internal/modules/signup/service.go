@@ -75,7 +75,7 @@ func available(ctx context.Context, q *db.Queries, slug, email string) (string, 
 
 // CheckSlug menjawab apakah alamat masih bisa didaftarkan.
 func (s *Service) CheckSlug(ctx context.Context, raw, ip string) (api.SignupSlugStatus, error) {
-	if !s.checks.Allow(limitKey(ip)) {
+	if !s.checks.Allow(pauth.IPKey(ip)) {
 		return api.SignupSlugStatus{}, httpx.RateLimited("Terlalu banyak pengecekan alamat. Coba lagi sebentar lagi.")
 	}
 	slug := normalize(raw)
@@ -177,7 +177,7 @@ func (s *Service) Create(ctx context.Context, req api.SignupRequest, ip string) 
 	if err := s.validate(&req); err != nil {
 		return err
 	}
-	if !s.signups.Allow(limitKey(ip)) {
+	if !s.signups.Allow(pauth.IPKey(ip)) {
 		return httpx.RateLimited("Terlalu banyak pendaftaran dari jaringan ini. Coba lagi nanti.")
 	}
 	if err := s.checkHuman(ctx, req.TurnstileToken, ip); err != nil {

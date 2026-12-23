@@ -42,15 +42,20 @@ func corsFor(origin string) func(http.Handler) http.Handler {
 	}
 }
 
-// signupGate membalas 404 untuk seluruh endpoint pendaftaran bila fiturnya mati, sebelum validasi apa pun.
-func signupGate(enabled bool) func(http.Handler) http.Handler {
+// isPasswordResetPath: dua endpoint yang butuh email keluar (getAuthConfig selalu tersedia).
+func isPasswordResetPath(p string) bool {
+	return p == "/api/v1/auth/forgot-password" || p == "/api/v1/auth/reset-password"
+}
+
+// featureGate membalas 404 untuk endpoint fitur yang mati, sebelum validasi apa pun.
+func featureGate(enabled bool, match func(path string) bool, message string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		if enabled {
 			return next
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if isSignupPath(r.URL.Path) {
-				httpx.Fail(w, r, httpx.NotFound("Pendaftaran mandiri tidak aktif"))
+			if match(r.URL.Path) {
+				httpx.Fail(w, r, httpx.NotFound(message))
 				return
 			}
 			next.ServeHTTP(w, r)
