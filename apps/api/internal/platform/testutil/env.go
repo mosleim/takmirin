@@ -51,6 +51,9 @@ func WithTrustedProxy(v string) Option { return func(c *config.Config) { c.Trust
 // WithCookieSecure mengatur COOKIE_SECURE.
 func WithCookieSecure(v bool) Option { return func(c *config.Config) { c.CookieSecure = v } }
 
+// WithBaseDomain mengatur BASE_DOMAIN (mode satu organisasi per subdomain).
+func WithBaseDomain(v string) Option { return func(c *config.Config) { c.BaseDomain = v } }
+
 var (
 	hashOnce sync.Once
 	hashVal  string

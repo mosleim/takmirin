@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Config berisi seluruh pengaturan runtime. Nilai berasal dari env (lihat .env.example).
@@ -43,12 +44,15 @@ func Load() (Config, error) {
 		ChromeBin:      get("CHROME_BIN", "/usr/bin/chromium"),
 		PublicBaseURL:  get("PUBLIC_BASE_URL", "http://localhost:5173"),
 		DefaultOrgSlug: get("DEFAULT_ORG_SLUG", "organisasi"),
-		BaseDomain:     strings.ToLower(strings.Trim(os.Getenv("BASE_DOMAIN"), ". ")),
+		BaseDomain:     strings.ToLower(strings.TrimFunc(os.Getenv("BASE_DOMAIN"), func(r rune) bool { return r == '.' || unicode.IsSpace(r) })),
 		VapidPublic:    os.Getenv("VAPID_PUBLIC_KEY"),
 		VapidPrivate:   os.Getenv("VAPID_PRIVATE_KEY"),
 		VapidSubject:   os.Getenv("VAPID_SUBJECT"),
 		TrustedProxy:   os.Getenv("TRUSTED_PROXY"),
 		Version:        "dev",
+	}
+	if strings.ContainsAny(c.BaseDomain, "/:") || strings.ContainsFunc(c.BaseDomain, unicode.IsSpace) {
+		return c, errors.New("BASE_DOMAIN hanya nama domain (mis. induk.example), tanpa skema, port, path, atau spasi")
 	}
 	if v := os.Getenv("COOKIE_SECURE"); v != "" {
 		b, err := strconv.ParseBool(v)

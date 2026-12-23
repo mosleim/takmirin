@@ -16,6 +16,7 @@ import (
 	"github.com/takmirin/api/internal/platform/audit"
 	pauth "github.com/takmirin/api/internal/platform/auth"
 	"github.com/takmirin/api/internal/platform/httpx"
+	"github.com/takmirin/api/internal/platform/tenant"
 )
 
 const maxContentRunes = 50000
@@ -211,9 +212,13 @@ func ptrNonEmpty(s string) *string {
 	return &s
 }
 
-// DefaultSite slug org bawaan (DEFAULT_ORG_SLUG); org tak ada atau situs publik mati -> 404.
+// DefaultSite slug org host (mode subdomain) atau DEFAULT_ORG_SLUG; org tak ada atau situs publik mati -> 404.
 func (s *Service) DefaultSite(ctx context.Context) (api.PublicDefaultSite, error) {
-	o, err := s.publicOrg(ctx, s.d.Cfg.DefaultOrgSlug)
+	slug, err := tenant.Slug(ctx, s.d.Cfg)
+	if err != nil {
+		return api.PublicDefaultSite{}, err
+	}
+	o, err := s.publicOrg(ctx, slug)
 	return api.PublicDefaultSite{OrgSlug: o.Slug}, err
 }
 

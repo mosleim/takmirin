@@ -54,3 +54,19 @@ func TestLoad_BaseDomainNormalized(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_BaseDomainRejectsNonDomain(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	t.Setenv("APP_ENV", "dev")
+	for _, in := range []string{"https://induk.test", "induk.test/", "induk.test:443", "induk .test", "induk.test\tlain.test"} {
+		t.Setenv("BASE_DOMAIN", in)
+		if _, err := Load(); err == nil {
+			t.Fatalf("BASE_DOMAIN %q harus ditolak", in)
+		}
+	}
+	t.Setenv("BASE_DOMAIN", "\t induk.test\r\n")
+	c, err := Load()
+	if err != nil || c.BaseDomain != "induk.test" {
+		t.Fatalf("spasi tepi harus dibuang: %q %v", c.BaseDomain, err)
+	}
+}
