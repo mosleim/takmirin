@@ -8,6 +8,8 @@
 
 **https://takmirin.mosleim.com**
 
+**Pembayaran:** transfer Rp30.000 ke **BCA 0391593042** a.n. Muhammad Bukhori Muslim, lalu kirim bukti transfer dan alamat organisasi Anda ke takmirin@mosleim.com.
+
 Daftar, klik tautan di email, lalu langsung dipakai. Tanpa sewa server, tanpa mengatur domain, DNS, atau sertifikat, tanpa mengurus pembaruan dan cadangan data.
 
 Memasang sendiri berarti menyewa server, membeli domain, dan merawatnya. Biayanya pada akhirnya tetap lebih mahal daripada Rp30.000 per bulan, belum termasuk waktu Anda. Panduan pasang sendiri tetap tersedia di bawah bagi yang menginginkannya.

@@ -24,6 +24,13 @@ it('mencantumkan harga berlangganan', () => {
   expect(screen.getByText(/per bulan per organisasi/)).toBeInTheDocument()
 })
 
+it('mencantumkan cara bayar lewat transfer BCA dan alamat konfirmasi', () => {
+  render(<HomePage />)
+  expect(screen.getByText('0391593042')).toBeInTheDocument()
+  expect(screen.getByText(/a\.n\. Muhammad Bukhori Muslim/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'takmirin@mosleim.com' })).toHaveAttribute('href', 'mailto:takmirin@mosleim.com')
+})
+
 it('tautan pasang sendiri menuju VITE_REPO_URL', () => {
   config.repoUrl = 'https://git.example.test/takmirin'
   render(<HomePage />)
