@@ -23,6 +23,7 @@ Dibaca dari `.env` (dev: `docker-compose.yml`) atau berkas `ENV_FILE` (prod: `do
 | `RESEND_API_KEY` / `MAIL_FROM` | tidak | email keluar lewat Resend. Harus diisi **keduanya**; salah satu saja = email mati (peringatan di log saat start). Lihat bagian 5 |
 | `SIGNUP_ORIGIN` | tidak (kosong) | kosong = pendaftaran mandiri mati. Diisi = origin halaman depan (`skema://host`, tanpa path); butuh `BASE_DOMAIN`, `RESEND_API_KEY`, `MAIL_FROM`, kalau tidak server menolak start |
 | `TURNSTILE_SECRET_KEY` | **ya** bila `SIGNUP_ORIGIN` diisi di server publik | rahasia Cloudflare Turnstile. Kosong = pendaftaran diterima tanpa pemeriksaan anti-bot (peringatan di log saat start) |
+| `PLATFORM_API_SECRET` | tidak (kosong) | kosong = API pengelola layanan mati (404). Diisi (min. 32 karakter, `openssl rand -hex 32`) = `GET /api/v1/platform/organizations/{slug}` dengan `Authorization: Bearer <rahasia>` membalas id, alamat, nama, jenis, dan waktu dibuat; tidak ada isi data organisasi. Server self-host biasa tidak membutuhkannya |
 | `RESERVED_SLUGS` | tidak | alamat tambahan yang tidak boleh didaftarkan, dipisah koma. Lihat bagian 5 |
 | `SIGNUP_DAILY_LIMIT` | tidak (`50`) | batas pendaftaran seluruh server per 24 jam; jaga di bawah kuota kirim Resend |
 | `AUTO_MIGRATE` | tidak | `true` = terapkan migrasi saat start (kunci advisory Postgres; aman bila beberapa instans start bersamaan) |

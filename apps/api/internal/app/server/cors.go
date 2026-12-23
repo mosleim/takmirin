@@ -47,6 +47,9 @@ func isPasswordResetPath(p string) bool {
 	return p == "/api/v1/auth/forgot-password" || p == "/api/v1/auth/reset-password"
 }
 
+// isPlatformPath: API pengelola layanan.
+func isPlatformPath(p string) bool { return strings.HasPrefix(p, "/api/v1/platform/") }
+
 // featureGate membalas 404 untuk endpoint fitur yang mati, sebelum validasi apa pun.
 func featureGate(enabled bool, match func(path string) bool, message string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
