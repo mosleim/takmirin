@@ -36,6 +36,7 @@ import { apiMutator } from '../../api-mutator'
 type SecondParameter<T extends (...args: any) => any> = Parameters<T>[1]
 
 /**
+ * Hasilnya hanya petunjuk. Alamat yang ditahan permintaan tertunda milik pemanggil sendiri juga terbaca terpakai, padahal POST /public/signup dengan email yang sama tetap menerimanya (kirim ulang).
  * @summary Cek ketersediaan alamat organisasi; 404 bila pendaftaran mandiri mati
  */
 export const checkSignupSlug = (

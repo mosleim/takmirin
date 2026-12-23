@@ -15,6 +15,10 @@ SELECT pg_advisory_xact_lock(hashtext('takmirin:signup'));
 -- rules:allow-no-org batas harian berlaku seluruh server, baris yang sudah dihapus tetap dihitung (emailnya sudah memakai kuota)
 SELECT count(*) FROM signup_requests WHERE created_at > now() - interval '24 hours';
 
+-- name: CountRecentSignupsByEmail :one
+-- rules:allow-no-org batas per penerima berlaku seluruh server, baris yang sudah dihapus tetap dihitung
+SELECT count(*) FROM signup_requests WHERE email = $1 AND created_at > now() - interval '24 hours';
+
 -- name: ReleaseSignupSlug :exec
 -- rules:allow-no-org organisasinya belum ada, melepas permintaan kedaluwarsa atau milik email yang sama
 UPDATE signup_requests SET deleted_at = now()

@@ -29,6 +29,9 @@ const (
 	// Batas panjang (karakter), sama dengan kontrak.
 	maxOrgName, maxFullName, maxEmail = 120, 100, 254
 	minPassword                       = 12
+	// maxPerEmail: batas permintaan per alamat email dalam 24 jam, agar satu kotak surat tidak bisa dibanjiri
+	// dengan berganti-ganti IP dan alamat.
+	maxPerEmail = 5
 )
 
 // Service berisi aturan pendaftaran mandiri.
@@ -100,6 +103,9 @@ func cleanName(field, label, v string, max int) (string, *httpx.FieldError) {
 		return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp, unicode.Bidi_Control)
 	}):
 		return v, bad("memuat karakter yang tidak diizinkan")
+	// Teks ini masuk ke email untuk alamat yang belum terverifikasi: jangan sampai membawa tautan.
+	case strings.Contains(v, "://") || strings.Contains(strings.ToLower(v), "www."):
+		return v, bad("tidak boleh memuat tautan")
 	}
 	return v, nil
 }
@@ -165,13 +171,19 @@ func (s *Service) checkHuman(ctx context.Context, token *string, ip string) erro
 // Create menyimpan permintaan pendaftaran (menahan alamat) lalu mengirim tautan verifikasi.
 // Email dikirim setelah commit; bila gagal, permintaan dihapus sehingga alamat lepas lagi.
 func (s *Service) Create(ctx context.Context, req api.SignupRequest, ip string) error {
-	if !s.signups.Allow(limitKey(ip)) {
-		return httpx.RateLimited("Terlalu banyak pendaftaran dari jaringan ini. Coba lagi nanti.")
-	}
+	// Validasi lebih dulu agar salah ketik tidak menghabiskan jatah.
 	if err := s.validate(&req); err != nil {
 		return err
 	}
+	if !s.signups.Allow(limitKey(ip)) {
+		return httpx.RateLimited("Terlalu banyak pendaftaran dari jaringan ini. Coba lagi nanti.")
+	}
 	if err := s.checkHuman(ctx, req.TurnstileToken, ip); err != nil {
+		return err
+	}
+	// Pemeriksaan awal tanpa kunci, hanya agar permintaan yang pasti ditolak tidak membayar Argon2.
+	// Yang menentukan tetap pemeriksaan di store.
+	if err := s.admit(ctx, s.d.Q, req.Slug, req.Email); err != nil {
 		return err
 	}
 	hash, err := pauth.Hash(req.Password)
@@ -204,25 +216,40 @@ func (s *Service) Create(ctx context.Context, req api.SignupRequest, ip string) 
 	return nil
 }
 
-// store memeriksa batas harian dan alamat, lalu mengganti/menyisipkan permintaan dalam satu transaksi.
+// admit memeriksa batas harian, batas per email, dan ketersediaan alamat.
+func (s *Service) admit(ctx context.Context, q *db.Queries, slug, email string) error {
+	n, err := q.CountRecentSignups(ctx)
+	if err != nil {
+		return err
+	}
+	if n >= int64(s.d.Cfg.SignupDailyLimit) {
+		return httpx.RateLimited("Batas pendaftaran dalam 24 jam sudah tercapai. Coba lagi nanti.")
+	}
+	n, err = q.CountRecentSignupsByEmail(ctx, email)
+	if err != nil {
+		return err
+	}
+	if n >= maxPerEmail {
+		return httpx.RateLimited("Terlalu banyak pendaftaran untuk email ini. Coba lagi nanti.")
+	}
+	reason, err := available(ctx, q, slug, email)
+	if err != nil {
+		return err
+	}
+	if reason != "" {
+		return httpx.Conflict(reason)
+	}
+	return nil
+}
+
+// store menjalankan admit di bawah kunci, lalu mengganti/menyisipkan permintaan dalam transaksi yang sama.
 func (s *Service) store(ctx context.Context, p db.CreateSignupRequestParams) (id uuid.UUID, err error) {
 	err = s.d.Tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if err := q.LockSignup(ctx); err != nil {
 			return err
 		}
-		n, err := q.CountRecentSignups(ctx)
-		if err != nil {
+		if err := s.admit(ctx, q, p.Slug, p.Email); err != nil {
 			return err
-		}
-		if n >= int64(s.d.Cfg.SignupDailyLimit) {
-			return httpx.RateLimited("Pendaftaran hari ini sudah penuh. Coba lagi besok.")
-		}
-		reason, err := available(ctx, q, p.Slug, p.Email)
-		if err != nil {
-			return err
-		}
-		if reason != "" {
-			return httpx.Conflict(reason)
 		}
 		// Melepas permintaan lama milik email yang sama (tautannya mati) dan yang sudah kedaluwarsa.
 		if err := q.ReleaseSignupSlug(ctx, db.ReleaseSignupSlugParams{Slug: p.Slug, Email: p.Email}); err != nil {

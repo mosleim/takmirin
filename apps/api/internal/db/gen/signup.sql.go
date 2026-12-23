@@ -24,6 +24,18 @@ func (q *Queries) CountRecentSignups(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countRecentSignupsByEmail = `-- name: CountRecentSignupsByEmail :one
+SELECT count(*) FROM signup_requests WHERE email = $1 AND created_at > now() - interval '24 hours'
+`
+
+// rules:allow-no-org batas per penerima berlaku seluruh server, baris yang sudah dihapus tetap dihitung
+func (q *Queries) CountRecentSignupsByEmail(ctx context.Context, email string) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentSignupsByEmail, email)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createSignupRequest = `-- name: CreateSignupRequest :one
 INSERT INTO signup_requests (org_name, org_kind, slug, full_name, email, password_hash, token_hash, expires_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -147,6 +148,9 @@ func TestSignup_RejectsInvalidInput(t *testing.T) {
 		"nama berisi baris baru":     with(form("masjid-a", "a@contoh.test"), "org_name", "Masjid\r\nBcc: korban@contoh.test"),
 		"nama admin pemisah baris":   with(form("masjid-a", "a@contoh.test"), "full_name", "Budi\u2028Klik di sini"),
 		"nama admin pembalik arah":   with(form("masjid-a", "a@contoh.test"), "full_name", "Budi\u202eidub"),
+		"nama organisasi bertautan":  with(form("masjid-a", "a@contoh.test"), "org_name", "Klik http://jahat.test"),
+		"nama admin bertautan":       with(form("masjid-a", "a@contoh.test"), "full_name", "Buka WWW.jahat.test"),
+		"nama skema lain":            with(form("masjid-a", "a@contoh.test"), "org_name", "FTP://jahat"),
 		"nama hanya spasi":           with(form("masjid-a", "a@contoh.test"), "org_name", "   "),
 		"nama terlalu panjang":       with(form("masjid-a", "a@contoh.test"), "org_name", strings.Repeat("n", 121)),
 		"nama admin terlalu panjang": with(form("masjid-a", "a@contoh.test"), "full_name", strings.Repeat("n", 101)),
@@ -170,14 +174,21 @@ func TestSignup_RejectsInvalidInput(t *testing.T) {
 	assert.Empty(t, e.Mail.Sent)
 }
 
+func TestSignup_AcceptsDottedNames(t *testing.T) {
+	e := newEnv(t)
+	body := with(form("masjid-baru", "budi@contoh.test"), "full_name", "H.Abdul Wahid, S.Ag.")
+	body["org_name"] = "Masjid Al.Ikhlas: RW 03 // Blok B"
+	ok(t, register(e, "192.0.2.1", body))
+}
+
 func TestSignup_EscapesUserTextInHTML(t *testing.T) {
 	e := newEnv(t)
-	body := with(form("masjid-baru", "budi@contoh.test"), "org_name", `<a href="http://jahat.test">Klik</a>`)
+	body := with(form("masjid-baru", "budi@contoh.test"), "org_name", `<a href="//jahat.test">Klik</a>`)
 	body["full_name"] = `<img src=x onerror=alert(1)>`
 	ok(t, register(e, "192.0.2.1", body))
 	m := e.Mail.Sent[0]
 	assert.NotContains(t, m.HTML, "<img")
-	assert.NotContains(t, m.HTML, `<a href="http://jahat.test">`)
+	assert.NotContains(t, m.HTML, `<a href="//jahat.test">`)
 	assert.Contains(t, m.HTML, "&lt;img")
 	assert.NotContains(t, m.Subject, "Klik", "teks pengguna tidak masuk judul")
 }
@@ -272,7 +283,7 @@ func TestSignup_ConcurrentSameSlug(t *testing.T) {
 func TestSignup_RateLimitPerIP(t *testing.T) {
 	e := newEnv(t)
 	for i := range 5 {
-		ok(t, register(e, "192.0.2.7", form(fmt.Sprintf("masjid-%d", i), "budi@contoh.test")))
+		ok(t, register(e, "192.0.2.7", form(fmt.Sprintf("masjid-%d", i), fmt.Sprintf("u%d@contoh.test", i))))
 	}
 	testutil.AssertProblem(t, register(e, "192.0.2.7", form("masjid-6", "budi@contoh.test")), http.StatusTooManyRequests, "RATE_LIMITED")
 
@@ -283,7 +294,7 @@ func TestSignup_RateLimitPerIP(t *testing.T) {
 	c.Header.Set("X-Real-IP", "203.0.113.9")
 	testutil.AssertProblem(t, c.POST("/public/signup", form("masjid-7", "budi@contoh.test")), http.StatusTooManyRequests, "RATE_LIMITED")
 
-	ok(t, register(e, "192.0.2.8", form("masjid-8", "budi@contoh.test")))
+	ok(t, register(e, "192.0.2.8", form("masjid-8", "u8@contoh.test")))
 }
 
 func TestSignup_RateLimitBehindTrustedProxy(t *testing.T) {
@@ -292,7 +303,7 @@ func TestSignup_RateLimitBehindTrustedProxy(t *testing.T) {
 		c := e.NewClient()
 		c.IP = "10.0.0.1"
 		c.Header.Set("X-Real-IP", client)
-		return c.POST("/public/signup", form(slug, "budi@contoh.test"))
+		return c.POST("/public/signup", form(slug, slug+"@contoh.test"))
 	}
 	for i := range 5 {
 		ok(t, post("203.0.113.1", fmt.Sprintf("masjid-%d", i)))
@@ -304,10 +315,10 @@ func TestSignup_RateLimitBehindTrustedProxy(t *testing.T) {
 func TestSignup_RateLimitIPv6Prefix(t *testing.T) {
 	e := newEnv(t)
 	for i := range 5 {
-		ok(t, register(e, fmt.Sprintf("[2001:db8:1:2::%d]", i+1), form(fmt.Sprintf("masjid-%d", i), "budi@contoh.test")))
+		ok(t, register(e, fmt.Sprintf("[2001:db8:1:2::%d]", i+1), form(fmt.Sprintf("masjid-%d", i), fmt.Sprintf("u%d@contoh.test", i))))
 	}
 	assert.Equal(t, http.StatusTooManyRequests, register(e, "[2001:db8:1:2:ffff::1]", form("masjid-5", "budi@contoh.test")).Code)
-	ok(t, register(e, "[2001:db8:1:3::1]", form("masjid-6", "budi@contoh.test")))
+	ok(t, register(e, "[2001:db8:1:3::1]", form("masjid-6", "u6@contoh.test")))
 }
 
 func TestSignup_DailyLimit(t *testing.T) {
@@ -431,4 +442,84 @@ func TestSignup_Turnstile(t *testing.T) {
 	ok(t, register(e, "192.0.2.4", with(body, "turnstile_token", "baik")))
 	last := seen[len(seen)-1]
 	assert.Equal(t, url.Values{"secret": {"kunci-rahasia"}, "response": {"baik"}, "remoteip": {"192.0.2.4"}}, last)
+}
+
+func TestSignup_LimitPerEmail(t *testing.T) {
+	e := newEnv(t)
+	post := func(i int, email string) *testutil.Response {
+		return register(e, fmt.Sprintf("198.51.100.%d", i), form(fmt.Sprintf("masjid-%d", i), email))
+	}
+	// Baris yang kiriman emailnya gagal (terhapus) tetap dihitung.
+	e.Mail.Fail = errors.New("resend mati")
+	require.Equal(t, http.StatusInternalServerError, post(0, "korban@contoh.test").Code)
+	e.Mail.Fail = nil
+	for i := 1; i < 5; i++ {
+		ok(t, post(i, "korban@contoh.test"))
+	}
+	testutil.AssertProblem(t, post(5, "korban@contoh.test"), http.StatusTooManyRequests, "RATE_LIMITED")
+	testutil.AssertProblem(t, post(6, " KORBAN@contoh.test "), http.StatusTooManyRequests, "RATE_LIMITED")
+	assert.Len(t, e.Mail.Sent, 4)
+	ok(t, post(7, "lain@contoh.test"))
+
+	exec(t, e, `UPDATE signup_requests SET created_at = now() - interval '25 hours'`)
+	ok(t, post(8, "korban@contoh.test"))
+}
+
+func TestSignup_LimitPerEmailConcurrent(t *testing.T) {
+	e := newEnv(t)
+	var done atomic.Int32
+	var wg sync.WaitGroup
+	for i := range 9 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if register(e, fmt.Sprintf("198.51.100.%d", i), form(fmt.Sprintf("masjid-%d", i), "korban@contoh.test")).Code == http.StatusOK {
+				done.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	assert.EqualValues(t, 5, done.Load())
+}
+
+func TestSignup_InvalidInputDoesNotUseAllowance(t *testing.T) {
+	e := newEnv(t)
+	for range 8 {
+		require.Equal(t, http.StatusUnprocessableEntity, register(e, "192.0.2.7", form("www", "budi@contoh.test")).Code)
+	}
+	ok(t, register(e, "192.0.2.7", form("masjid-baru", "budi@contoh.test")))
+}
+
+// Permintaan yang pasti ditolak tidak boleh sampai ke hash Argon2 maupun kunci pendaftaran: selama kunci itu
+// dipegang pihak lain, jawabannya tetap keluar.
+func TestSignup_RejectsBeforeTakingTheLock(t *testing.T) {
+	e := newEnv(t, func(c *config.Config) { c.SignupDailyLimit = 6 })
+	for i := range 5 {
+		ok(t, register(e, fmt.Sprintf("198.51.100.%d", i), form(fmt.Sprintf("masjid-%d", i), "korban@contoh.test")))
+	}
+	ctx := context.Background()
+	tx, err := e.Pool.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('takmirin:signup'))`)
+	require.NoError(t, err)
+
+	rejected := func(ip, slug, email string) int {
+		res := make(chan int, 1)
+		go func() { res <- register(e, ip, form(slug, email)).Code }()
+		select {
+		case code := <-res:
+			return code
+		case <-time.After(5 * time.Second):
+			_ = tx.Rollback(ctx)
+			<-res
+			t.Fatalf("%s %s: menunggu kunci pendaftaran", slug, email)
+			return 0
+		}
+	}
+	assert.Equal(t, http.StatusTooManyRequests, rejected("203.0.113.1", "masjid-lain", "korban@contoh.test"), "batas email")
+	assert.Equal(t, http.StatusConflict, rejected("203.0.113.2", testutil.DefaultSlug, "lain@contoh.test"), "alamat terpakai")
+	exec(t, e, `INSERT INTO signup_requests (org_name, org_kind, slug, full_name, email, password_hash, token_hash, expires_at)
+		VALUES ('X', 'umum', 'isi-kuota', 'X', 'x@contoh.test', 'x', 'x', now())`)
+	assert.Equal(t, http.StatusTooManyRequests, rejected("203.0.113.3", "masjid-lain", "lain@contoh.test"), "batas harian")
 }

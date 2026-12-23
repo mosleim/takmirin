@@ -4201,6 +4201,7 @@ paths:
       tags:
         - signup
       summary: Cek ketersediaan alamat organisasi; 404 bila pendaftaran mandiri mati
+      description: 'Hasilnya hanya petunjuk. Alamat yang ditahan permintaan tertunda milik pemanggil sendiri juga terbaca terpakai, padahal POST /public/signup dengan email yang sama tetap menerimanya (kirim ulang).'
       x-permission: public
       security: []
       parameters:
