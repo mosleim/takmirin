@@ -1,6 +1,7 @@
-import { screen } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { onlineManager } from '@tanstack/react-query'
+import { screen, waitFor } from '@testing-library/react'
+import { delay, http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { queryClient } from '@/lib/guards'
 import { appRoutes } from '@/routes'
 import { renderRoutes } from '@/test/render'
@@ -46,5 +47,42 @@ describe('host dikenal atau tidak diketahui', () => {
     server.use(http.get('/api/v1/public/default-site', () => HttpResponse.error()))
     open('/login')
     expect(await loginForm()).toBeInTheDocument()
+  })
+})
+
+describe('pemeriksaan organisasi tidak menahan aplikasi', () => {
+  beforeEach(() => mockAnonymous())
+  afterEach(() => onlineManager.setOnline(true))
+
+  it('default-site tidak pernah menjawab: /login tetap tampil setelah batas waktu', async () => {
+    server.use(http.get('/api/v1/public/default-site', () => delay('infinite')))
+    open('/login')
+    expect(await screen.findByRole('button', { name: 'Masuk' }, { timeout: 8000 })).toBeInTheDocument()
+  }, 10000)
+
+  it('browser offline saat muat awal: permintaan tidak ditunda, /login tampil', async () => {
+    server.use(http.get('/api/v1/public/default-site', () => HttpResponse.error()))
+    onlineManager.setOnline(false)
+    open('/login')
+    // lebih cepat dari batas waktu: gagal langsung, bukan menunggu dijeda
+    expect(await screen.findByRole('button', { name: 'Masuk' }, { timeout: 2000 })).toBeInTheDocument()
+  })
+
+  it('offline lalu parameter pencarian berubah: navigasi jalan tanpa memeriksa lagi', async () => {
+    let calls = 0
+    server.use(
+      http.get('/api/v1/public/default-site', () => {
+        calls += 1
+        return problem('NOT_FOUND')
+      }),
+    )
+    const { router } = open('/login')
+    await loginForm()
+    const before = calls
+    onlineManager.setOnline(false)
+    void router.navigate('/login?next=%2Fprofil')
+    await waitFor(() => expect(router.state.location.search).toBe('?next=%2Fprofil'), { timeout: 2000 })
+    expect(router.state.navigation.state).toBe('idle')
+    expect(calls).toBe(before)
   })
 })

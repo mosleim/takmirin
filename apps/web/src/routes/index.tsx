@@ -40,7 +40,13 @@ const baseRoutes: RouteObject[] = [
 
 // Rute akar tanpa path: di host tanpa organisasi, galat loadernya menggantikan seluruh aplikasi.
 export const appRoutes: RouteObject[] = [
-  { loader: requireKnownOrg, ErrorBoundary: OrgNotFoundPage, children: baseRoutes.map(withErrorBoundary) },
+  {
+    loader: requireKnownOrg,
+    // host tidak berubah selama satu sesi SPA: cukup diperiksa sekali
+    shouldRevalidate: () => false,
+    ErrorBoundary: OrgNotFoundPage,
+    children: baseRoutes.map(withErrorBoundary),
+  },
 ]
 
 export const router = createBrowserRouter(appRoutes)
