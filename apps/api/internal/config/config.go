@@ -19,9 +19,11 @@ type Config struct {
 	ChromeBin      string
 	PublicBaseURL  string
 	DefaultOrgSlug string
-	VapidPublic    string
-	VapidPrivate   string
-	VapidSubject   string
+	// BaseDomain: bila diisi, tiap organisasi dilayani di <slug>.<BaseDomain> (huruf kecil, tanpa titik tepi). Kosong = satu organisasi.
+	BaseDomain   string
+	VapidPublic  string
+	VapidPrivate string
+	VapidSubject string
 	// TrustedProxy: daftar IP/CIDR (dipisah koma) proxy yang boleh dipercaya header X-Forwarded-For/X-Real-IP. Kosong = abaikan header.
 	TrustedProxy string
 	Version      string
@@ -41,6 +43,7 @@ func Load() (Config, error) {
 		ChromeBin:      get("CHROME_BIN", "/usr/bin/chromium"),
 		PublicBaseURL:  get("PUBLIC_BASE_URL", "http://localhost:5173"),
 		DefaultOrgSlug: get("DEFAULT_ORG_SLUG", "organisasi"),
+		BaseDomain:     strings.ToLower(strings.Trim(os.Getenv("BASE_DOMAIN"), ". ")),
 		VapidPublic:    os.Getenv("VAPID_PUBLIC_KEY"),
 		VapidPrivate:   os.Getenv("VAPID_PRIVATE_KEY"),
 		VapidSubject:   os.Getenv("VAPID_SUBJECT"),

@@ -39,3 +39,18 @@ func TestLoad_RejectsWeakOrPlaceholderSecretsInProduction(t *testing.T) {
 		t.Fatalf("secret kuat harus lolos: %v", err)
 	}
 }
+
+func TestLoad_BaseDomainNormalized(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	t.Setenv("APP_ENV", "dev")
+	for in, want := range map[string]string{"": "", "induk.test": "induk.test", " .Induk.Test. ": "induk.test"} {
+		t.Setenv("BASE_DOMAIN", in)
+		c, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.BaseDomain != want {
+			t.Fatalf("BASE_DOMAIN %q: dapat %q, ingin %q", in, c.BaseDomain, want)
+		}
+	}
+}
