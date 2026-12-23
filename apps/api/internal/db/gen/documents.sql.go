@@ -317,13 +317,14 @@ func (q *Queries) GetDocumentForUpdate(ctx context.Context, arg GetDocumentForUp
 }
 
 const getOrgForSheet = `-- name: GetOrgForSheet :one
-SELECT o.id, o.name, o.address, s.timezone
+SELECT o.id, o.slug, o.name, o.address, s.timezone
 FROM organizations o JOIN organization_settings s ON s.org_id = o.id
 WHERE o.id = $1 AND o.deleted_at IS NULL
 `
 
 type GetOrgForSheetRow struct {
 	ID       uuid.UUID
+	Slug     string
 	Name     string
 	Address  string
 	Timezone string
@@ -334,6 +335,7 @@ func (q *Queries) GetOrgForSheet(ctx context.Context, id uuid.UUID) (GetOrgForSh
 	var i GetOrgForSheetRow
 	err := row.Scan(
 		&i.ID,
+		&i.Slug,
 		&i.Name,
 		&i.Address,
 		&i.Timezone,

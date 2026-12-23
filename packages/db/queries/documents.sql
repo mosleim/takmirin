@@ -130,6 +130,6 @@ WHERE org_id = @org_id AND deleted_at IS NULL AND is_active AND role = ANY(@role
 UPDATE users SET signature_file_id = @file_id WHERE org_id = @org_id AND id = @id AND deleted_at IS NULL;
 
 -- name: GetOrgForSheet :one
-SELECT o.id, o.name, o.address, s.timezone
+SELECT o.id, o.slug, o.name, o.address, s.timezone
 FROM organizations o JOIN organization_settings s ON s.org_id = o.id
 WHERE o.id = $1 AND o.deleted_at IS NULL;
