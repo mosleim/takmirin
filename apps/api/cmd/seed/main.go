@@ -63,7 +63,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	cfg.BaseDomain = "" // seeder memanggil router dalam proses (tanpa host organisasi) dan bekerja pada DEFAULT_ORG_SLUG
+	// Seeder memanggil router dalam proses (tanpa host organisasi), jadi dipaksa mode satu domain. Datanya dibuat pada
+	// slug tetap orgSlug ("al-hikmah"), sedangkan loginnya memakai DEFAULT_ORG_SLUG: keduanya harus sama.
+	cfg.BaseDomain = ""
 	if cfg.DatabaseURL == "" {
 		return errors.New("DATABASE_URL kosong")
 	}

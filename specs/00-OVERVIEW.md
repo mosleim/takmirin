@@ -100,7 +100,7 @@ Bottom nav mobile: **Beranda, Surat, Dokumen, Jadwal, Lainnya**. Jika modul masj
   ```json
   {"type":"about:blank","title":"Validation failed","status":422,"code":"VALIDATION_ERROR","detail":"...","request_id":"...","errors":[{"field":"email","message":"..."}]}
   ```
-  Kode: `VALIDATION_ERROR(422) UNAUTHENTICATED(401) FORBIDDEN(403) NOT_FOUND(404) CONFLICT(409) INVALID_STATE(409) SCHEDULE_CONFLICT(409) DOCUMENT_LOCKED(409) MODULE_DISABLED(404) FILE_TOO_LARGE(413) UNSUPPORTED_MEDIA(415) RATE_LIMITED(429) INTERNAL(500) NOT_IMPLEMENTED(501, hanya stub sementara)`.
+  Kode: `VALIDATION_ERROR(422) UNAUTHENTICATED(401) FORBIDDEN(403) NOT_FOUND(404) CONFLICT(409) INVALID_STATE(409) SCHEDULE_CONFLICT(409) DOCUMENT_LOCKED(409) MODULE_DISABLED(404) ORG_NOT_FOUND(404, host tanpa organisasi pada mode BASE_DOMAIN) FILE_TOO_LARGE(413) UNSUPPORTED_MEDIA(415) RATE_LIMITED(429) INTERNAL(500) NOT_IMPLEMENTED(501, hanya stub sementara)`.
 - Validasi request di backend otomatis dari OpenAPI (kin-openapi middleware global). Handler tidak mengulang validasi bentuk; hanya aturan bisnis.
 - Otorisasi: middleware global membaca `x-permission` & `x-module` dari spec (di-embed) untuk method+path. Modul tidak memanggil cek permission sendiri, tetapi WAJIB melakukan cek tingkat objek (`org_id`, kepemilikan, pembatasan field).
 - Cookie: `access_token` (httpOnly, path `/`, 15m), `refresh_token` (httpOnly, path `/api/v1/auth`, 30 hari), `csrf_token` (bukan httpOnly, path `/`). Method POST/PUT/PATCH/DELETE wajib header `X-CSRF-Token` = cookie `csrf_token`, kecuali `login` dan endpoint publik. `Secure` mengikuti env `COOKIE_SECURE`. `SameSite=Lax`.

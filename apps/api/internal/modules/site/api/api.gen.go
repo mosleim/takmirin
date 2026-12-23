@@ -296,7 +296,7 @@ type ServerInterface interface {
 	// Ubah halaman situs
 	// (PATCH /pages/{id})
 	UpdatePage(w http.ResponseWriter, r *http.Request, id IdPath)
-	// Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi
+	// Situs publik organisasi host (BASE_DOMAIN) atau DEFAULT_ORG_SLUG, dipakai beranda `/` tanpa sesi; 404 ORG_NOT_FOUND bila host tanpa organisasi
 	// (GET /public/default-site)
 	GetPublicDefaultSite(w http.ResponseWriter, r *http.Request)
 	// Bagan organisasi publik (periode aktif, tanpa kontak pribadi)
@@ -344,7 +344,7 @@ func (_ Unimplemented) UpdatePage(w http.ResponseWriter, r *http.Request, id IdP
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi
+// Situs publik organisasi host (BASE_DOMAIN) atau DEFAULT_ORG_SLUG, dipakai beranda `/` tanpa sesi; 404 ORG_NOT_FOUND bila host tanpa organisasi
 // (GET /public/default-site)
 func (_ Unimplemented) GetPublicDefaultSite(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)

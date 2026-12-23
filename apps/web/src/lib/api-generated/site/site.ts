@@ -492,7 +492,7 @@ export const useDeletePage = <
   return useMutation(mutationOptions)
 }
 /**
- * @summary Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi
+ * @summary Situs publik organisasi host (BASE_DOMAIN) atau DEFAULT_ORG_SLUG, dipakai beranda `/` tanpa sesi; 404 ORG_NOT_FOUND bila host tanpa organisasi
  */
 export const getPublicDefaultSite = (
   options?: SecondParameter<typeof apiMutator>,
@@ -566,7 +566,7 @@ export function useGetPublicDefaultSite<
   request?: SecondParameter<typeof apiMutator>
 }): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
 /**
- * @summary Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi
+ * @summary Situs publik organisasi host (BASE_DOMAIN) atau DEFAULT_ORG_SLUG, dipakai beranda `/` tanpa sesi; 404 ORG_NOT_FOUND bila host tanpa organisasi
  */
 
 export function useGetPublicDefaultSite<

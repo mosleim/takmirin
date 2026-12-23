@@ -2641,7 +2641,7 @@ paths:
       operationId: getPublicDefaultSite
       tags:
         - site
-      summary: 'Situs publik bawaan (DEFAULT_ORG_SLUG), dipakai beranda `/` tanpa sesi'
+      summary: 'Situs publik organisasi host (BASE_DOMAIN) atau DEFAULT_ORG_SLUG, dipakai beranda `/` tanpa sesi; 404 ORG_NOT_FOUND bila host tanpa organisasi'
       x-permission: public
       security: []
       responses:
@@ -4292,7 +4292,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     NotFound:
-      description: Tidak ditemukan (NOT_FOUND / MODULE_DISABLED)
+      description: Tidak ditemukan (NOT_FOUND / MODULE_DISABLED / ORG_NOT_FOUND)
       content:
         application/problem+json:
           schema:
