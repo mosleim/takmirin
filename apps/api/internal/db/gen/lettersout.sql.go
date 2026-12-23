@@ -306,6 +306,48 @@ func (q *Queries) InsertLetterTemplate(ctx context.Context, arg InsertLetterTemp
 	return i, err
 }
 
+const listActivePeriodOfficers = `-- name: ListActivePeriodOfficers :many
+SELECT p.title, COALESCE(m.full_name, pa.holder_name, '')::text AS name
+FROM position_assignments pa
+JOIN positions p ON p.id = pa.position_id AND p.org_id = pa.org_id AND p.deleted_at IS NULL
+JOIN periods pe ON pe.id = p.period_id AND pe.org_id = p.org_id AND pe.is_active AND pe.deleted_at IS NULL
+LEFT JOIN members m ON m.id = pa.member_id AND m.org_id = pa.org_id AND m.deleted_at IS NULL
+WHERE pa.org_id = $1 AND pa.deleted_at IS NULL AND (pa.member_id IS NULL OR m.id IS NOT NULL)
+  AND (pa.end_date IS NULL OR pa.end_date >= $2::date)
+ORDER BY p.sort_order, p.title, p.id, pa.sort_order, pa.start_date, pa.id
+`
+
+type ListActivePeriodOfficersParams struct {
+	OrgID uuid.UUID
+	Today pgtype.Date
+}
+
+type ListActivePeriodOfficersRow struct {
+	Title string
+	Name  string
+}
+
+// Pemegang jabatan periode aktif untuk {{nama:Jabatan}}; baris pertama per jabatan yang dipakai.
+func (q *Queries) ListActivePeriodOfficers(ctx context.Context, arg ListActivePeriodOfficersParams) ([]ListActivePeriodOfficersRow, error) {
+	rows, err := q.db.Query(ctx, listActivePeriodOfficers, arg.OrgID, arg.Today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActivePeriodOfficersRow{}
+	for rows.Next() {
+		var i ListActivePeriodOfficersRow
+		if err := rows.Scan(&i.Title, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLetterTemplates = `-- name: ListLetterTemplates :many
 SELECT id, org_id, name, code, subject_default, body_html, is_active, created_at, updated_at, deleted_at, fields FROM letter_templates
 WHERE org_id = $1 AND deleted_at IS NULL

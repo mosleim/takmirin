@@ -54,11 +54,17 @@ type Service struct {
 	d     *app.Deps
 	files *files.Service
 	docs  documents.Service
+	// toPDF merender HTML surat (A4); diganti di tes untuk memeriksa HTML yang dicetak.
+	toPDF func(ctx context.Context, htmlDoc string) ([]byte, error)
 }
 
 // NewService membuat Service.
 func NewService(d *app.Deps) *Service {
-	return &Service{d: d, files: files.NewService(d), docs: documents.NewService(d)}
+	s := &Service{d: d, files: files.NewService(d), docs: documents.NewService(d)}
+	s.toPDF = func(ctx context.Context, htmlDoc string) ([]byte, error) {
+		return d.PDF.HTMLToPDF(ctx, htmlDoc, pdf.Options{PageSize: "A4"})
+	}
+	return s
 }
 
 func pgDate(t time.Time) pgtype.Date { return pgtype.Date{Time: t, Valid: true} }
@@ -563,6 +569,13 @@ func (s *Service) Submit(ctx context.Context, c pauth.Claims, id uuid.UUID) (db.
 				errs = append(errs, httpx.FieldError{Field: "field_values." + f.Key, Message: f.Label + " wajib diisi"})
 			}
 		}
+		if len(officerTitles(l.BodyHtml)) > 0 {
+			o, err := loadOrgRender(ctx, q, c.OrgID)
+			if err != nil {
+				return err
+			}
+			errs = append(errs, officerErrors(l.BodyHtml, o.officers)...)
+		}
 		if len(errs) > 0 {
 			return httpx.Validation("Surat belum lengkap", errs...)
 		}
@@ -650,6 +663,7 @@ type orgRender struct {
 	org      db.GetOrganizationRow
 	settings db.OrganizationSetting
 	loc      *time.Location
+	officers []db.ListActivePeriodOfficersRow // pemegang jabatan periode aktif hari ini
 }
 
 func loadOrgRender(ctx context.Context, q *db.Queries, orgID uuid.UUID) (orgRender, error) {
@@ -661,7 +675,23 @@ func loadOrgRender(ctx context.Context, q *db.Queries, orgID uuid.UUID) (orgRend
 	if err != nil {
 		return orgRender{}, err
 	}
-	return orgRender{org: org, settings: st, loc: loadZone(st.Timezone)}, nil
+	loc := loadZone(st.Timezone)
+	officers, err := q.ListActivePeriodOfficers(ctx, db.ListActivePeriodOfficersParams{OrgID: orgID, Today: pgDate(time.Now().In(loc))})
+	if err != nil {
+		return orgRender{}, err
+	}
+	return orgRender{org: org, settings: st, loc: loc, officers: officers}, nil
+}
+
+// officerErrors satu galat per jabatan di isi surat yang tidak punya pemegang di periode aktif.
+func officerErrors(body string, officers []db.ListActivePeriodOfficersRow) []httpx.FieldError {
+	var errs []httpx.FieldError
+	for _, title := range officerTitles(body) {
+		if _, ok := officerName(officers, title); !ok {
+			errs = append(errs, httpx.FieldError{Field: "body_html", Message: "Jabatan " + title + " belum terisi di periode aktif"})
+		}
+	}
+	return errs
 }
 
 // letterTime tanggal surat sebagai waktu pada zona org (dasar period_key dan {BULAN}/{TAHUN}).
@@ -695,7 +725,7 @@ func (s *Service) logo(ctx context.Context, q *db.Queries, o orgRender) []byte {
 func (s *Service) renderHTML(ctx context.Context, q *db.Queries, o orgRender, l db.LettersOut, number, blank string) string {
 	body := sanitize.HTML(l.BodyHtml)
 	v := letterValues{Nomor: number, Tanggal: formatDateID(o.letterTime(l)), Perihal: l.Subject, Penerima: l.Recipient,
-		Org: o.org.Name, AlamatOrg: o.org.Address, Isian: fieldHTML(decodeFields(l.Fields), decodeValues(l.FieldValues), blank)}
+		Org: o.org.Name, AlamatOrg: o.org.Address, Officers: o.officers, Isian: fieldHTML(decodeFields(l.Fields), decodeValues(l.FieldValues), blank)}
 	filled := fillPlaceholders(body, v)
 	if !hasNomorPlaceholder(body) {
 		filled = headerBlock(v) + filled
@@ -720,6 +750,9 @@ func (s *Service) Approve(ctx context.Context, c pauth.Claims, id uuid.UUID) (db
 		if err != nil {
 			return err
 		}
+		if errs := officerErrors(l.BodyHtml, o.officers); len(errs) > 0 {
+			return httpx.Validation(errs[0].Message, errs...)
+		}
 		when := o.letterTime(l)
 		scopeKey := seq.ScopeKey(o.settings.LetterNumberScope, "letters_out", l.Code)
 		periodKey := seq.PeriodKey(o.settings.LetterNumberReset, when)
@@ -732,11 +765,11 @@ func (s *Service) Approve(ctx context.Context, c pauth.Claims, id uuid.UUID) (db
 			return httpx.Validation("Format penomoran tidak valid: " + err.Error())
 		}
 		html := s.renderHTML(ctx, q, o, l, number, "")
-		data, err := s.d.PDF.HTMLToPDF(ctx, html, pdf.Options{PageSize: "A4"})
+		data, err := s.toPDF(ctx, html)
 		if err != nil && ctx.Err() == nil {
 			// Chromium sesekali gagal start saat beban tinggi; satu kali coba ulang (masih di dalam transaksi, tanpa nomor bolong).
 			s.d.Log.Warn().Err(err).Str("letter_id", id.String()).Msg("lettersout: render PDF gagal, mencoba ulang sekali")
-			data, err = s.d.PDF.HTMLToPDF(ctx, html, pdf.Options{PageSize: "A4"})
+			data, err = s.toPDF(ctx, html)
 		}
 		if err != nil {
 			return err
@@ -789,7 +822,7 @@ func (s *Service) Preview(ctx context.Context, orgID, id uuid.UUID) ([]byte, err
 		number = *l.NumberText
 	}
 	html := pdf.Watermark(s.renderHTML(ctx, s.d.Q, o, l, number, blankPreview), "DRAFT")
-	return s.d.PDF.HTMLToPDF(ctx, html, pdf.Options{PageSize: "A4"})
+	return s.toPDF(ctx, html)
 }
 
 // OpenPDF membuka PDF resmi: published -> berkas bertanda tangan; signing/void -> PDF bernomor tanpa TTD.

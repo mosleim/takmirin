@@ -153,6 +153,17 @@ type OrgInfo struct {
 	Address string
 }
 
+// layoutCSS blok tata letak editor (tabel ber-data-layout): tanpa garis, lebar kolom per jenis. Selektor anak
+// (>) agar tabel biasa, termasuk yang bersarang di dalam blok, tetap bergaris.
+const layoutCSS = `table[data-layout]{width:100%;table-layout:fixed}
+table[data-layout]>*>tr>*{border:0;padding-left:0;vertical-align:top}
+table[data-layout]>*>tr>*>p{margin:0}
+table[data-layout="baris"]>*>tr>:first-child{width:3.5cm}
+table[data-layout="baris"]>*>tr>:nth-child(2){width:.5cm}
+table[data-layout="kepala"]>*>tr>:first-child{width:60%}
+table[data-layout="ttd"]>*>tr>*{text-align:center}
+`
+
 // LetterLayout membungkus bodyHTML dengan kop surat: logo kiri, baris kop di tengah, garis ganda di bawah.
 // Font Liberation Serif 12pt. logo boleh nil (kop tanpa logo). Margin halaman diatur lewat Options saat render.
 func LetterLayout(org OrgInfo, kopLines []string, logo []byte, bodyHTML string) string {
@@ -164,7 +175,7 @@ body{font-family:'Liberation Serif','Times New Roman',serif;font-size:12pt;line-
 .kop .t{flex:1;text-align:center}
 .kop .t div{margin:0}.kop .t .n{font-size:16pt;font-weight:bold}
 table{border-collapse:collapse}td,th{border:1px solid #000;padding:2px 6px}
-</style></head><body>`)
+` + layoutCSS + `</style></head><body>`)
 	b.WriteString(`<div class="kop">`)
 	if len(logo) > 0 {
 		b.WriteString(`<img alt="" src="data:` + sniffImage(logo) + `;base64,` + base64.StdEncoding.EncodeToString(logo) + `">`)

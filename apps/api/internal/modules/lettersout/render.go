@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"html"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
+	db "github.com/takmirin/api/internal/db/gen"
 	"github.com/takmirin/api/internal/modules/lettersout/api"
 )
 
@@ -16,6 +19,45 @@ var placeholderNames = map[string]bool{"nomor": true, "tanggal": true, "perihal"
 var placeholderRe = regexp.MustCompile(`\{\{\s*([^{}]*?)\s*\}\}`)
 
 const unnumbered = "[BELUM DIBERI NOMOR]"
+
+const (
+	officerPrefix = "nama:" // {{nama:Jabatan}} = nama pemegang jabatan di periode aktif
+	maxTitleRunes = 120
+)
+
+// officerTitle jabatan dari isi placeholder "nama:<Jabatan>" pada HTML tersanitasi (entitas dikembalikan).
+// Tag di dalam placeholder tidak diterima.
+func officerTitle(name string) (string, bool) {
+	rest, ok := strings.CutPrefix(name, officerPrefix)
+	if !ok || strings.ContainsAny(rest, "<>") {
+		return "", false
+	}
+	title := strings.TrimSpace(html.UnescapeString(rest))
+	n := utf8.RuneCountInString(title)
+	return title, n > 0 && n <= maxTitleRunes
+}
+
+// officerName pemegang pertama jabatan itu (huruf besar/kecil diabaikan); officers sudah urut struktur.
+func officerName(officers []db.ListActivePeriodOfficersRow, title string) (string, bool) {
+	for _, o := range officers {
+		if strings.EqualFold(strings.TrimSpace(o.Title), title) {
+			return o.Name, true
+		}
+	}
+	return "", false
+}
+
+// officerTitles jabatan yang dirujuk isi (urut kemunculan, unik tanpa membedakan huruf).
+func officerTitles(body string) []string {
+	var out []string
+	for _, m := range placeholderRe.FindAllStringSubmatch(body, -1) {
+		title, ok := officerTitle(m[1])
+		if ok && !slices.ContainsFunc(out, func(t string) bool { return strings.EqualFold(t, title) }) {
+			out = append(out, title)
+		}
+	}
+	return out
+}
 
 var monthsID = []string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 
@@ -28,6 +70,9 @@ func unknownPlaceholders(body string, fields []api.LetterField) []string {
 		seen[fieldPrefix+f.Key] = true
 	}
 	for _, m := range placeholderRe.FindAllStringSubmatch(body, -1) {
+		if _, ok := officerTitle(m[1]); ok {
+			continue
+		}
 		if !placeholderNames[m[1]] && !seen[m[1]] {
 			seen[m[1]] = true
 			out = append(out, m[1])
@@ -50,6 +95,8 @@ type letterValues struct {
 	Nomor, Tanggal, Perihal, Penerima, Org, AlamatOrg string
 	// Isian HTML siap sisip per nama "isian.<kunci>" (sudah di-escape, lihat fieldHTML).
 	Isian map[string]string
+	// Officers pemegang jabatan untuk {{nama:Jabatan}}.
+	Officers []db.ListActivePeriodOfficersRow
 }
 
 func formatDateID(t time.Time) string {
@@ -67,6 +114,12 @@ func fillPlaceholders(body string, v letterValues) string {
 		}
 		if val, ok := v.Isian[name]; ok {
 			return val
+		}
+		if title, ok := officerTitle(name); ok {
+			if holder, found := officerName(v.Officers, title); found {
+				return html.EscapeString(holder)
+			}
+			return html.EscapeString("(" + title + ": belum terisi)")
 		}
 		return tok
 	})
