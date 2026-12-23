@@ -71,7 +71,7 @@ Pembaruan versi: ubah `TAKMIRIN_TAG`, `docker compose -f docker-compose.prod.yml
 ## 4. Mode banyak domain
 Dengan `BASE_DOMAIN=example.org`, organisasi ber-slug `masjid-a` dilayani di `masjid-a.example.org`. Organisasi ditentukan dari header `Host` (`X-Forwarded-Host` tidak dipercaya): login, sesi, dan situs publik organisasi lain ditolak; host tanpa organisasi terdaftar (termasuk `example.org` sendiri dan subdomain bertingkat) menampilkan "Organisasi tidak ditemukan" dan tidak pernah jatuh ke `DEFAULT_ORG_SLUG`. Health check, verifikasi dokumen, dan berkas publik tidak bergantung pada host. Tautan dan QR verifikasi dokumen baru memakai `<skema>://<slug>.<BASE_DOMAIN>/verifikasi/<kode>`; dokumen yang sudah terbit tidak berubah.
 
-**Sebelum menyalakannya pada instalasi yang sudah berisi data**, slug tiap organisasi harus sama dengan subdomain yang akan dipakainya (periksa dengan `server org list`; bila berbeda, ubah `organizations.slug` lewat SQL). Bila QR dokumen yang sudah terbit memuat domain lama, domain itu harus tetap mengarah ke aplikasi.
+**Sebelum menyalakannya pada instalasi yang sudah berisi data**, slug tiap organisasi harus sama dengan subdomain yang akan dipakainya (periksa dengan `server org list`; bila berbeda, ubah `organizations.slug` lewat SQL). Saat mengganti slug, ubah juga `DEFAULT_ORG_SLUG` ke slug baru pada saat yang sama (lalu restart aplikasi); tautan lama `/p/<slug-lama>` berhenti berfungsi. Bila QR dokumen yang sudah terbit memuat domain lama, domain itu harus tetap mengarah ke aplikasi.
 
 **DNS, sertifikat, proxy**
 - Arahkan DNS wildcard `*.example.org` ke server atau tunnel. Rekaman khusus yang sudah ada tetap menang atas wildcard.

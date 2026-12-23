@@ -63,6 +63,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	cfg.BaseDomain = "" // seeder memanggil router dalam proses (tanpa host organisasi) dan bekerja pada DEFAULT_ORG_SLUG
 	if cfg.DatabaseURL == "" {
 		return errors.New("DATABASE_URL kosong")
 	}
