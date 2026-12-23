@@ -22,8 +22,11 @@ const unnumbered = "[BELUM DIBERI NOMOR]"
 
 const (
 	officerPrefix = "nama:" // {{nama:Jabatan}} = nama pemegang jabatan di periode aktif
-	maxTitleRunes = 120
+	maxTitleRunes = 200     // sama dengan maxLength judul jabatan di openapi.yaml
 )
+
+// normalizeTitle meringkas tiap deretan spasi (termasuk spasi tak-putus) menjadi satu spasi.
+func normalizeTitle(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // officerTitle jabatan dari isi placeholder "nama:<Jabatan>" pada HTML tersanitasi (entitas dikembalikan).
 // Tag di dalam placeholder tidak diterima.
@@ -32,7 +35,7 @@ func officerTitle(name string) (string, bool) {
 	if !ok || strings.ContainsAny(rest, "<>") {
 		return "", false
 	}
-	title := strings.TrimSpace(html.UnescapeString(rest))
+	title := normalizeTitle(html.UnescapeString(rest))
 	n := utf8.RuneCountInString(title)
 	return title, n > 0 && n <= maxTitleRunes
 }
@@ -40,7 +43,7 @@ func officerTitle(name string) (string, bool) {
 // officerName pemegang pertama jabatan itu (huruf besar/kecil diabaikan); officers sudah urut struktur.
 func officerName(officers []db.ListActivePeriodOfficersRow, title string) (string, bool) {
 	for _, o := range officers {
-		if strings.EqualFold(strings.TrimSpace(o.Title), title) {
+		if strings.EqualFold(normalizeTitle(o.Title), title) {
 			return o.Name, true
 		}
 	}

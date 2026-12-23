@@ -313,7 +313,7 @@ JOIN positions p ON p.id = pa.position_id AND p.org_id = pa.org_id AND p.deleted
 JOIN periods pe ON pe.id = p.period_id AND pe.org_id = p.org_id AND pe.is_active AND pe.deleted_at IS NULL
 LEFT JOIN members m ON m.id = pa.member_id AND m.org_id = pa.org_id AND m.deleted_at IS NULL
 WHERE pa.org_id = $1 AND pa.deleted_at IS NULL AND (pa.member_id IS NULL OR m.id IS NOT NULL)
-  AND (pa.end_date IS NULL OR pa.end_date >= $2::date)
+  AND pa.start_date <= $2::date AND (pa.end_date IS NULL OR pa.end_date >= $2::date)
 ORDER BY p.sort_order, p.title, p.id, pa.sort_order, pa.start_date, pa.id
 `
 

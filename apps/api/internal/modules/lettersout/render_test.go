@@ -105,6 +105,14 @@ func TestRenderOfficerTitleWithEntities(t *testing.T) {
 	require.Contains(t, got, "<p>007/UM|Fulan|Fulan Imam|Fulan Qari|(Humas &amp; &#34;Media&#34;: belum terisi)</p>")
 }
 
+// Deretan spasi apa pun (termasuk spasi tak-putus) dianggap satu spasi di kedua sisi.
+func TestRenderOfficerTitleWhitespace(t *testing.T) {
+	const body = "<p>{{nomor}}|{{nama:Wakil\u00a0Ketua}}|{{nama: Wakil &nbsp; Ketua&nbsp;}}|{{nama:Seksi Dakwah}}|{{nama:Juru \t Bicara}}</p>"
+	got := renderOfficers(body, "", officer("Wakil Ketua", "Fulan"), officer("Seksi\u00a0\u00a0 Dakwah\u00a0", "Fulanah"))
+	require.Contains(t, got, "<p>007/UM|Fulan|Fulan|Fulanah|(Juru Bicara: belum terisi)</p>")
+	require.Equal(t, []string{"Wakil Ketua"}, officerTitles("{{nama:Wakil Ketua}} {{nama:wakil\u00a0 ketua}}"))
+}
+
 // Nama pemegang dicetak apa adanya: tidak dieksekusi atau diisi ulang.
 func TestRenderOfficerNameIsInert(t *testing.T) {
 	got := renderOfficers("<p>{{nomor}}|{{nama:Ketua}}</p>", "", officer("Ketua", "<script>x</script> {{nomor}} & A"))
@@ -112,7 +120,7 @@ func TestRenderOfficerNameIsInert(t *testing.T) {
 }
 
 func TestOfficerPlaceholderValidity(t *testing.T) {
-	long := strings.Repeat("é", 120)
+	long := strings.Repeat("é", 200) // batas judul jabatan di openapi.yaml
 	require.Empty(t, unknownPlaceholders("{{nama:Ketua}} {{ nama: Wakil Ketua }} {{nama:"+long+"}} {{nama:A &amp; B}}", nil))
 	for _, bad := range []string{"nama:", "nama:   ", "nama:" + long + "é", "nama:<strong>Ketua</strong>", "nama", "Nama:Ketua"} {
 		require.Len(t, unknownPlaceholders("{{"+bad+"}}", nil), 1, bad)

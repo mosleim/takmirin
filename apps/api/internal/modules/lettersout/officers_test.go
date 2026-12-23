@@ -139,6 +139,24 @@ func TestOfficerEndDateUsesOrgTimezone(t *testing.T) {
 	require.Contains(t, c.preview(t, l.Id), "<p>(Ketua: belum terisi)</p>")
 }
 
+// Pengganti yang baru mulai di masa depan belum dicetak; mulai hari ini (zona organisasi) sudah berlaku.
+func TestOfficerStartDateUsesOrgTimezone(t *testing.T) {
+	env := testutil.NewTestEnv(t)
+	sec := login(env, "sekretaris")
+	period := addPeriod(t, env, env.OrgID, true)
+	pos := addPosition(t, env, env.OrgID, period, "Ketua", 0)
+	next := addHolder(t, env, env.OrgID, pos, "Pengganti", 0, "")
+	addHolder(t, env, env.OrgID, pos, "Fulan", 1, "")
+	exec(t, env, `UPDATE position_assignments SET start_date = (now() AT TIME ZONE 'Pacific/Kiritimati')::date WHERE id = $1`, next)
+	l := create(t, sec.c, bodied(ids(), "<p>{{nama:Ketua}}</p>"))
+	c := newCapture(env, sec)
+
+	setSetting(t, env, "timezone", "Pacific/Pago_Pago") // tanggal mulai masih besok atau lusa
+	require.Contains(t, c.preview(t, l.Id), "<p>Fulan</p>")
+	setSetting(t, env, "timezone", "Pacific/Kiritimati")
+	require.Contains(t, c.preview(t, l.Id), "<p>Pengganti</p>")
+}
+
 func TestUnfilledOfficerBlocksSubmitAndApprove(t *testing.T) {
 	env := testutil.NewTestEnv(t)
 	sec := login(env, "sekretaris")
