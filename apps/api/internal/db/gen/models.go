@@ -368,6 +368,7 @@ type PasswordResetToken struct {
 	ID        uuid.UUID
 	OrgID     uuid.UUID
 	UserID    uuid.UUID
+	Email     string
 	TokenHash string
 	ExpiresAt time.Time
 	CreatedAt time.Time

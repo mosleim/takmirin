@@ -43,14 +43,18 @@ SELECT * FROM users
 WHERE org_id = @org_id AND id = @id AND is_active AND deleted_at IS NULL
 FOR UPDATE;
 
+-- name: LockPasswordResetEmail :exec
+-- rules:allow-no-org kunci per alamat email, lintas akun dan organisasi, agar batasnya tidak bisa dibalap
+SELECT pg_advisory_xact_lock(hashtextextended('takmirin:reset:' || lower(@email::text), 0));
+
 -- name: CountRecentPasswordResets :one
--- Termasuk token yang sudah digantikan: yang dibatasi adalah jumlah email.
+-- rules:allow-no-org batas email berlaku per alamat di seluruh server, baris yang sudah digantikan tetap dihitung
 SELECT count(*) FROM password_reset_tokens
-WHERE org_id = @org_id AND user_id = @user_id AND created_at > now() - interval '1 hour';
+WHERE email = @email AND created_at > now() - interval '1 hour';
 
 -- name: CreatePasswordReset :exec
-INSERT INTO password_reset_tokens (org_id, user_id, token_hash, expires_at)
-VALUES (@org_id, @user_id, @token_hash, @expires_at);
+INSERT INTO password_reset_tokens (org_id, user_id, email, token_hash, expires_at)
+VALUES (@org_id, @user_id, @email, @token_hash, @expires_at);
 
 -- name: GetPasswordResetUser :one
 SELECT user_id FROM password_reset_tokens

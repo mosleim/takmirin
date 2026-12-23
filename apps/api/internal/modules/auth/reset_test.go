@@ -114,9 +114,6 @@ func TestPasswordReset_DisabledWithoutMail(t *testing.T) {
 func TestForgotPassword_SameResponseMailOnlyRegistered(t *testing.T) {
 	e := multiEnv(t)
 	u := e.CreateUser("sekretaris")
-	exec(t, e, `UPDATE users SET full_name = '<b>Budi</b>' WHERE id = $1`, u.ID)
-	exec(t, e, `UPDATE organizations SET name = 'Masjid <script>' WHERE id = $1`, e.OrgID)
-
 	unknown := forgot(e, hostA, "192.0.2.1", "tidak-ada@test.local")
 	known := forgot(e, hostA, "192.0.2.1", "  "+strings.ToUpper(u.Email))
 	require.Equal(t, http.StatusOK, known.Code, known.Body.String())
@@ -133,10 +130,6 @@ func TestForgotPassword_SameResponseMailOnlyRegistered(t *testing.T) {
 	assert.Equal(t, "https://"+hostA, found[1])
 	assert.Contains(t, m.HTML, found[0])
 	assert.Contains(t, m.Text, "1 jam")
-	assert.Contains(t, m.HTML, "&lt;b&gt;Budi&lt;/b&gt;")
-	assert.Contains(t, m.HTML, "Masjid &lt;script&gt;")
-	assert.NotContains(t, m.HTML, "<script>")
-
 	var hash string
 	var ttl float64
 	require.NoError(t, e.Pool.QueryRow(context.Background(),
@@ -346,4 +339,105 @@ func TestResetPassword_ConcurrentUseSucceedsOnce(t *testing.T) {
 	require.NotEqual(t, -1, winner, "%v", codes)
 	assert.Equal(t, http.StatusOK, loginCode(e, hostA, u.Email, fmt.Sprintf("sandi-paralel-%d", winner)))
 	assert.Equal(t, 1, count(t, e, `SELECT count(*) FROM audit_logs WHERE summary = 'Mengatur ulang kata sandi lewat email'`))
+}
+
+// Nama organisasi dan nama pengguna ditulis oleh penyewa: tidak boleh ikut ke email dari domain pengelola.
+func TestForgotPassword_MailHasNoTenantText(t *testing.T) {
+	e := multiEnv(t)
+	u := e.CreateUser("sekretaris")
+	const evil = "Akun diblokir\nBuka https://jahat.test/masuk"
+	exec(t, e, `UPDATE users SET full_name = $2 WHERE id = $1`, u.ID, evil+" nama-orang")
+	exec(t, e, `UPDATE organizations SET name = $2, short_name = 'JAHAT' WHERE id = $1`, e.OrgID, evil+" nama-organisasi")
+
+	resetToken(t, e, hostA, u.Email)
+	m := e.Mail.Sent[0]
+	for _, part := range []string{m.Subject, m.Text, m.HTML} {
+		for _, bad := range []string{"jahat", "JAHAT", "diblokir", "nama-orang", "nama-organisasi"} {
+			assert.NotContains(t, part, bad)
+		}
+	}
+	// Organisasi dikenali hanya lewat alamatnya.
+	assert.Contains(t, m.Text, "Alamat: https://"+hostA+"\n")
+	assert.Contains(t, m.HTML, "Alamat: https://"+hostA)
+}
+
+// Jatah dihitung per alamat email, bukan per akun: organisasi lain atau akun yang dibuat ulang tidak menambahnya.
+func TestForgotPassword_LimitPerEmailAcrossAccounts(t *testing.T) {
+	e := multiEnv(t)
+	orgB := e.CreateOrg("org-b")
+	u := e.CreateUser("sekretaris")
+	other := e.CreateUserIn(orgB, "sekretaris")
+	exec(t, e, `UPDATE users SET email = $2 WHERE id = $1`, other.ID, u.Email)
+
+	ask := func(host string, i int) {
+		require.Equal(t, http.StatusOK, forgot(e, host, fmt.Sprintf("198.51.100.%d", i), u.Email).Code)
+		e.Deps.Mail.Wait()
+	}
+	ask(hostA, 1)
+	ask(hostA, 2)
+	ask(hostB, 3)
+	ask(hostB, 4)
+	assert.Len(t, e.Mail.Sent, 3)
+
+	exec(t, e, `UPDATE users SET deleted_at = now() WHERE id = $1`, u.ID)
+	_, err := e.Pool.Exec(context.Background(), `INSERT INTO users (org_id, email, password_hash, full_name, role)
+		VALUES ($1, $2, 'x', 'Baru', 'sekretaris')`, e.OrgID, u.Email)
+	require.NoError(t, err)
+	ask(hostA, 5)
+	assert.Len(t, e.Mail.Sent, 3, "akun yang dibuat ulang tidak mendapat jatah baru")
+}
+
+func TestForgotPassword_ConcurrentAcrossOrgsKeepsEmailLimit(t *testing.T) {
+	e := multiEnv(t)
+	u := e.CreateUser("sekretaris")
+	hosts := []string{hostA}
+	for i := range 5 {
+		slug := fmt.Sprintf("org-%d", i)
+		other := e.CreateUserIn(e.CreateOrg(slug), "sekretaris")
+		exec(t, e, `UPDATE users SET email = $2 WHERE id = $1`, other.ID, u.Email)
+		hosts = append(hosts, slug+".induk.test")
+	}
+	// Tahan penulisan token sampai semua permintaan berjalan, agar benar-benar bersamaan.
+	ctx := context.Background()
+	tx, err := e.Pool.Begin(ctx)
+	require.NoError(t, err)
+	_, err = tx.Exec(ctx, `LOCK TABLE password_reset_tokens IN SHARE ROW EXCLUSIVE MODE`)
+	require.NoError(t, err)
+	for i, host := range hosts {
+		require.Equal(t, http.StatusOK, forgot(e, host, fmt.Sprintf("198.51.100.%d", i+1), u.Email).Code)
+	}
+	time.Sleep(500 * time.Millisecond)
+	require.NoError(t, tx.Rollback(ctx))
+	e.Deps.Mail.Wait()
+	assert.Len(t, e.Mail.Sent, 3)
+}
+
+func TestResetPassword_DiesWhenAccountChangedByAdmin(t *testing.T) {
+	for name, act := range map[string]func(admin *testutil.Client, id string) *testutil.Response{
+		"dinonaktifkan lalu diaktifkan": func(a *testutil.Client, id string) *testutil.Response {
+			resp := a.PATCH("/users/"+id, map[string]any{"is_active": false})
+			if resp.Code != http.StatusOK {
+				return resp
+			}
+			return a.PATCH("/users/"+id, map[string]any{"is_active": true})
+		},
+		"peran diubah": func(a *testutil.Client, id string) *testutil.Response {
+			return a.PATCH("/users/"+id, map[string]any{"role": "bendahara"})
+		},
+		"dihapus": func(a *testutil.Client, id string) *testutil.Response { return a.DELETE("/users/" + id) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := multiEnv(t)
+			admin := e.CreateUser("super_admin")
+			u := e.CreateUser("sekretaris")
+			token := resetToken(t, e, hostA, u.Email)
+			a := hostClient(e, hostA, "192.0.2.10")
+			a.Login(admin.Email, admin.Password)
+
+			resp := act(a, u.ID.String())
+			require.Less(t, resp.Code, 300, resp.Body.String())
+			assert.Equal(t, 0, count(t, e, `SELECT count(*) FROM password_reset_tokens WHERE deleted_at IS NULL`))
+			assertBadResetLink(t, reset(e, hostA, token, newPassword))
+		})
+	}
 }

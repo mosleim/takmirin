@@ -33,30 +33,26 @@ func (q *Queries) ConsumePasswordReset(ctx context.Context, arg ConsumePasswordR
 
 const countRecentPasswordResets = `-- name: CountRecentPasswordResets :one
 SELECT count(*) FROM password_reset_tokens
-WHERE org_id = $1 AND user_id = $2 AND created_at > now() - interval '1 hour'
+WHERE email = $1 AND created_at > now() - interval '1 hour'
 `
 
-type CountRecentPasswordResetsParams struct {
-	OrgID  uuid.UUID
-	UserID uuid.UUID
-}
-
-// Termasuk token yang sudah digantikan: yang dibatasi adalah jumlah email.
-func (q *Queries) CountRecentPasswordResets(ctx context.Context, arg CountRecentPasswordResetsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countRecentPasswordResets, arg.OrgID, arg.UserID)
+// rules:allow-no-org batas email berlaku per alamat di seluruh server, baris yang sudah digantikan tetap dihitung
+func (q *Queries) CountRecentPasswordResets(ctx context.Context, email string) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentPasswordResets, email)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
 
 const createPasswordReset = `-- name: CreatePasswordReset :exec
-INSERT INTO password_reset_tokens (org_id, user_id, token_hash, expires_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO password_reset_tokens (org_id, user_id, email, token_hash, expires_at)
+VALUES ($1, $2, $3, $4, $5)
 `
 
 type CreatePasswordResetParams struct {
 	OrgID     uuid.UUID
 	UserID    uuid.UUID
+	Email     string
 	TokenHash string
 	ExpiresAt time.Time
 }
@@ -65,6 +61,7 @@ func (q *Queries) CreatePasswordReset(ctx context.Context, arg CreatePasswordRes
 	_, err := q.db.Exec(ctx, createPasswordReset,
 		arg.OrgID,
 		arg.UserID,
+		arg.Email,
 		arg.TokenHash,
 		arg.ExpiresAt,
 	)
@@ -174,6 +171,16 @@ func (q *Queries) GetRefreshTokenForUpdate(ctx context.Context, tokenHash string
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const lockPasswordResetEmail = `-- name: LockPasswordResetEmail :exec
+SELECT pg_advisory_xact_lock(hashtextextended('takmirin:reset:' || lower($1::text), 0))
+`
+
+// rules:allow-no-org kunci per alamat email, lintas akun dan organisasi, agar batasnya tidak bisa dibalap
+func (q *Queries) LockPasswordResetEmail(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, lockPasswordResetEmail, email)
+	return err
 }
 
 const lockResetUser = `-- name: LockResetUser :one

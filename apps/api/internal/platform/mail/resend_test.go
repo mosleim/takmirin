@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
@@ -85,6 +86,114 @@ func TestQueueGoWaitsAndLogsError(t *testing.T) {
 	assert.Equal(t, []Message{msg}, f.sent)
 	assert.Contains(t, out.String(), "gagal kirim")
 	assert.NotContains(t, out.String(), msg.Text, "isi email (bisa memuat token) tidak masuk log")
+}
+
+type funcSender func(context.Context, Message) error
+
+func (f funcSender) Send(ctx context.Context, m Message) error { return f(ctx, m) }
+
+func build(m Message) func(context.Context) (Message, bool, error) {
+	return func(context.Context) (Message, bool, error) { return m, true, nil }
+}
+
+func TestQueueRecoversPanic(t *testing.T) {
+	var out bytes.Buffer
+	q := NewQueue(funcSender(func(context.Context, Message) error { panic("meledak") }), zerolog.New(&out))
+	q.Go(msg)
+	q.Wait()
+	assert.Contains(t, out.String(), "meledak")
+	q.Later(context.Background(), func(context.Context) (Message, bool, error) { panic("saat menyusun") })
+	q.Wait()
+	assert.Contains(t, out.String(), "saat menyusun")
+}
+
+func TestQueueCloseDrainsThenRefuses(t *testing.T) {
+	var out bytes.Buffer
+	f := &fakeSender{}
+	q := NewQueue(f, zerolog.New(&out))
+	q.Go(msg)
+	q.Close()
+	require.Len(t, f.sent, 1, "Close menunggu yang sudah diterima")
+
+	built := false
+	q.Later(context.Background(), func(context.Context) (Message, bool, error) { built = true; return msg, true, nil })
+	q.Go(msg)
+	q.Close()
+	assert.False(t, built)
+	assert.Len(t, f.sent, 1)
+	assert.Contains(t, out.String(), "antrean email ditutup")
+}
+
+// Pekerjaan berjalan terbatas, antrean penuh dibuang, dan pemanggil tidak pernah menunggu.
+func TestQueueIsBounded(t *testing.T) {
+	var out syncBuffer
+	release := make(chan struct{})
+	var mu sync.Mutex
+	running, peak, sent := 0, 0, 0
+	q := NewQueue(funcSender(func(context.Context, Message) error {
+		mu.Lock()
+		running++
+		peak = max(peak, running)
+		mu.Unlock()
+		<-release
+		mu.Lock()
+		running--
+		sent++
+		mu.Unlock()
+		return nil
+	}), zerolog.New(&out))
+
+	returned := make(chan struct{})
+	go func() {
+		for range maxPending + 10 {
+			q.Later(context.Background(), build(msg))
+		}
+		close(returned)
+	}()
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("pemanggil tertahan")
+	}
+	close(release)
+	q.Wait()
+	assert.LessOrEqual(t, peak, maxRunning)
+	assert.Equal(t, maxPending, sent)
+	assert.Contains(t, out.String(), "antrean email penuh")
+}
+
+// Waktu yang dipakai menyusun (basis data) tidak memotong jatah waktu pengiriman.
+func TestQueueSendHasOwnTimeout(t *testing.T) {
+	const spent = 300 * time.Millisecond
+	var left time.Duration
+	q := NewQueue(funcSender(func(ctx context.Context, _ Message) error {
+		deadline, ok := ctx.Deadline()
+		require.True(t, ok)
+		left = time.Until(deadline)
+		return ctx.Err()
+	}), zerolog.Nop())
+	parent, cancel := context.WithCancel(context.Background())
+	cancel()
+	q.Later(parent, func(context.Context) (Message, bool, error) { time.Sleep(spent); return msg, true, nil })
+	q.Wait()
+	assert.Greater(t, left, timeout-spent/2)
+}
+
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }
 
 func TestLogSenderLogsBody(t *testing.T) {

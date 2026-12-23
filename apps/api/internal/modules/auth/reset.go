@@ -21,7 +21,7 @@ import (
 
 const (
 	resetTTL = time.Hour
-	// maxResetsPerHour: batas email per akun, agar kotak surat dan kuota pengiriman tidak bisa dihabiskan.
+	// maxResetsPerHour: batas email per alamat (lintas akun dan organisasi), agar kotak surat dan kuota pengiriman tidak bisa dihabiskan.
 	maxResetsPerHour = 3
 )
 
@@ -61,6 +61,10 @@ func (s *Service) issueReset(ctx context.Context, slug, email string) (msg mail.
 		return msg, false, err
 	}
 	err = s.d.Tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		// Urutan kunci: alamat email dulu, baru baris pengguna.
+		if err := q.LockPasswordResetEmail(ctx, email); err != nil {
+			return err
+		}
 		u, err := q.LockResetUserByEmail(ctx, db.LockResetUserByEmailParams{OrgID: org.ID, Email: email})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -68,19 +72,19 @@ func (s *Service) issueReset(ctx context.Context, slug, email string) (msg mail.
 		if err != nil {
 			return err
 		}
-		n, err := q.CountRecentPasswordResets(ctx, db.CountRecentPasswordResetsParams{OrgID: org.ID, UserID: u.ID})
+		n, err := q.CountRecentPasswordResets(ctx, email)
 		if err != nil || n >= maxResetsPerHour {
 			return err
 		}
 		if err := (repository{q}).retireResets(ctx, org.ID, u.ID); err != nil {
 			return err
 		}
-		if err := q.CreatePasswordReset(ctx, db.CreatePasswordResetParams{OrgID: org.ID, UserID: u.ID, TokenHash: hash,
+		if err := q.CreatePasswordReset(ctx, db.CreatePasswordResetParams{OrgID: org.ID, UserID: u.ID, Email: email, TokenHash: hash,
 			ExpiresAt: time.Now().Add(resetTTL)}); err != nil {
 			return err
 		}
 		link := tenant.PublicURL(s.d.Cfg, org.Slug) + "/atur-sandi?token=" + url.QueryEscape(token)
-		msg, send = resetEmail(u.Email, u.FullName, org.Name, link), true
+		msg, send = resetEmail(u.Email, tenant.PublicURL(s.d.Cfg, org.Slug), link), true
 		return audit.Record(ctx, tx, audit.Entry{Action: audit.Other, EntityType: "user", EntityID: u.ID,
 			Summary: "Tautan atur ulang sandi diminta", OrgID: org.ID})
 	})
@@ -150,16 +154,18 @@ func (s *Service) ResetPassword(ctx context.Context, token, password, ip string)
 	})
 }
 
-// resetEmail menyusun email atur ulang. Judulnya tetap; nama pengguna dan organisasi di-escape di bagian HTML.
-func resetEmail(to, fullName, orgName, link string) mail.Message {
+// resetEmail menyusun email atur ulang. Nama organisasi dan nama orang sengaja tidak dimuat: keduanya ditulis
+// penyewa dan bisa dipakai menyisipkan tautan atau pesan palsu ke email dari domain pengelola. Organisasi
+// dikenali hanya lewat alamatnya, yang dibangun dari setelan.
+func resetEmail(to, orgURL, link string) mail.Message {
 	const (
-		intro  = "Ada permintaan mengatur ulang kata sandi akun Takmirin Anda di organisasi berikut."
+		intro  = "Ada permintaan mengatur ulang kata sandi akun Anda di Takmirin."
 		action = "Untuk membuat sandi baru, buka tautan ini (berlaku 1 jam, sekali pakai):"
 		ignore = "Jika Anda tidak merasa memintanya, abaikan email ini. Sandi Anda tidak berubah."
 	)
-	text := fmt.Sprintf("Halo %s,\n\n%s\n\nOrganisasi: %s\n\n%s\n%s\n\n%s\n", fullName, intro, orgName, action, link, ignore)
+	text := fmt.Sprintf("Halo,\n\n%s\n\nAlamat: %s\n\n%s\n%s\n\n%s\n", intro, orgURL, action, link, ignore)
 	e := html.EscapeString
-	body := fmt.Sprintf(`<p>Halo %s,</p><p>%s</p><p>Organisasi: %s</p><p>%s</p><p><a href="%s">%s</a></p><p>%s</p>`,
-		e(fullName), intro, e(orgName), action, e(link), e(link), ignore)
+	body := fmt.Sprintf(`<p>Halo,</p><p>%s</p><p>Alamat: %s</p><p>%s</p><p><a href="%s">%s</a></p><p>%s</p>`,
+		intro, e(orgURL), action, e(link), e(link), ignore)
 	return mail.Message{To: to, Subject: "Atur ulang kata sandi Takmirin", Text: text, HTML: body}
 }
