@@ -9,13 +9,12 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	db "github.com/takmirin/api/internal/db/gen"
-	"github.com/takmirin/api/internal/platform/audit"
 	"github.com/takmirin/api/internal/platform/auth"
+	"github.com/takmirin/api/internal/platform/orgcreate"
 )
 
 // MinPasswordLen panjang minimal sandi admin awal.
@@ -87,29 +86,16 @@ func Run(ctx context.Context, pool *pgxpool.Pool, p Params) (bool, error) {
 		return false, nil
 	}
 	q := db.New(pool).WithTx(tx)
+	admin := orgcreate.Params{Name: p.OrgName, Slug: p.OrgSlug, Kind: p.OrgKind, Email: p.Email,
+		FullName: p.FullName, PasswordHash: hash, AuditSummary: "oleh bootstrap"}
 	org, err := q.GetOrganizationBySlug(ctx, p.OrgSlug)
-	if errors.Is(err, pgx.ErrNoRows) {
-		org, err = q.CreateOrganization(ctx, db.CreateOrganizationParams{Name: p.OrgName, Slug: p.OrgSlug, Kind: p.OrgKind})
-		if err == nil {
-			err = audit.Record(ctx, tx, audit.Entry{Action: "create", EntityType: "organization", EntityID: org.ID, OrgID: org.ID, Summary: "Organisasi dibuat oleh bootstrap"})
-		}
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		_, _, err = orgcreate.Create(ctx, tx, q, admin)
+	case err == nil:
+		_, err = orgcreate.AddAdmin(ctx, tx, q, org, admin)
 	}
 	if err != nil {
-		return false, err
-	}
-	mods := []string{}
-	if org.Kind == "masjid" {
-		mods = []string{"masjid"}
-	}
-	if err := q.EnsureOrgSettings(ctx, db.EnsureOrgSettingsParams{OrgID: org.ID, EnabledModules: mods}); err != nil {
-		return false, err
-	}
-	u, err := q.CreateUser(ctx, db.CreateUserParams{OrgID: org.ID, Email: p.Email, PasswordHash: hash, FullName: p.FullName, Role: "super_admin"})
-	if err != nil {
-		return false, err
-	}
-	if err := audit.Record(ctx, tx, audit.Entry{Action: "create", EntityType: "user", EntityID: u.ID, OrgID: org.ID, ActorID: uuid.Nil,
-		Summary: "super_admin pertama dibuat oleh bootstrap", Changes: map[string]any{"email": p.Email, "role": "super_admin"}}); err != nil {
 		return false, err
 	}
 	return true, tx.Commit(ctx)
