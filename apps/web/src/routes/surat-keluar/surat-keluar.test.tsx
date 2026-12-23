@@ -273,6 +273,46 @@ describe('/surat/keluar/baru (form)', () => {
     expect(posted).not.toHaveBeenCalled()
   })
 
+  it('pratinjau dengan isian kurang memberi tahu, memfokus isian pertama, tidak mengirim', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    const posted = vi.fn()
+    server.use(
+      ...candidates(),
+      http.post('/api/v1/letters-out', () => {
+        posted()
+        return HttpResponse.json({ data: letter() }, { status: 201 })
+      }),
+    )
+    const close = vi.fn()
+    vi.stubGlobal('open', () => ({ close, document: { body: {}, title: '' } }))
+    open('/surat/keluar/baru')
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await userEvent.click(screen.getByRole('button', { name: 'Pratinjau PDF' }))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Lengkapi isian')),
+    )
+    expect(screen.getByLabelText(/Penerima/)).toHaveFocus()
+    expect(close).toHaveBeenCalled()
+    expect(posted).not.toHaveBeenCalled()
+  })
+
+  it('pratinjau dengan isi surat yang salah memfokus editor', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ body_html: '<p>Halo {{tidak_ada}}</p>' }))
+    const close = vi.fn()
+    vi.stubGlobal('open', () => ({ close, document: { body: {}, title: '' } }))
+    open('/surat/keluar/lo1')
+    const editor = await screen.findByRole('textbox', { name: 'Isi surat' })
+    await userEvent.click(screen.getByRole('button', { name: 'Pratinjau PDF' }))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Lengkapi isian')),
+    )
+    await waitFor(() => expect(editor).toHaveFocus())
+    expect(close).toHaveBeenCalled()
+  })
+
   it('"Ajukan review" menolak isi kosong dan tanpa penandatangan', async () => {
     mockMedia(false)
     mockMe('sekretaris')

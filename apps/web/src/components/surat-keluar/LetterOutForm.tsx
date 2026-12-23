@@ -2,6 +2,7 @@ import { FileText, Eye, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Controller } from 'react-hook-form'
 import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
 import { FormField } from '@/components/form'
 import { SignerPicker } from '@/components/dokumen/SignerPicker'
 import type { PickedSigner } from '@/components/dokumen/SignerPicker'
@@ -112,10 +113,26 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
     else if (id) form.reset(v)
   })
 
+  // bukan form.formState.errors: nilainya masih lama sesaat setelah `await form.trigger()`
+  const firstInvalid = () =>
+    letterOutSchema.keyof().options.find((name) => form.getFieldState(name).invalid)
+
+  /** Fokus ke isian yang salah; editor isi surat bukan input, jadi difokus lewat DOM. */
+  const focusField = (name: string | undefined) => {
+    if (name === 'body_html') document.querySelector<HTMLElement>('.rte-content')?.focus()
+    else if (name) form.setFocus(name as keyof LetterOutFormValues)
+  }
+
   const onPreview = async () => {
     // jendela dibuka saat klik (anti pop-up diblokir); diisi setelah PDF siap
     const show = openPdfWindow(pdfFilename(null, letter?.id ?? 'pratinjau'))
-    if (!(await form.trigger())) return show(null)
+    if (!(await form.trigger())) {
+      show(null)
+      // galat isian bisa berada di luar layar, di atas tombol
+      toast.error('Lengkapi isian yang ditandai sebelum pratinjau.')
+      focusField(firstInvalid())
+      return
+    }
     const id = await persist(form.getValues())
     if (!id) return show(null)
     show(await fetchPdf(id, 'preview'))
@@ -128,9 +145,7 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
     const problems = submitProblems(form.getValues())
     for (const p of problems) form.setError(p.field, { type: 'manual', message: p.message })
     if (!ok || problems.length > 0) {
-      const first = problems[0]?.field ?? Object.keys(form.formState.errors)[0]
-      if (first === 'body_html') document.querySelector<HTMLElement>('.rte-content')?.focus()
-      else if (first) form.setFocus(first as keyof LetterOutFormValues)
+      focusField(problems[0]?.field ?? firstInvalid())
       return
     }
     setSubmitOpen(true)
