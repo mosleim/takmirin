@@ -1,6 +1,6 @@
 # Satu organisasi per subdomain, dengan pendaftaran mandiri
 
-Status: draf, menunggu persetujuan pemilik. Tanggal: 2026-12-23.
+Status: disetujui pemilik. Tanggal: 2026-12-23.
 
 ## Maksud
 
@@ -12,6 +12,7 @@ Orang bisa memasang Takmirin di server sendiri, atau, bila tidak mau merawat ser
 
 **Tujuan**
 - Satu kode, satu image. Setelan domain induk kosong = satu domain, perilaku sama persis seperti sekarang.
+- Lupa sandi lewat email.
 - Domain induk diisi = tiap organisasi dilayani di `<slug>.<domain induk>`.
 - Halaman depan terpisah di `takmirin.mosleim.com` dengan pendaftaran mandiri; organisasi langsung aktif setelah email admin diverifikasi.
 
@@ -20,7 +21,6 @@ Orang bisa memasang Takmirin di server sendiri, atau, bila tidak mau merawat ser
 - Domain milik organisasi sendiri (mis. `masjidanda.org`).
 - Panel pengelola server di web.
 - Satu akun untuk beberapa organisasi.
-- Lupa sandi lewat email. Akibatnya: admin tunggal yang lupa sandi hanya bisa dipulihkan pengelola server.
 
 **Anti-tujuan**
 - Data atau login satu organisasi terlihat dari alamat organisasi lain.
@@ -95,6 +95,16 @@ Isi: perkenalan singkat dan fitur, tautan pasang sendiri, formulir daftar, layar
 
 API dipanggil lewat satu nama host khusus di bawah domain induk (mis. `takmirin-api.mosleim.com`) yang masuk `RESERVED_SLUGS`.
 
+### Lupa sandi
+
+Aktif bila `RESEND_API_KEY` dan `MAIL_FROM` diisi, di mode satu domain maupun multi; bila kosong, endpoint 404 dan tautan "Lupa sandi" tidak tampil. *Usulan saya: pemasang sendiri juga bisa memakainya, tanpa diwajibkan.*
+
+- Dari halaman login organisasi: isi email. Jawabannya selalu sama, terdaftar atau tidak.
+- Tautan berlaku 1 jam, sekali pakai, mengarah ke alamat organisasi itu (dibangun dari setelan, bukan dari header `Host`).
+- Sandi baru (minimal 12 karakter) mencabut semua sesi pengguna itu dan dicatat di audit.
+- Batas laju per IP dan per email, supaya kuota Resend tidak habis.
+- Dikerjakan setelah pengirim email tahap 2 ada.
+
 ### Operasional server bersama
 - DNS wildcard `*.mosleim.com` ke tunnel. Rekaman khusus yang sudah ada tetap menang. Aturan wildcard di tunnel diletakkan setelah aturan khusus.
 - Akibat wildcard: subdomain yang tidak terdaftar menampilkan "Organisasi tidak ditemukan".
@@ -109,7 +119,7 @@ API dipanggil lewat satu nama host khusus di bawah domain induk (mis. `takmirin-
 - E2E: daftar, verifikasi, login di subdomain baru.
 
 ## Urutan
-Tahap 1, 2, 3 masing-masing bisa dirilis sendiri. Setelah tahap 1, organisasi baru masih perlu dibuat manual.
+Tahap 1, 2, 3 masing-masing bisa dirilis sendiri; lupa sandi menyusul setelah tahap 2. Setelah tahap 1, organisasi baru masih perlu dibuat manual.
 
 ## Diserahkan ke pembangun
 Nama endpoint dan kolom, isi email, angka batas laju, susunan visual halaman depan, rincian subperintah pengelola.
