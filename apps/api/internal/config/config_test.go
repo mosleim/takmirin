@@ -199,3 +199,30 @@ func TestSignupConfig_OriginNormalized(t *testing.T) {
 		}
 	}
 }
+
+func TestWarnings(t *testing.T) {
+	signup := Config{SignupOrigin: "https://depan.test", ResendAPIKey: "k", MailFrom: "a@b.test"}
+	protected := signup
+	protected.TurnstileSecretKey = "s"
+	for name, tc := range map[string]struct {
+		cfg  Config
+		want []string // potongan teks, satu per peringatan
+	}{
+		"tanpa email dan pendaftaran": {Config{}, nil},
+		"email lengkap":               {Config{ResendAPIKey: "k", MailFrom: "a@b.test"}, nil},
+		"hanya RESEND_API_KEY":        {Config{ResendAPIKey: "k"}, []string{"MAIL_FROM kosong"}},
+		"hanya MAIL_FROM":             {Config{MailFrom: "a@b.test"}, []string{"RESEND_API_KEY kosong"}},
+		"pendaftaran tanpa Turnstile": {signup, []string{"TURNSTILE_SECRET_KEY"}},
+		"pendaftaran terlindung":      {protected, nil},
+	} {
+		got := tc.cfg.Warnings()
+		if len(got) != len(tc.want) {
+			t.Fatalf("%s: peringatan = %q, mau %d", name, got, len(tc.want))
+		}
+		for i, w := range tc.want {
+			if !strings.Contains(got[i], w) {
+				t.Errorf("%s: %q tidak memuat %q", name, got[i], w)
+			}
+		}
+	}
+}

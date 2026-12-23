@@ -171,6 +171,9 @@ func run(log zerolog.Logger) error {
 		return err
 	}
 	cfg.Version = version
+	for _, w := range cfg.Warnings() {
+		log.Warn().Msg(w)
+	}
 
 	doc, err := spec.Load()
 	if err != nil {

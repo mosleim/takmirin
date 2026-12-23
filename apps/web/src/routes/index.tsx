@@ -17,7 +17,8 @@ const features = Object.values(modules)
 // Rute di luar cangkang privat (tanpa login). Semua rute fitur lain berada di bawah AppLayout + requireAuth.
 // VERIFY_PATH juga di luar rute akar: QR tercetak pada domain lama/slug lama harus tetap terbuka.
 const VERIFY_PATH = '/verifikasi/:code'
-const OPEN_PATHS = new Set(['/login', VERIFY_PATH])
+// Lupa/atur sandi dibuka tanpa sesi, tetapi tetap di bawah pemeriksaan organisasi host (akunnya milik satu organisasi).
+const OPEN_PATHS = new Set(['/login', '/lupa-sandi', '/atur-sandi', VERIFY_PATH])
 
 const featureRoutes = features.flatMap((m) => m.routes ?? [])
 

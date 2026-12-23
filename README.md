@@ -100,7 +100,10 @@ Subcommand biner `server` (ENTRYPOINT image): `serve` (bawaan), `migrate`, `boot
 | `PUBLIC_BASE_URL` | ya | URL publik `https://...` |
 | `DEFAULT_ORG_SLUG` | disarankan | slug organisasi untuk login, situs publik `/p/<slug>`, dan beranda `/` tanpa sesi (default `organisasi`) |
 | `BASE_DOMAIN` | opsional | kosong = satu domain; diisi = tiap organisasi di `<slug>.<BASE_DOMAIN>` (lihat di bawah) |
-| `TRUSTED_PROXY` | bila di belakang proxy | IP/CIDR reverse proxy yang dipercaya untuk `X-Forwarded-For` |
+| `TRUSTED_PROXY` | bila di belakang proxy | IP/CIDR reverse proxy yang dipercaya untuk `X-Forwarded-For`; proxy **wajib menyetel atau menambahkan** header itu |
+| `RESEND_API_KEY` / `MAIL_FROM` | opsional | email keluar ("Lupa sandi"); isi keduanya, salah satu saja = email mati |
+| `SIGNUP_ORIGIN` | opsional | pendaftaran organisasi mandiri (butuh `BASE_DOMAIN` dan email); lihat juga `RESERVED_SLUGS`, `SIGNUP_DAILY_LIMIT` |
+| `TURNSTILE_SECRET_KEY` | bila pendaftaran dibuka ke publik | penahan pendaftaran otomatis |
 | `AUTO_MIGRATE` | opsional | `true` = migrasi saat start |
 | `WORKER_ENABLED` | opsional | `false` mematikan pekerja latar (pengingat, donasi rutin) |
 | `POSTGRES_USER/PASSWORD/DB` | compose | untuk kontainer Postgres bawaan compose |
@@ -119,7 +122,7 @@ docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compo
 **Cadangkan database sebelum upgrade** (lihat OPERATIONS). Migrasi hanya maju: rollback = pasang kembali tag lama **dan** pulihkan cadangan DB sebelum upgrade (image lama tidak selalu cocok dengan skema yang lebih baru). Tag tersedia: `X.Y.Z` (disarankan), `X.Y`, `X`, `latest` (rilis stabil terbaru); pra-rilis (`X.Y.Z-rc.1`) hanya bertag penuh.
 
 ### Reverse proxy / TLS
-Contoh Caddy: `takmirin.example.org { reverse_proxy 127.0.0.1:8080 }`. Isi `TRUSTED_PROXY` dengan alamat proxy dan `COOKIE_SECURE=true`. Jangan menimpa header cache `sw.js`/`index.html` (service worker tidak akan memperbarui diri).
+Contoh Caddy: `takmirin.example.org { reverse_proxy 127.0.0.1:8080 }`. Isi `TRUSTED_PROXY` dengan alamat proxy dan `COOKIE_SECURE=true`. Proxy wajib menyetel atau menambahkan `X-Forwarded-For` (Caddy sudah; nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), kalau tidak batas laju per IP tidak bekerja benar. Jangan menimpa header cache `sw.js`/`index.html` (service worker tidak akan memperbarui diri).
 
 ### Catatan iOS push
 Web Push di iOS hanya bekerja setelah aplikasi dipasang ke Layar Utama (iOS >= 16.4) dan butuh HTTPS.

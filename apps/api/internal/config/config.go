@@ -52,6 +52,21 @@ func (c Config) MailEnabled() bool { return c.ResendAPIKey != "" && c.MailFrom !
 // SignupEnabled true bila pendaftaran mandiri diaktifkan.
 func (c Config) SignupEnabled() bool { return c.SignupOrigin != "" }
 
+// Warnings setelan yang sah tetapi hampir pasti keliru; dicatat saat server mulai.
+func (c Config) Warnings() []string {
+	var w []string
+	switch {
+	case c.ResendAPIKey != "" && c.MailFrom == "":
+		w = append(w, "MAIL_FROM kosong: email keluar mati (RESEND_API_KEY dan MAIL_FROM harus diisi keduanya)")
+	case c.ResendAPIKey == "" && c.MailFrom != "":
+		w = append(w, "RESEND_API_KEY kosong: email keluar mati (RESEND_API_KEY dan MAIL_FROM harus diisi keduanya)")
+	}
+	if c.SignupEnabled() && c.TurnstileSecretKey == "" {
+		w = append(w, "pendaftaran aktif tanpa TURNSTILE_SECRET_KEY: tidak ada penahan pendaftaran otomatis; wajib di server publik")
+	}
+	return w
+}
+
 // IsDev true bila APP_ENV kosong atau "dev".
 func (c Config) IsDev() bool { return c.AppEnv == "" || c.AppEnv == "dev" }
 
