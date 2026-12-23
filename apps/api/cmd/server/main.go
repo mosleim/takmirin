@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"text/tabwriter"
 	"time"
 	_ "time/tzdata" // zona waktu tertanam agar validasi timezone tidak bergantung OS
 
@@ -141,12 +140,7 @@ func runOrg(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "SLUG\tNAMA\tJENIS\tDIBUAT")
-	for _, o := range orgs {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", o.Slug, o.Name, o.Kind, o.CreatedAt.Format("2006-01-02"))
-	}
-	return w.Flush()
+	return orgadmin.WriteTable(out, orgs)
 }
 
 func runHealthcheck() error {
