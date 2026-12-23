@@ -1,5 +1,5 @@
 import { FileText, Eye, Trash2, TriangleAlert } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Controller } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -70,6 +70,19 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
     defaultValues: letter ? letterToValues(letter) : emptyLetterValues(),
   })
   const { errors, isDirty } = form.formState
+
+  // "Ajukan review" menandai galat tanpa submit, jadi RHF tidak memvalidasi ulang sendiri saat diketik
+  useEffect(() => {
+    const sub = form.watch((_, { name }) => {
+      if (!name || !form.getFieldState(name).error) return
+      // isian khusus dan isi surat: kewajibannya di luar skema, cukup dilihat terisi atau belum
+      if (name.startsWith('field_values.') || name === 'body_html') {
+        const value = String(form.getValues(name) ?? '')
+        if ((name === 'body_html' ? htmlToText(value) : value.trim()) !== '') form.clearErrors(name)
+      } else void form.trigger(name)
+    })
+    return () => sub.unsubscribe()
+  }, [form])
   const dirty = isDirty || !letter || templateId !== (letter.template_id ?? null)
   const saving = create.isPending || update.isPending
   const busy = saving || submit.isPending || del.isPending || pdfPending !== null
@@ -266,11 +279,7 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
           </FormField>
         </div>
 
-        <FieldValueInputs
-          fields={fields}
-          register={form.register}
-          errors={errors.field_values}
-        />
+        <FieldValueInputs fields={fields} register={form.register} errors={errors.field_values} />
 
         <section
           ref={signerSection}

@@ -77,6 +77,48 @@
 .rte-content .selectedCell {
   background: var(--primary-soft);
 }
+/* Blok tata letak (tabel ber-data-layout): meniru layoutCSS PDF (pdf.go). Selektor anak agar tabel biasa di
+   dalamnya tetap bergaris. Garis putus-putus hanya bantuan saat menyunting; PDF tidak bergaris. */
+.rte-content table[data-layout] > * > tr > * {
+  min-width: 0;
+  padding-left: 0;
+  border: 0;
+  vertical-align: top;
+}
+.rte-content:not(.rte-readonly *) table[data-layout] > * > tr > * {
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+  border: 1px dashed var(--border);
+}
+.rte-content table[data-layout] > * > tr > * > p {
+  margin: 0;
+}
+.rte-content table[data-layout] > * > tr > * > table {
+  margin: 0;
+}
+.rte-content table[data-layout='baris'] > * > tr > :first-child {
+  width: 3.5cm;
+}
+.rte-content table[data-layout='baris'] > * > tr > :nth-child(2) {
+  width: 0.75cm;
+}
+.rte-content table[data-layout='kepala'] > * > tr > :first-child {
+  width: 60%;
+}
+.rte-content table[data-layout='ttd'] > * > tr > * {
+  text-align: center;
+}
+/* di HP, lebar tetap 3,5 cm menyisakan terlalu sedikit untuk isinya: kolom mengikuti isi */
+@media (width < 40rem) {
+  .rte-content table[data-layout='baris'] {
+    table-layout: auto;
+  }
+  .rte-content table[data-layout='baris'] > * > tr > :first-child,
+  .rte-content table[data-layout='baris'] > * > tr > :nth-child(2) {
+    width: auto;
+    overflow-wrap: normal;
+  }
+}
 .rte-content .tableWrapper {
   overflow-x: auto;
 }

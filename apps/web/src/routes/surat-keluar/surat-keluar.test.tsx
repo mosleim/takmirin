@@ -167,6 +167,130 @@ describe('RichTextEditor', () => {
   })
 })
 
+describe('Sisipkan blok', () => {
+  const positions = (titles: string[]) =>
+    server.use(
+      http.get('/api/v1/positions', () =>
+        HttpResponse.json(
+          list(titles.map((title, i) => ({ id: `p${i}`, title, parent_id: null, sort_order: i }))),
+        ),
+      ),
+    )
+  const setup = async () => {
+    mockMedia(false)
+    const seen: string[] = []
+    renderWithProviders(<Harness onHtml={(h) => seen.push(h)} />)
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan blok' }))
+    return seen
+  }
+  const pick = async (name: RegExp) => userEvent.click(await screen.findByRole('button', { name }))
+
+  it.each([
+    [/Kepala surat/, 'kepala'],
+    [/Baris label/, 'baris'],
+    [/Tabel tanpa garis/, 'polos'],
+  ])('menu %s menyisipkan blok %s', async (name, layout) => {
+    const seen = await setup()
+    await pick(name)
+    await waitFor(() => expect(seen.at(-1)).toContain(`data-layout="${layout}"`))
+    expect(document.querySelector(`.rte-content table[data-layout="${layout}"]`)).not.toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('tanda tangan: jumlah kolom, saran jabatan periode aktif, ketik bebas', async () => {
+    let query = 'belum'
+    server.use(
+      http.get('/api/v1/positions', ({ request }) => {
+        query = new URL(request.url).searchParams.get('period_id') ?? ''
+        return HttpResponse.json(
+          list([
+            { id: 'p1', title: 'Ketua', parent_id: null, sort_order: 0 },
+            { id: 'p2', title: 'Sekretaris', parent_id: null, sort_order: 1 },
+          ]),
+        )
+      }),
+    )
+    const seen = await setup()
+    await pick(/Tanda tangan/)
+    await userEvent.click(screen.getByRole('radio', { name: '2 kolom' }))
+    const first = screen.getByLabelText(/^Jabatan kolom 1/)
+    await waitFor(() =>
+      expect([...(first as HTMLInputElement).list!.options].map((o) => o.value)).toEqual([
+        'Ketua',
+        'Sekretaris',
+      ]),
+    )
+    expect(query).toBe('')
+    await userEvent.type(first, 'Ketua')
+    await userEvent.type(screen.getByLabelText(/^Jabatan kolom 2/), 'Ketua  Panitia')
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan tanda tangan' }))
+    await waitFor(() => expect(seen.at(-1)).toContain('{{nama:Ketua Panitia}}'))
+    expect(seen.at(-1)).toContain('{{nama:Ketua}}')
+    expect(seen.at(-1)!.match(/<p><br><\/p>/g)).toHaveLength(6)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('tanda tangan di dalam form: Enter menyisipkan, tanpa form bersarang dan tanpa submit', async () => {
+    mockMedia(false)
+    positions(['Ketua'])
+    const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault())
+    const seen: string[] = []
+    renderWithProviders(
+      <form onSubmit={onSubmit}>
+        <Harness onHtml={(h) => seen.push(h)} />
+        <button type="submit">Simpan</button>
+      </form>,
+    )
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan blok' }))
+    await pick(/Tanda tangan/)
+    expect(document.querySelector('form form')).toBeNull()
+    await userEvent.type(screen.getByLabelText(/^Jabatan kolom 1/), 'Ketua{Enter}')
+    await waitFor(() => expect(seen.at(-1)).toContain('{{nama:Ketua}}'))
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('tanda tangan: daftar gagal dimuat tetap bisa diketik; kolom kosong ditolak', async () => {
+    server.use(
+      http.get('/api/v1/positions', () => HttpResponse.json({ code: 'INTERNAL' }, { status: 500 })),
+    )
+    const seen = await setup()
+    await pick(/Tanda tangan/)
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan tanda tangan' }))
+    expect(await screen.findByText('Jabatan wajib diisi')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText(/^Jabatan kolom 1/), 'Imam')
+    await userEvent.click(screen.getByRole('button', { name: 'Sisipkan tanda tangan' }))
+    await waitFor(() => expect(seen.at(-1)).toContain('{{nama:Imam}}'))
+  })
+})
+
+describe('kursor sesudah menyisipkan', () => {
+  it.each([
+    ['Sisipkan blok', /Baris label/],
+    ['Sisipkan placeholder', /Nomor surat/],
+  ])(
+    '%s: seleksi kembali ke editor walau dialog sudah mengembalikan fokus',
+    async (open_, item) => {
+      mockMedia(false)
+      renderWithProviders(<Harness />)
+      const area = await screen.findByRole('textbox', { name: 'Isi surat' })
+      await userEvent.click(area)
+      await userEvent.click(screen.getByRole('button', { name: open_ }))
+      const choice = await screen.findByRole('button', { name: item })
+      // seperti <dialog> asli: saat ditutup, fokus kembali ke editor tetapi seleksi tertinggal di dialog
+      const dialog = choice.closest('dialog')!
+      dialog.close = () => {
+        dialog.removeAttribute('open')
+        area.focus()
+        window.getSelection()!.collapse(dialog, 0)
+      }
+      await userEvent.click(choice)
+      await waitFor(() => expect(area.contains(window.getSelection()!.anchorNode)).toBe(true))
+    },
+  )
+})
+
 describe('LetterStatusStepper', () => {
   it.each([
     ['draft', 'Draf'],
@@ -510,7 +634,11 @@ describe('/surat/keluar/:id', () => {
       http.post('/api/v1/letters-out/lo1/approve', async () => {
         calls++
         await new Promise((r) => setTimeout(r, 100))
-        current = letter({ status: 'signing', number_text: '001/UM/AHK/XII/2026', document_id: 'd1' })
+        current = letter({
+          status: 'signing',
+          number_text: '001/UM/AHK/XII/2026',
+          document_id: 'd1',
+        })
         return HttpResponse.json({ data: current })
       }),
       http.get('/api/v1/documents/d1', () => new HttpResponse(null, { status: 404 })),
@@ -524,7 +652,9 @@ describe('/surat/keluar/:id', () => {
       fireEvent.click(confirm)
       fireEvent.click(confirm)
     })
-    await waitFor(() => expect(screen.getByTestId('letter-number')).toHaveTextContent('001/UM/AHK/XII/2026'))
+    await waitFor(() =>
+      expect(screen.getByTestId('letter-number')).toHaveTextContent('001/UM/AHK/XII/2026'),
+    )
     expect(calls).toBe(1)
   })
 
@@ -1114,5 +1244,23 @@ describe('"Ajukan review" menunjukkan isian yang salah', () => {
     expect(screen.getByText('Acara wajib diisi')).toBeInTheDocument()
     expect(acara).toHaveFocus()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('pesan "wajib diisi" hilang begitu isiannya diisi', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ recipient: '', fields: [field('acara', 'Acara', 'text', true)] }))
+    open('/surat/keluar/lo1')
+    const acara = await screen.findByLabelText(/^Acara/)
+    await ask()
+    await warned()
+    expect(screen.getByText('Acara wajib diisi')).toBeInTheDocument()
+    await userEvent.type(acara, ' ')
+    expect(screen.getByText('Acara wajib diisi')).toBeInTheDocument()
+    await userEvent.type(acara, 'Rapat')
+    expect(screen.queryByText('Acara wajib diisi')).toBeNull()
+    expect(screen.getByText('Penerima wajib diisi')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText(/Penerima/), 'Bapak Camat')
+    await waitFor(() => expect(screen.queryByText('Penerima wajib diisi')).toBeNull())
   })
 })
