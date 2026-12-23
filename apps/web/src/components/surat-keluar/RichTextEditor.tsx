@@ -315,6 +315,8 @@ export interface RichTextEditorProps {
   invalid?: boolean
   describedBy?: string
   className?: string
+  /** Entri tambahan menu "Sisipkan" (isian khusus templat). */
+  extraPlaceholders?: { name: string; label: string; hint: string }[]
 }
 
 /**
@@ -330,6 +332,7 @@ export function RichTextEditor({
   invalid,
   describedBy,
   className,
+  extraPlaceholders = [],
 }: RichTextEditorProps) {
   const [insertOpen, setInsertOpen] = useState(false)
   const onChangeRef = useRef(onChange)
@@ -397,7 +400,7 @@ export function RichTextEditor({
           description="Placeholder diganti otomatis saat PDF dibuat."
         >
           <ul className="divide-y divide-border pb-2">
-            {PLACEHOLDERS.map((p) => (
+            {[...extraPlaceholders, ...PLACEHOLDERS].map((p) => (
               <li key={p.name}>
                 <button
                   type="button"
@@ -406,7 +409,7 @@ export function RichTextEditor({
                 >
                   <span className="font-semibold">
                     {p.label}{' '}
-                    <code className="ml-1 text-sm font-normal text-primary">{`{{${p.name}}}`}</code>
+                    <code className="ml-1 text-sm font-normal break-all text-primary">{`{{${p.name}}}`}</code>
                   </span>
                   <span className="text-sm text-muted">{p.hint}</span>
                 </button>

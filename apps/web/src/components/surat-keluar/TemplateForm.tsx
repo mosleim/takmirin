@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Controller } from 'react-hook-form'
 import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
 import { FormField } from '@/components/form'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -15,6 +16,8 @@ import {
   useDeleteLetterTemplate,
   useUpdateLetterTemplate,
 } from '@/hooks/useLetterTemplates'
+import { FieldDefList, NEW_FIELD_INPUT_ID } from './FieldDefList'
+import { fieldPlaceholders } from './labels'
 import { emptyTemplateValues, templateSchema, templateToValues } from './letterSchema'
 import { RichTextEditor } from './RichTextEditor'
 import type { LetterTemplate } from './types'
@@ -28,13 +31,21 @@ export function TemplateForm({ template }: { template?: LetterTemplate }) {
   const update = useUpdateLetterTemplate()
   const del = useDeleteLetterTemplate()
   const [delOpen, setDelOpen] = useState(false)
+  const [newLabel, setNewLabel] = useState('')
   const form = useZodForm(templateSchema, {
     defaultValues: template ? templateToValues(template) : emptyTemplateValues(),
   })
   const { errors } = form.formState
   const saving = create.isPending || update.isPending
+  const fields = form.watch('fields')
 
   const onSubmit = form.handleSubmit(async (v) => {
+    // isian yang sudah diketik tetapi belum ditambahkan akan hilang diam-diam
+    if (newLabel.trim()) {
+      toast.error('Tekan "Tambah isian" dulu, atau kosongkan label isian baru.')
+      document.getElementById(NEW_FIELD_INPUT_ID)?.focus()
+      return
+    }
     try {
       if (template) await update.mutateAsync({ id: template.id, data: v })
       else await create.mutateAsync({ data: v })
@@ -86,6 +97,12 @@ export function TemplateForm({ template }: { template?: LetterTemplate }) {
             />
           )}
         />
+        <FieldDefList
+          form={form}
+          newLabel={newLabel}
+          onNewLabelChange={setNewLabel}
+          disabled={saving}
+        />
         <FormField label="Isi templat" error={errors.body_html?.message}>
           {(a11y) => (
             <Controller
@@ -99,6 +116,7 @@ export function TemplateForm({ template }: { template?: LetterTemplate }) {
                   disabled={saving}
                   invalid={!!errors.body_html}
                   describedBy={a11y['aria-describedby']}
+                  extraPlaceholders={fieldPlaceholders(fields)}
                 />
               )}
             />
