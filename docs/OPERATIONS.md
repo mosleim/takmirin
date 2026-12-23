@@ -1,6 +1,6 @@
 # Operasi Takmirin
 
-Panduan menjalankan Takmirin di produksi. Untuk pengembangan lokal lihat `README.md`.
+Panduan menjalankan Takmirin di produksi. Untuk pengembangan lokal lihat [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
 ## 1. Variabel lingkungan
 Dibaca dari `.env` (dev: `docker-compose.yml`) atau berkas `ENV_FILE` (prod: `docker-compose.prod.yml`, image tunggal `ghcr.io/mosleim/takmirin`). Contoh siap pakai: `.env.example` (dev) dan `docs/samples/env.prod.example` (prod, hanya contoh).
