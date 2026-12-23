@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
-import { publicTwinPath, requireAuthOrPublicHome } from '@/lib/guards'
+import { publicTwinPath, requireAuthOrPublicHome, requireKnownOrg } from '@/lib/guards'
+import { OrgNotFoundPage } from './more/OrgNotFoundPage'
 import { RouteErrorPage } from './more/RouteErrorPage'
 import { buildPublicRoutes } from './publik/routes'
 
@@ -37,6 +38,9 @@ const baseRoutes: RouteObject[] = [
   { path: '*', lazy: () => import('./more/NotFoundPage') },
 ]
 
-export const appRoutes: RouteObject[] = baseRoutes.map(withErrorBoundary)
+// Rute akar tanpa path: di host tanpa organisasi, galat loadernya menggantikan seluruh aplikasi.
+export const appRoutes: RouteObject[] = [
+  { loader: requireKnownOrg, ErrorBoundary: OrgNotFoundPage, children: baseRoutes.map(withErrorBoundary) },
+]
 
 export const router = createBrowserRouter(appRoutes)
