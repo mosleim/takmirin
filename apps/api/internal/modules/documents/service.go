@@ -752,6 +752,10 @@ func (s *service) Verify(ctx context.Context, code string) (verifyOut, error) {
 	if err != nil {
 		return verifyOut{}, err
 	}
+	// Host milik organisasi lain: sama seperti kode tidak dikenal. Host tanpa organisasi (domain lama) tetap dilayani.
+	if o, ok := tenant.FromContext(ctx); ok && o.ID != row.OrgID {
+		return verifyOut{}, pgx.ErrNoRows
+	}
 	out := verifyOut{Row: row}
 	if row.Status != "signed" || row.SignedFileID == nil || row.SignedSha256 == nil {
 		return out, nil

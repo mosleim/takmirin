@@ -15,7 +15,7 @@ Dibaca dari `.env` (dev: `docker-compose.yml`) atau berkas `ENV_FILE` (prod: `do
 | `PUBLIC_BASE_URL` | ya | URL publik `https://...` (dipakai tautan/QR verifikasi dan pembuat tautan; bila `BASE_DOMAIN` diisi hanya skema dan port-nya yang dipakai) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | **ya** | app **gagal start** di luar dev/test bila kosong atau berisi placeholder. Lihat bagian 2 |
 | `VAPID_SUBJECT` | disarankan | `mailto:` kontak admin untuk push service |
-| `TRUSTED_PROXY` | **ya** di belakang proxy | IP/CIDR (pisah koma) proxy yang boleh dipercaya header `X-Real-IP`/`X-Forwarded-For`. Isi IP/CIDR reverse proxy Anda (Caddy/nginx/Traefik; di jaringan Docker mis. `172.16.0.0/12`); tanpa proxy biarkan kosong. Kosong di belakang proxy = semua klien tampak berasal dari IP proxy dan pembatas laju login (5 gagal/menit per IP+email) menjadi per-proxy, bukan per-klien |
+| `TRUSTED_PROXY` | **ya** di belakang proxy | IP/CIDR (pisah koma) proxy yang boleh dipercaya header `X-Real-IP`/`X-Forwarded-For`. Isi IP/CIDR reverse proxy Anda (Caddy/nginx/Traefik; di jaringan Docker mis. `172.16.0.0/12`); tanpa proxy biarkan kosong. Kosong di belakang proxy = semua klien tampak berasal dari IP proxy dan pembatas laju login (5 gagal/menit per IP+organisasi+email) menjadi per-proxy, bukan per-klien |
 | `STORAGE_DIR` | tidak (`/data/storage`) | direktori berkas (volume `storage`) |
 | `CHROME_BIN` | tidak (`/usr/bin/chromium`) | Chromium untuk render PDF |
 | `DEFAULT_ORG_SLUG` | disarankan (`organisasi`) | slug organisasi yang dipakai login dan situs publik `/p/<slug>`; pengunjung tanpa sesi di `/` melihat beranda situs publik organisasi ini (ke `/login` bila situs publiknya dimatikan); `bootstrap` membuat organisasi dengan slug ini. Bila `BASE_DOMAIN` diisi hanya dipakai `bootstrap` |
@@ -69,7 +69,7 @@ Pembaruan versi: ubah `TAKMIRIN_TAG`, `docker compose -f docker-compose.prod.yml
 `git tag v1.2.3 && git push origin v1.2.3` memicu `.github/workflows/release.yml`: build multi-arch (amd64+arm64), push ke GHCR (`1.2.3`, `1.2`, `1`, `latest`; pra-rilis hanya tag penuh), lalu GitHub Release dengan catatan otomatis. Hanya `GITHUB_TOKEN` (job image: `packages: write`; job release: `contents: write`). Sekali setelah rilis pertama, ubah visibilitas paket ke **Public** (Package settings) agar dapat ditarik tanpa login. CI (`ci.yml`) pada push/PR ke `main` menjalankan `make check` dan `make image-smoke` tanpa secret. Disarankan: proteksi tag `v*` (Settings > Rules) agar hanya maintainer dapat membuatnya.
 
 ## 4. Mode banyak domain
-Dengan `BASE_DOMAIN=example.org`, organisasi ber-slug `masjid-a` dilayani di `masjid-a.example.org`. Organisasi ditentukan dari header `Host` (`X-Forwarded-Host` tidak dipercaya): login, sesi, dan situs publik organisasi lain ditolak; host tanpa organisasi terdaftar (termasuk `example.org` sendiri dan subdomain bertingkat) menampilkan "Organisasi tidak ditemukan" dan tidak pernah jatuh ke `DEFAULT_ORG_SLUG`. Health check, verifikasi dokumen, dan berkas publik tidak bergantung pada host. Tautan dan QR verifikasi dokumen baru memakai `<skema>://<slug>.<BASE_DOMAIN>/verifikasi/<kode>`; dokumen yang sudah terbit tidak berubah.
+Dengan `BASE_DOMAIN=example.org`, organisasi ber-slug `masjid-a` dilayani di `masjid-a.example.org`. Organisasi ditentukan dari header `Host` (`X-Forwarded-Host` tidak dipercaya): login, sesi, dan situs publik organisasi lain ditolak; host tanpa organisasi terdaftar (termasuk `example.org` sendiri dan subdomain bertingkat) menampilkan "Organisasi tidak ditemukan" dan tidak pernah jatuh ke `DEFAULT_ORG_SLUG`. Health check tidak bergantung pada host. Verifikasi dokumen dan berkas publik hanya dibuka di host organisasi pemiliknya (host organisasi lain mendapat 404) atau di host tanpa organisasi, mis. domain lama pada QR yang sudah tercetak. Tautan dan QR verifikasi dokumen baru memakai `<skema>://<slug>.<BASE_DOMAIN>/verifikasi/<kode>`; dokumen yang sudah terbit tidak berubah.
 
 **Sebelum menyalakannya pada instalasi yang sudah berisi data**, slug tiap organisasi harus sama dengan subdomain yang akan dipakainya (periksa dengan `server org list`; bila berbeda, ubah `organizations.slug` lewat SQL). Saat mengganti slug, ubah juga `DEFAULT_ORG_SLUG` ke slug baru pada saat yang sama (lalu restart aplikasi); tautan lama `/p/<slug-lama>` berhenti berfungsi. Bila QR dokumen yang sudah terbit memuat domain lama, domain itu harus tetap mengarah ke aplikasi.
 
@@ -84,7 +84,7 @@ Dengan `BASE_DOMAIN=example.org`, organisasi ber-slug `masjid-a` dilayani di `ma
 docker compose -f docker-compose.prod.yml run --rm app org list              # organisasi aktif
 docker compose -f docker-compose.prod.yml run --rm app org disable <slug>
 ```
-`disable` dimaksudkan untuk mode banyak domain: alamat organisasi menjadi "tidak ditemukan", sesinya ditolak, dan pekerja latar tidak lagi memprosesnya; data tidak dihapus. Di mode satu domain sesi yang sudah ada milik organisasi nonaktif **tetap berfungsi**, jadi jangan mengandalkannya untuk memutus akses. Verifikasi dokumen dan berkas publik organisasi nonaktif masih dapat dibuka. Tidak ada subperintah `enable`; pulihkan lewat SQL:
+`disable` dimaksudkan untuk mode banyak domain: alamat organisasi menjadi "tidak ditemukan", sesinya ditolak, dan pekerja latar tidak lagi memprosesnya; data tidak dihapus. Di mode satu domain sesi yang sudah ada milik organisasi nonaktif **tetap berfungsi**, jadi jangan mengandalkannya untuk memutus akses. Verifikasi dokumen dan berkas publik organisasi nonaktif juga tidak dapat dibuka (404), di kedua mode. Tidak ada subperintah `enable`; pulihkan lewat SQL:
 ```bash
 docker compose -f docker-compose.prod.yml exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB" -c "UPDATE organizations SET deleted_at = NULL WHERE slug = '\''<slug>'\''"'
 ```
@@ -106,7 +106,7 @@ Jadwalkan harian (cron) dan uji pemulihan berkala di mesin lain. Hash berkas (`f
 ## 6. Catatan keamanan
 - `JWT_SECRET`: acak panjang, jangan sama dengan contoh, jangan di-commit; mengganti nilainya memutus semua sesi akses (refresh token tetap ada di DB).
 - `COOKIE_SECURE=true` + HTTPS wajib; cookie `access_token`/`refresh_token` httpOnly `SameSite=Lax`, `csrf_token` terbaca skrip (double-submit).
-- Kata sandi: Argon2id; pembatas laju login 5 gagal/menit per IP+email (butuh `TRUSTED_PROXY` benar).
+- Kata sandi: Argon2id; pembatas laju login 5 gagal/menit per IP+organisasi+email (butuh `TRUSTED_PROXY` benar).
 - Akun demo (`*@alhikmah.test`, sandi `Password123!`) hanya untuk dev/QA; seed menolak berjalan di luar `APP_ENV=dev`.
 - Isi surat dari klien disanitasi (`sanitize.HTML`) sebelum dirender ke PDF; halaman publik memakai Markdown tersanitasi tanpa HTML mentah.
 - Berkas hanya dapat diunduh lewat `/files/{id}` berotorisasi (kecuali berkas publik terdaftar); isolasi antar-organisasi lewat `org_id` pada setiap query.

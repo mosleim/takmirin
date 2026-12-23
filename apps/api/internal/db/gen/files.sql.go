@@ -58,7 +58,8 @@ func (q *Queries) GetFile(ctx context.Context, arg GetFileParams) (File, error) 
 }
 
 const getPublicFile = `-- name: GetPublicFile :one
-SELECT id, org_id, storage_key, original_name, mime_type, size_bytes, sha256, purpose, is_public, created_by, created_at, deleted_at FROM files WHERE id = $1 AND is_public AND deleted_at IS NULL
+SELECT f.id, f.org_id, f.storage_key, f.original_name, f.mime_type, f.size_bytes, f.sha256, f.purpose, f.is_public, f.created_by, f.created_at, f.deleted_at FROM files f JOIN organizations o ON o.id = f.org_id AND o.deleted_at IS NULL
+WHERE f.id = $1 AND f.is_public AND f.deleted_at IS NULL
 `
 
 // rules:allow-no-org endpoint publik: berkas diakses lewat id dan hanya bila is_public
