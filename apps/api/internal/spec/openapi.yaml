@@ -44,6 +44,8 @@ tags:
     description: Beranda
   - name: signup
     description: Pendaftaran organisasi mandiri (aktif hanya bila SIGNUP_ORIGIN diisi)
+  - name: platform
+    description: API pengelola layanan; aktif hanya bila PLATFORM_API_SECRET diisi
 security:
   - cookieAuth: []
 paths:
@@ -4353,6 +4355,33 @@ paths:
           $ref: '#/components/responses/ValidationError'
         "429":
           $ref: '#/components/responses/RateLimited'
+  /platform/organizations/{slug}:
+    get:
+      operationId: getPlatformOrganization
+      tags:
+        - platform
+      summary: Metadata satu organisasi untuk pengelola layanan
+      description: 'Butuh header Authorization: Bearer <PLATFORM_API_SECRET>; rahasia diperiksa handler. Bila PLATFORM_API_SECRET kosong selalu 404. Tidak memuat isi data organisasi.'
+      x-permission: public
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+      responses:
+        "200":
+          description: Organisasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformOrganizationResponse'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "404":
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     cookieAuth:
@@ -8501,6 +8530,37 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/SignupVerified'
+    PlatformOrganization:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+        - kind
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+            - masjid
+            - umum
+        created_at:
+          type: string
+          format: date-time
+    PlatformOrganizationResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/PlatformOrganization'
     OkResultResponse:
       type: object
       required:

@@ -38,6 +38,8 @@ type Config struct {
 	TurnstileSecretKey string
 	// SignupDailyLimit: batas pendaftaran per hari, di bawah kuota Resend.
 	SignupDailyLimit int
+	// PlatformAPISecret: rahasia pengelola layanan (PLATFORM_API_SECRET). Diisi = API platform aktif.
+	PlatformAPISecret string
 	// TurnstileVerifyURL hanya diisi tes (tidak ada env-nya); kosong = siteverify Cloudflare.
 	TurnstileVerifyURL string
 	Version            string
@@ -51,6 +53,9 @@ func (c Config) MailEnabled() bool { return c.ResendAPIKey != "" && c.MailFrom !
 
 // SignupEnabled true bila pendaftaran mandiri diaktifkan.
 func (c Config) SignupEnabled() bool { return c.SignupOrigin != "" }
+
+// PlatformEnabled true bila API platform (dipakai pengelola layanan) diaktifkan.
+func (c Config) PlatformEnabled() bool { return c.PlatformAPISecret != "" }
 
 // Warnings setelan yang sah tetapi hampir pasti keliru; dicatat saat server mulai.
 func (c Config) Warnings() []string {
@@ -93,6 +98,7 @@ func Load() (Config, error) {
 		MailFrom:           trimEnv("MAIL_FROM"),
 		TurnstileSecretKey: trimEnv("TURNSTILE_SECRET_KEY"),
 		SignupDailyLimit:   50,
+		PlatformAPISecret:  trimEnv("PLATFORM_API_SECRET"),
 	}
 	for _, s := range strings.Split(os.Getenv("RESERVED_SLUGS"), ",") {
 		if s = strings.ToLower(strings.TrimSpace(s)); s != "" {
@@ -109,6 +115,9 @@ func Load() (Config, error) {
 	// Diisi tetapi tidak menjadi nama host (mis. "." atau "*.induk.example") harus gagal, bukan diam-diam satu domain.
 	if strings.TrimSpace(os.Getenv("BASE_DOMAIN")) != "" && !hostnameRe.MatchString(c.BaseDomain) {
 		return c, errors.New("BASE_DOMAIN hanya nama domain (mis. induk.example), tanpa skema, port, path, atau spasi")
+	}
+	if c.PlatformEnabled() && len(c.PlatformAPISecret) < 32 {
+		return c, errors.New("PLATFORM_API_SECRET minimal 32 karakter (buat: openssl rand -hex 32)")
 	}
 	if c.SignupEnabled() {
 		// Harus sama persis dengan header Origin (dipakai CORS) dan menjadi awalan tautan email.

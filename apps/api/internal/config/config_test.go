@@ -4,6 +4,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // signupEnvKeys env pendaftaran/email. Dikosongkan untuk semua tes paket ini karena .env pengembang
@@ -244,4 +246,24 @@ func TestWarnings(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestLoad_PlatformSecretMinLength(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	t.Setenv("APP_ENV", "dev")
+
+	t.Setenv("PLATFORM_API_SECRET", strings.Repeat("a", 31))
+	_, err := Load()
+	require.ErrorContains(t, err, "PLATFORM_API_SECRET minimal 32 karakter")
+
+	t.Setenv("PLATFORM_API_SECRET", " "+strings.Repeat("a", 32)+" ")
+	c, err := Load()
+	require.NoError(t, err)
+	require.True(t, c.PlatformEnabled())
+	require.Equal(t, strings.Repeat("a", 32), c.PlatformAPISecret)
+
+	t.Setenv("PLATFORM_API_SECRET", "")
+	c, err = Load()
+	require.NoError(t, err)
+	require.False(t, c.PlatformEnabled())
 }

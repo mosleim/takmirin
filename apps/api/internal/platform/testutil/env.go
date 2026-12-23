@@ -69,6 +69,9 @@ func WithSignup(origin string) Option {
 	}
 }
 
+// WithPlatformSecret mengaktifkan API platform.
+func WithPlatformSecret(v string) Option { return func(c *config.Config) { c.PlatformAPISecret = v } }
+
 // MailRecorder mail.Sender tiruan. Fail diisi = Send gagal dan tidak dicatat.
 type MailRecorder struct {
 	mu   sync.Mutex
