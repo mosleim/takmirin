@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLoad_JWTSecretRequiredOutsideDev(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://x")
@@ -43,7 +46,7 @@ func TestLoad_RejectsWeakOrPlaceholderSecretsInProduction(t *testing.T) {
 func TestLoad_BaseDomainNormalized(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://x")
 	t.Setenv("APP_ENV", "dev")
-	for in, want := range map[string]string{"": "", "induk.test": "induk.test", " .Induk.Test. ": "induk.test"} {
+	for in, want := range map[string]string{"": "", "  ": "", "induk.test": "induk.test", " .Induk.Test. ": "induk.test", "localhost": "localhost", "takmirin.localhost": "takmirin.localhost", "a-1.xn--p1ai": "a-1.xn--p1ai"} {
 		t.Setenv("BASE_DOMAIN", in)
 		c, err := Load()
 		if err != nil {
@@ -58,7 +61,7 @@ func TestLoad_BaseDomainNormalized(t *testing.T) {
 func TestLoad_BaseDomainRejectsNonDomain(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://x")
 	t.Setenv("APP_ENV", "dev")
-	for _, in := range []string{"https://induk.test", "induk.test/", "induk.test:443", "induk .test", "induk.test\tlain.test"} {
+	for _, in := range []string{"https://induk.test", "induk.test/", "induk.test:443", "induk .test", "induk.test\tlain.test", "*.example.org", ".", "..", "a..b", "-a.test", "a-.test", "a_b.test", "induk.test,lain.test", strings.Repeat("a", 64) + ".test"} {
 		t.Setenv("BASE_DOMAIN", in)
 		if _, err := Load(); err == nil {
 			t.Fatalf("BASE_DOMAIN %q harus ditolak", in)

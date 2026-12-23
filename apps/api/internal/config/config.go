@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -30,6 +31,9 @@ type Config struct {
 	Version      string
 }
 
+// hostnameRe: label huruf kecil/angka/tanda hubung (1-63, tidak diawali atau diakhiri hubung), dipisah titik.
+var hostnameRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`)
+
 // IsDev true bila APP_ENV kosong atau "dev".
 func (c Config) IsDev() bool { return c.AppEnv == "" || c.AppEnv == "dev" }
 
@@ -51,7 +55,8 @@ func Load() (Config, error) {
 		TrustedProxy:   os.Getenv("TRUSTED_PROXY"),
 		Version:        "dev",
 	}
-	if strings.ContainsAny(c.BaseDomain, "/:") || strings.ContainsFunc(c.BaseDomain, unicode.IsSpace) {
+	// Diisi tetapi tidak menjadi nama host (mis. "." atau "*.induk.example") harus gagal, bukan diam-diam satu domain.
+	if strings.TrimSpace(os.Getenv("BASE_DOMAIN")) != "" && !hostnameRe.MatchString(c.BaseDomain) {
 		return c, errors.New("BASE_DOMAIN hanya nama domain (mis. induk.example), tanpa skema, port, path, atau spasi")
 	}
 	if v := os.Getenv("COOKIE_SECURE"); v != "" {
