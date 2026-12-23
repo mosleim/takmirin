@@ -15,7 +15,9 @@ const modules = import.meta.glob<FeatureRoutes>(['./*/routes.tsx', '!./publik/ro
 const features = Object.values(modules)
 
 // Rute di luar cangkang privat (tanpa login). Semua rute fitur lain berada di bawah AppLayout + requireAuth.
-const OPEN_PATHS = new Set(['/login', '/verifikasi/:code'])
+// VERIFY_PATH juga di luar rute akar: QR tercetak pada domain lama/slug lama harus tetap terbuka.
+const VERIFY_PATH = '/verifikasi/:code'
+const OPEN_PATHS = new Set(['/login', VERIFY_PATH])
 
 const featureRoutes = features.flatMap((m) => m.routes ?? [])
 
@@ -23,7 +25,7 @@ const featureRoutes = features.flatMap((m) => m.routes ?? [])
 const withErrorBoundary = (r: RouteObject): RouteObject => ({ ...r, ErrorBoundary: r.ErrorBoundary ?? RouteErrorPage }) as RouteObject
 
 const baseRoutes: RouteObject[] = [
-  ...featureRoutes.filter((r) => r.path !== undefined && OPEN_PATHS.has(r.path)),
+  ...featureRoutes.filter((r) => r.path !== undefined && r.path !== VERIFY_PATH && OPEN_PATHS.has(r.path)),
   ...buildPublicRoutes(features.flatMap((m) => m.publicRoutes ?? [])),
   { path: '/403', lazy: () => import('./more/ForbiddenPage') },
   { path: '/404', lazy: () => import('./more/NotFoundPage') },
@@ -47,6 +49,7 @@ export const appRoutes: RouteObject[] = [
     ErrorBoundary: OrgNotFoundPage,
     children: baseRoutes.map(withErrorBoundary),
   },
+  ...featureRoutes.filter((r) => r.path === VERIFY_PATH).map(withErrorBoundary),
 ]
 
 export const router = createBrowserRouter(appRoutes)

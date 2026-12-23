@@ -34,6 +34,23 @@ describe('host tanpa organisasi', () => {
   })
 })
 
+// QR tercetak pada domain lama / slug lama: API verifikasi tetap menjawab, jadi halamannya harus tampil.
+describe('/verifikasi di host tanpa organisasi', () => {
+  beforeEach(() => {
+    server.use(http.get('/api/v1/public/default-site', () => problem('ORG_NOT_FOUND')))
+  })
+
+  it('hasil verifikasi tetap tampil', async () => {
+    server.use(
+      http.get('/api/v1/public/verify/ABCD2345XYZ9', () =>
+        HttpResponse.json({ data: { valid: true, verify_code: 'ABCD2345XYZ9', title: 'SK', status: 'signed' } }),
+      ),
+    )
+    open('/verifikasi/ABCD2345XYZ9')
+    expect(await screen.findByRole('heading', { name: 'Dokumen sah' })).toBeInTheDocument()
+  })
+})
+
 describe('host dikenal atau tidak diketahui', () => {
   beforeEach(() => mockAnonymous())
 
