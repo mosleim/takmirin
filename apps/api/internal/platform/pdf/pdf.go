@@ -154,14 +154,17 @@ type OrgInfo struct {
 }
 
 // layoutCSS blok tata letak editor (tabel ber-data-layout): tanpa garis, lebar kolom per jenis. Selektor anak
-// (>) agar tabel biasa, termasuk yang bersarang di dalam blok, tetap bergaris.
+// (>) agar tabel biasa, termasuk yang bersarang di dalam blok, tetap bergaris. Baris kosong (<p></p>) diberi spasi
+// agar tidak menyusut di PDF; baris tanda tangan tidak terbelah antarhalaman.
 const layoutCSS = `table[data-layout]{width:100%;table-layout:fixed}
 table[data-layout]>*>tr>*{border:0;padding-left:0;vertical-align:top}
 table[data-layout]>*>tr>*>p{margin:0}
+table[data-layout]>*>tr>*>p:empty::before{content:"\00a0"}
 table[data-layout="baris"]>*>tr>:first-child{width:3.5cm}
 table[data-layout="baris"]>*>tr>:nth-child(2){width:.5cm}
 table[data-layout="kepala"]>*>tr>:first-child{width:60%}
 table[data-layout="ttd"]>*>tr>*{text-align:center}
+table[data-layout="ttd"]>*>tr{break-inside:avoid}
 `
 
 // LetterLayout membungkus bodyHTML dengan kop surat: logo kiri, baris kop di tengah, garis ganda di bawah.

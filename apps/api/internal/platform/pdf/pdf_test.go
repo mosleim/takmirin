@@ -8,6 +8,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -82,4 +83,24 @@ func toUnicodeRunes(t *testing.T, pdfBytes []byte) map[rune]bool {
 	}
 	require.NotEmpty(t, out, "PDF tanpa peta ToUnicode: tidak ada teks")
 	return out
+}
+
+// Baris kosong (<p></p>) di dalam blok tata letak tetap memakan tinggi satu baris di PDF.
+func TestLayoutBlankLinesKeepHeight(t *testing.T) {
+	if os.Getenv("CHROME_BIN") == "" {
+		t.Skip("CHROME_BIN kosong")
+	}
+	body := `<table data-layout="ttd"><tbody><tr><td>` + strings.Repeat("<p></p>", 80) + `<p>Ketua</p></td></tr></tbody></table>`
+	doc := pdf.LetterLayout(pdf.OrgInfo{Name: "Masjid Al-Hikmah"}, nil, nil, body)
+	out, err := pdf.New(os.Getenv("CHROME_BIN")).HTMLToPDF(context.Background(), doc, pdf.Options{PageSize: "A4"})
+	require.NoError(t, err)
+	n, err := pdf.PageCount(out)
+	require.NoError(t, err)
+	require.Greater(t, n, 1)
+}
+
+func TestLayoutSignatureRowsStayTogether(t *testing.T) {
+	doc := pdf.LetterLayout(pdf.OrgInfo{Name: "Masjid Al-Hikmah"}, nil, nil, "")
+	require.Contains(t, doc, `table[data-layout="ttd"]>*>tr{break-inside:avoid}`)
+	require.Contains(t, doc, `table[data-layout]>*>tr>*>p:empty::before{content:"\00a0"}`)
 }

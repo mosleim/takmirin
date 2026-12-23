@@ -74,9 +74,13 @@ export function LetterOutForm({ letter }: { letter?: LetterOut }) {
   // "Ajukan review" menandai galat tanpa submit, jadi RHF tidak memvalidasi ulang sendiri saat diketik
   useEffect(() => {
     const sub = form.watch((_, { name }) => {
-      if (!name || !form.getFieldState(name).error) return
-      // isian khusus dan isi surat: kewajibannya di luar skema, cukup dilihat terisi atau belum
+      const error = name && form.getFieldState(name).error
+      if (!name || !error) return
+      // isian khusus dan isi surat: kewajibannya di luar skema (galat manual), cukup dilihat terisi atau
+      // belum; galat skema divalidasi ulang, galat server bertahan sampai diperiksa lagi
       if (name.startsWith('field_values.') || name === 'body_html') {
+        if (error.type === 'server') return
+        if (error.type !== 'manual') return void form.trigger(name)
         const value = String(form.getValues(name) ?? '')
         if ((name === 'body_html' ? htmlToText(value) : value.trim()) !== '') form.clearErrors(name)
       } else void form.trigger(name)

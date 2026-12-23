@@ -1264,3 +1264,103 @@ describe('"Ajukan review" menunjukkan isian yang salah', () => {
     await waitFor(() => expect(screen.queryByText('Penerima wajib diisi')).toBeNull())
   })
 })
+
+describe('isian di tampilan baca', () => {
+  it('menampilkan label dan nilai tiap isian di atas isi surat', async () => {
+    mockMedia(false)
+    mockMe('ketua')
+    mockOne(
+      letter({
+        status: 'review',
+        body_html: '<p>{{isian.acara}}</p>',
+        fields: [
+          field('acara', 'Acara'),
+          field('agenda', 'Agenda', 'long_text'),
+          field('hari', 'Hari', 'date'),
+          field('pukul', 'Pukul', 'time'),
+          field('tempat', 'Tempat'),
+        ],
+        field_values: {
+          acara: 'Rapat Pengurus',
+          agenda: 'Laporan kas\nRencana kajian',
+          hari: '2026-12-25',
+          pukul: '19:30',
+        },
+      }),
+    )
+    open('/surat/keluar/lo1')
+    const region = await screen.findByRole('region', { name: 'Isian surat' })
+    const value = (label: string) => within(region).getByText(label).nextElementSibling
+    expect(value('Acara')).toHaveTextContent('Rapat Pengurus')
+    expect(value('Agenda')?.textContent).toBe('Laporan kas\nRencana kajian')
+    expect(value('Agenda')).toHaveClass('whitespace-pre-wrap')
+    expect(value('Hari')).toHaveTextContent('Jumat, 25 Desember 2026')
+    expect(value('Pukul')).toHaveTextContent('19.30')
+    expect(value('Tempat')).toHaveTextContent('belum diisi')
+    const body = screen.getByRole('region', { name: 'Isi surat' })
+    expect(region.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('tanpa isian tidak merender apa pun', async () => {
+    mockMedia(false)
+    mockMe('ketua')
+    mockOne(letter({ status: 'review' }))
+    open('/surat/keluar/lo1')
+    await screen.findByRole('region', { name: 'Isi surat' })
+    expect(screen.queryByRole('region', { name: 'Isian surat' })).toBeNull()
+  })
+})
+
+describe('galat yang masih benar tidak hilang saat mengetik', () => {
+  const ask = () => userEvent.click(screen.getByRole('button', { name: 'Ajukan review' }))
+  const typeBody = async () => {
+    await userEvent.click(screen.getByRole('textbox', { name: 'Isi surat' }))
+    await userEvent.keyboard('tambahan')
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Isi surat' })).toHaveTextContent('tambahan'),
+    )
+  }
+
+  it('"Placeholder tidak dikenal" tetap tampil selama placeholdernya masih ada', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ body_html: '<p>{{salah}}</p>' }))
+    open('/surat/keluar/lo1')
+    await screen.findByRole('textbox', { name: 'Isi surat' })
+    await ask()
+    expect(await screen.findByText('Placeholder tidak dikenal: {{salah}}')).toBeInTheDocument()
+    await typeBody()
+    expect(screen.getByText('Placeholder tidak dikenal: {{salah}}')).toBeInTheDocument()
+  })
+
+  it('galat server pada isian dan isi surat tetap tampil', async () => {
+    mockMedia(false)
+    mockMe('sekretaris')
+    mockOne(letter({ fields: [field('acara', 'Acara')], field_values: { acara: 'Rapat' } }))
+    server.use(
+      http.post('/api/v1/letters-out/lo1/submit', () =>
+        HttpResponse.json(
+          {
+            title: 'v',
+            status: 422,
+            code: 'VALIDATION_ERROR',
+            errors: [
+              { field: 'field_values.acara', message: 'Acara ditolak server' },
+              { field: 'body_html', message: 'Isi ditolak server' },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+    open('/surat/keluar/lo1')
+    const acara = await screen.findByLabelText(/^Acara/)
+    await ask()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ya, ajukan' }))
+    expect(await screen.findByText('Acara ditolak server')).toBeInTheDocument()
+    await userEvent.type(acara, ' akbar')
+    await typeBody()
+    expect(screen.getByText('Acara ditolak server')).toBeInTheDocument()
+    expect(screen.getByText('Isi ditolak server')).toBeInTheDocument()
+  })
+})
