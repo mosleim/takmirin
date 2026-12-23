@@ -89,16 +89,17 @@ export function VerifyPage() {
 
   let content: ReactNode
   if (dead) {
-    content = <Message>{DEAD}</Message>
+    content = (
+      <>
+        <Message>{DEAD}</Message>
+        <SignupAgain />
+      </>
+    )
   } else if (outcome.kind === 'taken') {
     content = (
       <>
         <Message>{outcome.detail}</Message>
-        <StickyBar>
-          <a href="/" className={PRIMARY}>
-            Daftar lagi
-          </a>
-        </StickyBar>
+        <SignupAgain />
       </>
     )
   } else if (outcome.kind === 'active') {
@@ -152,6 +153,16 @@ export function VerifyPage() {
       <h1 className="text-2xl font-bold">Verifikasi pendaftaran</h1>
       {content}
     </main>
+  )
+}
+
+function SignupAgain() {
+  return (
+    <StickyBar>
+      <a href="/" className={PRIMARY}>
+        Daftar lagi
+      </a>
+    </StickyBar>
   )
 }
 

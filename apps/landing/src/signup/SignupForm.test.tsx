@@ -300,6 +300,15 @@ describe('kirim', () => {
     expect(posts).toHaveLength(2)
   })
 
+  it.each([400, 403, 404])('%i: pendaftaran tidak tersedia, bukan salah isian', async (status) => {
+    reply = problem(status, { detail: 'pesan server' })
+    await send()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Pendaftaran sedang tidak tersedia. Coba lagi nanti.')
+    expect(alert).not.toHaveTextContent(/isian|pesan server/)
+    expectFilled()
+  })
+
   it('409 tampil di kolom Alamat dan hilang saat alamat diubah', async () => {
     reply = problem(409, { detail: 'Alamat sudah dipakai' })
     const user = await send()

@@ -159,6 +159,7 @@ it.each([
 ])('%s: tautan tidak berlaku tanpa formulir', async (_name, query) => {
   setup(query)
   expect(screen.getByText(DEAD)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Daftar lagi' })).toHaveAttribute('href', '/')
   expect(screen.queryByLabelText('Kata sandi')).not.toBeInTheDocument()
   await delay(20)
   expect(posts).toHaveLength(0)
@@ -173,6 +174,7 @@ it('409 INVALID_STATE: tautan tidak berlaku', async () => {
   reply = problem(409, { code: 'INVALID_STATE', detail: 'pesan server' })
   await send()
   expect(await screen.findByText(DEAD)).toHaveFocus()
+  expect(screen.getByRole('link', { name: 'Daftar lagi' })).toHaveAttribute('href', '/')
   expect(screen.queryByLabelText('Kata sandi')).not.toBeInTheDocument()
 })
 

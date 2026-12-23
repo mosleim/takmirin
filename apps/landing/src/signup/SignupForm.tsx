@@ -16,6 +16,7 @@ const EMPTY: Values = { org_name: '', org_kind: 'masjid', slug: '', full_name: '
 
 const NEED_TURNSTILE = 'Selesaikan verifikasi anti-bot dulu.'
 const GENERAL = 'Pendaftaran tidak bisa diproses. Periksa isian lalu coba lagi.'
+const UNAVAILABLE = 'Pendaftaran sedang tidak tersedia. Coba lagi nanti.'
 
 function toSlug(name: string): string {
   return name
@@ -72,7 +73,9 @@ function fromServer(err: unknown): { errors: Errors; general: string } {
       return { errors, general: known.length ? '' : GENERAL }
     }
     default:
-      return only(err.status >= 500 ? 'Terjadi kesalahan di server. Coba kirim lagi.' : GENERAL)
+      if (err.status >= 500) return only('Terjadi kesalahan di server. Coba kirim lagi.')
+      // 4xx lain (mis. 404 saat pendaftaran dimatikan) bukan salah isian.
+      return only(err.status >= 400 ? UNAVAILABLE : GENERAL)
   }
 }
 
