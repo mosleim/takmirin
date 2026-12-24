@@ -55,3 +55,16 @@ func TestDisabledOrgPublicContent(t *testing.T) {
 		}
 	}
 }
+
+// Organisasi yang dinonaktifkan pengelola tidak boleh tetap terbuka lewat host tanpa organisasi.
+func TestBlockedOrgPublicContentOnHostWithoutOrganization(t *testing.T) {
+	f := setup(t)
+	file, verify := publicPaths(t, f.loggedIn(hostB, f.userB))
+	_, err := f.Pool.Exec(context.Background(), "UPDATE organizations SET access = 'blocked' WHERE slug = 'org-b'")
+	require.NoError(t, err)
+
+	for _, p := range []string{file, verify} {
+		testutil.AssertProblem(t, f.client(hostB).GET(p), http.StatusForbidden, "ORG_BLOCKED")
+		testutil.AssertProblem(t, f.client("lama.lain.test").GET(p), http.StatusNotFound, "NOT_FOUND")
+	}
+}

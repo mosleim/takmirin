@@ -30,6 +30,7 @@ Pemasangan tanpa `PLATFORM_API_SECRET` selalu `full`, sehingga tidak perlu setel
 
 ## Keputusan pembangun
 - Kolom `access`, `access_until`, `access_pay_url` di `organizations`.
+- Berkas dan verifikasi publik milik organisasi `blocked` juga tidak dilayani lewat host tanpa organisasi (404).
 - Organisasi permintaan: `{orgSlug}` di path, lalu sesi, lalu host, lalu `DEFAULT_ORG_SLUG` (mode satu domain).
 - Dikecualikan dari pembatasan: `/health`, `/auth/csrf`, `/auth/config`, `/auth/logout`, API platform, pendaftaran.
 - `pay_url` kosong atau `http`/`https` dengan host; selain itu 422.

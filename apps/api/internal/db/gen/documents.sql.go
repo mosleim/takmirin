@@ -224,7 +224,7 @@ func (q *Queries) GetDocument(ctx context.Context, arg GetDocumentParams) (Docum
 
 const getDocumentByVerifyCode = `-- name: GetDocumentByVerifyCode :one
 SELECT d.id, d.org_id, d.title, d.category, d.kind, d.source_letter_out_id, d.file_id, d.file_sha256, d.status, d.locked_at, d.signed_file_id, d.signed_sha256, d.verify_code, d.completed_at, d.declined_reason, d.created_by, d.created_at, d.updated_at, d.deleted_at, o.name AS org_name
-FROM documents d JOIN organizations o ON o.id = d.org_id AND o.deleted_at IS NULL
+FROM documents d JOIN organizations o ON o.id = d.org_id AND o.deleted_at IS NULL AND o.access <> 'blocked'
 WHERE d.verify_code = $1 AND d.deleted_at IS NULL
 `
 
