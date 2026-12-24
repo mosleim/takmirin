@@ -22,4 +22,17 @@ describe('RouteErrorPage', () => {
     expect(screen.getByText('500')).toBeInTheDocument()
     expect(screen.queryByText(/Unexpected Application Error/i)).toBeNull()
   })
+  it('ORG_BLOCKED -> menjelaskan bahwa organisasi dinonaktifkan', async () => {
+    server.use(
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ code: 'ORG_BLOCKED', status: 403, title: 'x' }, { status: 403 }),
+      ),
+    )
+    const routes: RouteObject[] = [
+      { path: '/', loader: requireAuth, element: <p>Beranda</p>, ErrorBoundary: RouteErrorPage },
+    ]
+    renderRoutes(routes, { route: '/' })
+    expect(await screen.findByRole('heading', { name: 'Organisasi dinonaktifkan' })).toBeInTheDocument()
+    expect(screen.getByText('403')).toBeInTheDocument()
+  })
 })

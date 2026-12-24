@@ -256,6 +256,10 @@ func (s *Service) buildMe(ctx context.Context, u db.User) (api.Me, error) {
 	if err != nil {
 		return api.Me{}, err
 	}
+	access, err := s.d.Q.GetOrganizationAccess(ctx, u.OrgID)
+	if err != nil {
+		return api.Me{}, err
+	}
 	perms := rbac.Permissions(u.Role)
 	me := api.Me{
 		User: api.User{
@@ -266,6 +270,9 @@ func (s *Service) buildMe(ctx context.Context, u db.User) (api.Me, error) {
 		Permissions:    make([]api.Permission, len(perms)),
 		EnabledModules: make([]api.ModuleKey, len(mods)),
 		Org:            api.OrgBrief{Id: org.ID, Name: org.Name, ShortName: org.ShortName, Slug: org.Slug},
+		Access: &api.OrgAccess{
+			Level: api.AccessLevel(access.Access), Until: access.AccessUntil, PayUrl: access.AccessPayUrl,
+		},
 	}
 	for i, p := range perms {
 		me.Permissions[i] = api.Permission(p)

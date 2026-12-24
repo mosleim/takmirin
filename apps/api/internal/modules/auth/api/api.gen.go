@@ -17,6 +17,14 @@ const (
 	CookieAuthScopes = "cookieAuth.Scopes"
 )
 
+// Defines values for AccessLevel.
+const (
+	Blocked  AccessLevel = "blocked"
+	Full     AccessLevel = "full"
+	Readonly AccessLevel = "readonly"
+	Warning  AccessLevel = "warning"
+)
+
 // Defines values for ModuleKey.
 const (
 	Masjid ModuleKey = "masjid"
@@ -71,6 +79,9 @@ const (
 	SuperAdmin Role = "super_admin"
 )
 
+// AccessLevel defines model for AccessLevel.
+type AccessLevel string
+
 // AuthConfig defines model for AuthConfig.
 type AuthConfig struct {
 	PasswordReset bool `json:"password_reset"`
@@ -107,6 +118,8 @@ type LoginRequest struct {
 
 // Me defines model for Me.
 type Me struct {
+	// Access Status akses organisasi yang diatur pengelola layanan; level full berarti tanpa pembatasan.
+	Access         *OrgAccess   `json:"access,omitempty"`
 	EnabledModules []ModuleKey  `json:"enabled_modules"`
 	Org            OrgBrief     `json:"org"`
 	Permissions    []Permission `json:"permissions"`
@@ -131,6 +144,13 @@ type OkResult struct {
 // OkResultResponse defines model for OkResultResponse.
 type OkResultResponse struct {
 	Data OkResult `json:"data"`
+}
+
+// OrgAccess Status akses organisasi yang diatur pengelola layanan; level full berarti tanpa pembatasan.
+type OrgAccess struct {
+	Level  AccessLevel `json:"level"`
+	PayUrl string      `json:"pay_url"`
+	Until  *time.Time  `json:"until"`
 }
 
 // OrgBrief defines model for OrgBrief.

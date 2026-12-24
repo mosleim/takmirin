@@ -5234,6 +5234,21 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ModuleKey'
+        access:
+          $ref: '#/components/schemas/OrgAccess'
+    OrgAccess:
+      type: object
+      description: Status akses organisasi yang diatur pengelola layanan; level full berarti tanpa pembatasan.
+      required: [level, until, pay_url]
+      properties:
+        level:
+          $ref: '#/components/schemas/AccessLevel'
+        until:
+          type: string
+          format: date-time
+          nullable: true
+        pay_url:
+          type: string
     CreateUserRequest:
       type: object
       properties:
