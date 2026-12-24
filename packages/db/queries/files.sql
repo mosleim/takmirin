@@ -8,7 +8,7 @@ SELECT * FROM files WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL;
 
 -- name: GetPublicFile :one
 -- rules:allow-no-org endpoint publik: berkas diakses lewat id dan hanya bila is_public
-SELECT f.* FROM files f JOIN organizations o ON o.id = f.org_id AND o.deleted_at IS NULL
+SELECT f.* FROM files f JOIN organizations o ON o.id = f.org_id AND o.deleted_at IS NULL AND o.access <> 'blocked'
 WHERE f.id = $1 AND f.is_public AND f.deleted_at IS NULL;
 
 -- name: SoftDeleteFile :execrows

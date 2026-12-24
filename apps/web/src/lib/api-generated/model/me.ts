@@ -5,12 +5,14 @@
  * Kontrak API Takmirin (satu-satunya sumber kebenaran). Respons sukses dibungkus {data} (list: {data, meta}); error application/problem+json.
  * OpenAPI spec version: 1.0.0
  */
+import type { OrgAccess } from './orgAccess'
 import type { ModuleKey } from './moduleKey'
 import type { OrgBrief } from './orgBrief'
 import type { Permission } from './permission'
 import type { User } from './user'
 
 export interface Me {
+  access?: OrgAccess
   enabled_modules: ModuleKey[]
   org: OrgBrief
   permissions: Permission[]

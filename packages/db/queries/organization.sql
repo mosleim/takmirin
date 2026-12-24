@@ -64,9 +64,23 @@ UPDATE organizations SET deleted_at = now() WHERE slug = $1 AND deleted_at IS NU
 
 -- name: ListPlatformOrganizations :many
 -- Lintas organisasi: hanya untuk API platform (pengelola layanan).
-SELECT o.id, o.slug, o.name, o.kind, o.created_at, count(u.id) AS user_count
+SELECT o.id, o.slug, o.name, o.kind, o.created_at, o.access, o.access_until, count(u.id) AS user_count
 FROM organizations o
 LEFT JOIN users u ON u.org_id = o.id AND u.deleted_at IS NULL
 WHERE o.deleted_at IS NULL
 GROUP BY o.id
 ORDER BY o.created_at DESC, o.id;
+
+-- name: LockOrganizationAccess :one
+SELECT id, access, access_until, access_pay_url FROM organizations
+WHERE slug = $1 AND deleted_at IS NULL FOR UPDATE;
+
+-- name: SetOrganizationAccess :exec
+UPDATE organizations SET access = @access, access_until = sqlc.narg('access_until'), access_pay_url = @access_pay_url
+WHERE id = @id;
+
+-- name: GetOrganizationAccess :one
+SELECT access, access_until, access_pay_url FROM organizations WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: GetOrganizationAccessBySlug :one
+SELECT access, access_until, access_pay_url FROM organizations WHERE slug = $1 AND deleted_at IS NULL;

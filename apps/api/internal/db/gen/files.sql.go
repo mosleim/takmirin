@@ -58,7 +58,7 @@ func (q *Queries) GetFile(ctx context.Context, arg GetFileParams) (File, error) 
 }
 
 const getPublicFile = `-- name: GetPublicFile :one
-SELECT f.id, f.org_id, f.storage_key, f.original_name, f.mime_type, f.size_bytes, f.sha256, f.purpose, f.is_public, f.created_by, f.created_at, f.deleted_at FROM files f JOIN organizations o ON o.id = f.org_id AND o.deleted_at IS NULL
+SELECT f.id, f.org_id, f.storage_key, f.original_name, f.mime_type, f.size_bytes, f.sha256, f.purpose, f.is_public, f.created_by, f.created_at, f.deleted_at FROM files f JOIN organizations o ON o.id = f.org_id AND o.deleted_at IS NULL AND o.access <> 'blocked'
 WHERE f.id = $1 AND f.is_public AND f.deleted_at IS NULL
 `
 

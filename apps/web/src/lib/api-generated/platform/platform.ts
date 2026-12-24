@@ -5,23 +5,29 @@
  * Kontrak API Takmirin (satu-satunya sumber kebenaran). Respons sukses dibungkus {data} (list: {data, meta}); error application/problem+json.
  * OpenAPI spec version: 1.0.0
  */
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from '@tanstack/react-query'
 import type {
   NotFoundResponse,
+  PlatformAccessInput,
+  PlatformAccessResponse,
   PlatformOrganizationListResponse,
   PlatformOrganizationResponse,
   PlatformUserListResponse,
   UnauthorizedResponse,
+  ValidationErrorResponse,
 } from '.././model'
 import { apiMutator } from '../../api-mutator'
 
@@ -399,4 +405,89 @@ export function useListPlatformOrganizationUsers<
   query.queryKey = queryOptions.queryKey
 
   return query
+}
+
+/**
+ * Butuh header Authorization: Bearer <PLATFORM_API_SECRET>. 404 bila PLATFORM_API_SECRET kosong atau permintaan datang lewat tunnel (header CF-Connecting-IP).
+ * @summary Atur akses satu organisasi
+ */
+export const setPlatformOrganizationAccess = (
+  slug: string,
+  platformAccessInput: PlatformAccessInput,
+  options?: SecondParameter<typeof apiMutator>,
+) => {
+  return apiMutator<PlatformAccessResponse>(
+    {
+      url: `/api/v1/platform/organizations/${slug}/access`,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      data: platformAccessInput,
+    },
+    options,
+  )
+}
+
+export const getSetPlatformOrganizationAccessMutationOptions = <
+  TError = UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setPlatformOrganizationAccess>>,
+    TError,
+    { slug: string; data: PlatformAccessInput },
+    TContext
+  >
+  request?: SecondParameter<typeof apiMutator>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setPlatformOrganizationAccess>>,
+  TError,
+  { slug: string; data: PlatformAccessInput },
+  TContext
+> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {}
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setPlatformOrganizationAccess>>,
+    { slug: string; data: PlatformAccessInput }
+  > = (props) => {
+    const { slug, data } = props ?? {}
+
+    return setPlatformOrganizationAccess(slug, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type SetPlatformOrganizationAccessMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setPlatformOrganizationAccess>>
+>
+export type SetPlatformOrganizationAccessMutationBody = PlatformAccessInput
+export type SetPlatformOrganizationAccessMutationError =
+  | UnauthorizedResponse
+  | NotFoundResponse
+  | ValidationErrorResponse
+
+/**
+ * @summary Atur akses satu organisasi
+ */
+export const useSetPlatformOrganizationAccess = <
+  TError = UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setPlatformOrganizationAccess>>,
+    TError,
+    { slug: string; data: PlatformAccessInput },
+    TContext
+  >
+  request?: SecondParameter<typeof apiMutator>
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setPlatformOrganizationAccess>>,
+  TError,
+  { slug: string; data: PlatformAccessInput },
+  TContext
+> => {
+  const mutationOptions = getSetPlatformOrganizationAccessMutationOptions(options)
+
+  return useMutation(mutationOptions)
 }

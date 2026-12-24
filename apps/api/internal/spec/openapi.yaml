@@ -4429,6 +4429,41 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         "404":
           $ref: '#/components/responses/NotFound'
+  /platform/organizations/{slug}/access:
+    put:
+      operationId: setPlatformOrganizationAccess
+      tags:
+        - platform
+      summary: Atur akses satu organisasi
+      description: 'Butuh header Authorization: Bearer <PLATFORM_API_SECRET>. 404 bila PLATFORM_API_SECRET kosong atau permintaan datang lewat tunnel (header CF-Connecting-IP).'
+      x-permission: public
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformAccessInput'
+      responses:
+        "200":
+          description: Akses tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAccessResponse'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "422":
+          $ref: '#/components/responses/ValidationError'
 components:
   securitySchemes:
     cookieAuth:
@@ -5199,6 +5234,21 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ModuleKey'
+        access:
+          $ref: '#/components/schemas/OrgAccess'
+    OrgAccess:
+      type: object
+      description: Status akses organisasi yang diatur pengelola layanan; level full berarti tanpa pembatasan.
+      required: [level, until, pay_url]
+      properties:
+        level:
+          $ref: '#/components/schemas/AccessLevel'
+        until:
+          type: string
+          format: date-time
+          nullable: true
+        pay_url:
+          type: string
     CreateUserRequest:
       type: object
       properties:
@@ -8621,7 +8671,7 @@ components:
           type: integer
     PlatformOrganizationSummary:
       type: object
-      required: [id, slug, name, kind, created_at, user_count]
+      required: [id, slug, name, kind, created_at, user_count, access, access_until]
       properties:
         id:
           type: string
@@ -8638,6 +8688,49 @@ components:
           format: date-time
         user_count:
           type: integer
+        access:
+          $ref: '#/components/schemas/AccessLevel'
+        access_until:
+          type: string
+          format: date-time
+          nullable: true
+    AccessLevel:
+      type: string
+      enum: [full, warning, readonly, blocked]
+    PlatformAccessInput:
+      type: object
+      required: [access]
+      additionalProperties: false
+      properties:
+        access:
+          $ref: '#/components/schemas/AccessLevel'
+        until:
+          type: string
+          format: date-time
+          nullable: true
+        pay_url:
+          type: string
+          maxLength: 500
+    PlatformAccess:
+      type: object
+      required: [slug, access, until, pay_url]
+      properties:
+        slug:
+          type: string
+        access:
+          $ref: '#/components/schemas/AccessLevel'
+        until:
+          type: string
+          format: date-time
+          nullable: true
+        pay_url:
+          type: string
+    PlatformAccessResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/PlatformAccess'
     PlatformOrganizationListResponse:
       type: object
       required: [data, meta]

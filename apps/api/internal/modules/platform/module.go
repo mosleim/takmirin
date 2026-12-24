@@ -1,4 +1,4 @@
-// Package platform: API baca untuk pengelola layanan (mis. takmirin-cloud); aktif hanya bila PLATFORM_API_SECRET diisi.
+// Package platform: API untuk pengelola layanan (mis. takmirin-cloud); aktif hanya bila PLATFORM_API_SECRET diisi.
 package platform
 
 import (

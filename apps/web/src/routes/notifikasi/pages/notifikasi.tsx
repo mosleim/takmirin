@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Pagination } from '@/components/ui/Pagination'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StickyActionBar } from '@/components/ui/StickyActionBar'
+import { useAccess } from '@/hooks/useAccess'
 import { useListParams } from '@/hooks/useListParams'
 import { useNotificationActions, useNotifications, useUnreadNotificationCount } from '@/hooks/useNotifications'
 import { useOrganization } from '@/hooks/useOrganization'
@@ -24,11 +25,12 @@ export function Component() {
   const query = useNotifications({ page: params.page, limit: params.limit, unread_only: unreadOnly || undefined })
   const { count: unreadCount } = useUnreadNotificationCount()
   const { markRead, markAllRead } = useNotificationActions()
+  const { readonly } = useAccess()
   const items = query.data?.data ?? []
   const meta = query.data?.meta
 
   const open = (n: AppNotification) => {
-    if (n.read_at === null) markRead.mutate({ id: n.id })
+    if (n.read_at === null && !readonly) markRead.mutate({ id: n.id })
     const to = internalLink(n.link)
     if (to) navigate(to)
   }
@@ -80,7 +82,7 @@ export function Component() {
         <Pagination page={meta.page} limit={meta.limit} total={meta.total} onPageChange={(page) => setParams({ page })} />
       )}
 
-      {unreadCount > 0 && (
+      {unreadCount > 0 && !readonly && (
         <StickyActionBar>
           <Button size="lg" block className="md:w-auto" loading={markAllRead.isPending} onClick={() => markAllRead.mutate()}>
             <CheckCheck aria-hidden className="size-5" />

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -181,4 +182,101 @@ func TestHiddenFromTunnel(t *testing.T) {
 		res := c.Do(http.MethodGet, p, nil)
 		assert.Equal(t, http.StatusNotFound, res.Code, p)
 	}
+}
+
+const orgsPathAll = "/platform/organizations"
+
+type accessRow struct {
+	Slug        string  `json:"slug"`
+	Access      string  `json:"access"`
+	AccessUntil *string `json:"access_until"`
+}
+
+func listAccess(t *testing.T, e *testutil.Env, slug string) accessRow {
+	t.Helper()
+	res := client(e, "Bearer "+secret).GET(orgsPathAll)
+	require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+	var body struct{ Data []accessRow }
+	res.JSON(t, &body)
+	for _, o := range body.Data {
+		if o.Slug == slug {
+			return o
+		}
+	}
+	t.Fatalf("organisasi %s tidak ada di daftar", slug)
+	return accessRow{}
+}
+
+func auditCount(t *testing.T, e *testutil.Env) (n int) {
+	t.Helper()
+	require.NoError(t, e.Pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM audit_logs WHERE org_id = $1 AND entity_type = 'organization_access'`, e.OrgID).Scan(&n))
+	return n
+}
+
+func TestListShowsFullAccessByDefault(t *testing.T) {
+	e := testutil.NewTestEnv(t, testutil.WithPlatformSecret(secret))
+	row := listAccess(t, e, testutil.DefaultSlug)
+	assert.Equal(t, "full", row.Access)
+	assert.Nil(t, row.AccessUntil)
+}
+
+func TestSetAccessIsStoredAndAuditedOnce(t *testing.T) {
+	e := testutil.NewTestEnv(t, testutil.WithPlatformSecret(secret))
+	body := map[string]any{"access": "warning", "until": "2027-01-10T00:00:00+07:00",
+		"pay_url": "https://takmirin.test/bayar?alamat=" + testutil.DefaultSlug}
+	c := client(e, "Bearer "+secret)
+	res := c.PUT(path(testutil.DefaultSlug)+"/access", body)
+	require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+	assert.Contains(t, res.Body.String(), `"access":"warning"`)
+	assert.Contains(t, res.Body.String(), "/bayar?alamat=")
+
+	row := listAccess(t, e, testutil.DefaultSlug)
+	assert.Equal(t, "warning", row.Access)
+	require.NotNil(t, row.AccessUntil)
+	until, err := time.Parse(time.RFC3339, *row.AccessUntil)
+	require.NoError(t, err)
+	assert.True(t, until.Equal(time.Date(2027, 1, 9, 17, 0, 0, 0, time.UTC)), *row.AccessUntil)
+	assert.Equal(t, 1, auditCount(t, e))
+
+	require.Equal(t, http.StatusOK, c.PUT(path(testutil.DefaultSlug)+"/access", body).Code)
+	assert.Equal(t, 1, auditCount(t, e), "kiriman yang sama tidak boleh dicatat lagi")
+
+	// Bentuk kiriman pengelola saat membuka pembatasan: until null.
+	res = c.PUT(path(testutil.DefaultSlug)+"/access", map[string]any{"access": "full", "until": nil, "pay_url": ""})
+	require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+	row = listAccess(t, e, testutil.DefaultSlug)
+	assert.Equal(t, "full", row.Access)
+	assert.Nil(t, row.AccessUntil)
+	assert.Equal(t, 2, auditCount(t, e))
+}
+
+func TestSetAccessRejectsBadInput(t *testing.T) {
+	e := testutil.NewTestEnv(t, testutil.WithPlatformSecret(secret))
+	c := client(e, "Bearer "+secret)
+	for name, body := range map[string]map[string]any{
+		"nilai tak dikenal": {"access": "gratis", "until": nil, "pay_url": ""},
+		"tanpa access":      {"until": nil, "pay_url": ""},
+		"skrip":             {"access": "warning", "until": nil, "pay_url": "javascript:alert(1)"},
+		"tanpa host":        {"access": "warning", "until": nil, "pay_url": "https:///bayar"},
+		"relatif":           {"access": "warning", "until": nil, "pay_url": "/bayar"},
+	} {
+		res := c.PUT(path(testutil.DefaultSlug)+"/access", body)
+		assert.Equal(t, http.StatusUnprocessableEntity, res.Code, "%s: %s", name, res.Body.String())
+	}
+	assert.Equal(t, "full", listAccess(t, e, testutil.DefaultSlug).Access)
+}
+
+func TestSetAccessUnknownOrgWrongSecretAndTunnel(t *testing.T) {
+	e := testutil.NewTestEnv(t, testutil.WithPlatformSecret(secret))
+	body := map[string]any{"access": "blocked", "until": nil, "pay_url": ""}
+	res := client(e, "Bearer "+secret).PUT(path("tidak-ada")+"/access", body)
+	assert.Equal(t, http.StatusNotFound, res.Code, res.Body.String())
+	res = client(e, "Bearer salah").PUT(path(testutil.DefaultSlug)+"/access", body)
+	assert.Equal(t, http.StatusUnauthorized, res.Code, res.Body.String())
+	c := client(e, "Bearer "+secret)
+	c.Header.Set("CF-Connecting-IP", "203.0.113.7")
+	res = c.PUT(path(testutil.DefaultSlug)+"/access", body)
+	assert.Equal(t, http.StatusNotFound, res.Code, res.Body.String())
+	assert.Equal(t, "full", listAccess(t, e, testutil.DefaultSlug).Access)
 }

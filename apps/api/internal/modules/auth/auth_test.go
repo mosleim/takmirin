@@ -188,3 +188,27 @@ func TestForwardedForHonoredOnlyFromTrustedProxy(t *testing.T) {
 	c.Header.Set("X-Forwarded-For", "198.51.100.8")
 	require.Equal(t, 200, c.POST("/auth/login", map[string]string{"email": u.Email, "password": u.Password}).Code)
 }
+
+func TestMeCarriesOrganizationAccess(t *testing.T) {
+	e := testutil.NewTestEnv(t)
+	c, _ := e.LoginAs("anggota")
+	res := c.GET("/auth/me")
+	require.Equal(t, 200, res.Code, res.Body.String())
+	require.Contains(t, res.Body.String(), `"access":{"level":"full","pay_url":"","until":null}`)
+
+	_, err := e.Pool.Exec(context.Background(), `UPDATE organizations SET access = 'warning',
+		access_until = '2027-01-10T00:00:00Z', access_pay_url = 'https://takmirin.test/bayar' WHERE id = $1`, e.OrgID)
+	require.NoError(t, err)
+	var body struct {
+		Data struct {
+			Access struct {
+				Level, Until string
+				PayURL       string `json:"pay_url"`
+			}
+		}
+	}
+	c.GET("/auth/me").JSON(t, &body)
+	require.Equal(t, "warning", body.Data.Access.Level)
+	require.Equal(t, "https://takmirin.test/bayar", body.Data.Access.PayURL)
+	require.NotEmpty(t, body.Data.Access.Until)
+}

@@ -2,6 +2,7 @@ package platform
 
 import (
 	"crypto/subtle"
+	"encoding/json"
 	"net/http"
 	"strings"
 
@@ -69,6 +70,25 @@ func (h *Handler) ListPlatformOrganizationUsers(w http.ResponseWriter, r *http.R
 		return
 	}
 	writeAll(w, res)
+}
+
+// SetPlatformOrganizationAccess mengatur akses satu organisasi.
+func (h *Handler) SetPlatformOrganizationAccess(w http.ResponseWriter, r *http.Request, slug string) {
+	if !h.authorized(r) {
+		httpx.Fail(w, r, httpx.Unauthenticated("Rahasia platform salah"))
+		return
+	}
+	var in api.PlatformAccessInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		httpx.Fail(w, r, httpx.Validation("Body bukan JSON yang sah"))
+		return
+	}
+	res, err := h.svc.SetAccess(r.Context(), slug, in)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, res)
 }
 
 // writeAll menulis seluruh daftar sebagai satu halaman.

@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router'
 import { useLogout } from '@/hooks/useAuth'
 import { useMe } from '@/hooks/useMe'
+import { AccessBanner } from './AccessBanner'
 import { BottomNav } from './BottomNav'
 import { OfflineBanner } from './OfflineBanner'
 import { Sidebar } from './Sidebar'
@@ -48,6 +49,7 @@ export function AppLayout() {
         onLogout={() => logout.mutate()}
       />
       <OfflineBanner />
+      <AccessBanner />
       <main className="mx-auto w-full max-w-5xl min-w-0 px-4 pt-4 pb-[calc(var(--size-bottom-nav)+env(safe-area-inset-bottom)+1.5rem)] lg:pb-10">
         <div key={pathname} className="animate-rise">
           <Outlet />

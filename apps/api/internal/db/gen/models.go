@@ -337,18 +337,21 @@ type Notification struct {
 }
 
 type Organization struct {
-	ID        uuid.UUID
-	Name      string
-	ShortName string
-	Slug      string
-	Kind      string
-	Address   string
-	Phone     string
-	Email     string
-	Website   string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt *time.Time
+	ID           uuid.UUID
+	Name         string
+	ShortName    string
+	Slug         string
+	Kind         string
+	Address      string
+	Phone        string
+	Email        string
+	Website      string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	DeletedAt    *time.Time
+	Access       string
+	AccessUntil  *time.Time
+	AccessPayUrl string
 }
 
 type OrganizationSetting struct {
