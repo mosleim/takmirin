@@ -245,6 +245,52 @@ func (q *Queries) ListActiveOrganizations(ctx context.Context) ([]Organization, 
 	return items, nil
 }
 
+const listPlatformOrganizations = `-- name: ListPlatformOrganizations :many
+SELECT o.id, o.slug, o.name, o.kind, o.created_at, count(u.id) AS user_count
+FROM organizations o
+LEFT JOIN users u ON u.org_id = o.id AND u.deleted_at IS NULL
+WHERE o.deleted_at IS NULL
+GROUP BY o.id
+ORDER BY o.created_at DESC, o.id
+`
+
+type ListPlatformOrganizationsRow struct {
+	ID        uuid.UUID
+	Slug      string
+	Name      string
+	Kind      string
+	CreatedAt time.Time
+	UserCount int64
+}
+
+// Lintas organisasi: hanya untuk API platform (pengelola layanan).
+func (q *Queries) ListPlatformOrganizations(ctx context.Context) ([]ListPlatformOrganizationsRow, error) {
+	rows, err := q.db.Query(ctx, listPlatformOrganizations)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPlatformOrganizationsRow{}
+	for rows.Next() {
+		var i ListPlatformOrganizationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Name,
+			&i.Kind,
+			&i.CreatedAt,
+			&i.UserCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setEnabledModules = `-- name: SetEnabledModules :one
 UPDATE organization_settings SET enabled_modules = $1 WHERE org_id = $2
 RETURNING enabled_modules

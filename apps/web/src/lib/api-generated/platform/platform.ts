@@ -18,12 +18,128 @@ import type {
 } from '@tanstack/react-query'
 import type {
   NotFoundResponse,
+  PlatformOrganizationListResponse,
   PlatformOrganizationResponse,
+  PlatformUserListResponse,
   UnauthorizedResponse,
 } from '.././model'
 import { apiMutator } from '../../api-mutator'
 
 type SecondParameter<T extends (...args: any) => any> = Parameters<T>[1]
+
+/**
+ * Butuh header Authorization: Bearer <PLATFORM_API_SECRET>. 404 bila PLATFORM_API_SECRET kosong atau permintaan datang lewat tunnel (header CF-Connecting-IP).
+ * @summary Semua organisasi beserta jumlah penggunanya
+ */
+export const listPlatformOrganizations = (
+  options?: SecondParameter<typeof apiMutator>,
+  signal?: AbortSignal,
+) => {
+  return apiMutator<PlatformOrganizationListResponse>(
+    { url: `/api/v1/platform/organizations`, method: 'GET', signal },
+    options,
+  )
+}
+
+export const getListPlatformOrganizationsQueryKey = () => {
+  return [`/api/v1/platform/organizations`] as const
+}
+
+export const getListPlatformOrganizationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPlatformOrganizations>>,
+  TError = UnauthorizedResponse | NotFoundResponse,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof listPlatformOrganizations>>, TError, TData>
+  >
+  request?: SecondParameter<typeof apiMutator>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListPlatformOrganizationsQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformOrganizations>>> = ({
+    signal,
+  }) => listPlatformOrganizations(requestOptions, signal)
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPlatformOrganizations>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData> }
+}
+
+export type ListPlatformOrganizationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listPlatformOrganizations>>
+>
+export type ListPlatformOrganizationsQueryError = UnauthorizedResponse | NotFoundResponse
+
+export function useListPlatformOrganizations<
+  TData = Awaited<ReturnType<typeof listPlatformOrganizations>>,
+  TError = UnauthorizedResponse | NotFoundResponse,
+>(options: {
+  query: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof listPlatformOrganizations>>, TError, TData>
+  > &
+    Pick<
+      DefinedInitialDataOptions<
+        Awaited<ReturnType<typeof listPlatformOrganizations>>,
+        TError,
+        TData
+      >,
+      'initialData'
+    >
+  request?: SecondParameter<typeof apiMutator>
+}): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+export function useListPlatformOrganizations<
+  TData = Awaited<ReturnType<typeof listPlatformOrganizations>>,
+  TError = UnauthorizedResponse | NotFoundResponse,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof listPlatformOrganizations>>, TError, TData>
+  > &
+    Pick<
+      UndefinedInitialDataOptions<
+        Awaited<ReturnType<typeof listPlatformOrganizations>>,
+        TError,
+        TData
+      >,
+      'initialData'
+    >
+  request?: SecondParameter<typeof apiMutator>
+}): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+export function useListPlatformOrganizations<
+  TData = Awaited<ReturnType<typeof listPlatformOrganizations>>,
+  TError = UnauthorizedResponse | NotFoundResponse,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof listPlatformOrganizations>>, TError, TData>
+  >
+  request?: SecondParameter<typeof apiMutator>
+}): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+/**
+ * @summary Semua organisasi beserta jumlah penggunanya
+ */
+
+export function useListPlatformOrganizations<
+  TData = Awaited<ReturnType<typeof listPlatformOrganizations>>,
+  TError = UnauthorizedResponse | NotFoundResponse,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof listPlatformOrganizations>>, TError, TData>
+  >
+  request?: SecondParameter<typeof apiMutator>
+}): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> } {
+  const queryOptions = getListPlatformOrganizationsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData>
+  }
+
+  query.queryKey = queryOptions.queryKey
+
+  return query
+}
 
 /**
  * Butuh header Authorization: Bearer <PLATFORM_API_SECRET>; rahasia diperiksa handler. Bila PLATFORM_API_SECRET kosong selalu 404. Tidak memuat isi data organisasi.
@@ -145,6 +261,136 @@ export function useGetPlatformOrganization<
   },
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> } {
   const queryOptions = getGetPlatformOrganizationQueryOptions(slug, options)
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData>
+  }
+
+  query.queryKey = queryOptions.queryKey
+
+  return query
+}
+
+/**
+ * Butuh header Authorization: Bearer <PLATFORM_API_SECRET>. 404 bila PLATFORM_API_SECRET kosong atau permintaan datang lewat tunnel (header CF-Connecting-IP).
+ * @summary Pengguna satu organisasi
+ */
+export const listPlatformOrganizationUsers = (
+  slug: string,
+  options?: SecondParameter<typeof apiMutator>,
+  signal?: AbortSignal,
+) => {
+  return apiMutator<PlatformUserListResponse>(
+    { url: `/api/v1/platform/organizations/${slug}/users`, method: 'GET', signal },
+    options,
+  )
+}
+
+export const getListPlatformOrganizationUsersQueryKey = (slug: string) => {
+  return [`/api/v1/platform/organizations/${slug}/users`] as const
+}
+
+export const getListPlatformOrganizationUsersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPlatformOrganizationUsers>>,
+  TError = UnauthorizedResponse | NotFoundResponse,
+>(
+  slug: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listPlatformOrganizationUsers>>, TError, TData>
+    >
+    request?: SecondParameter<typeof apiMutator>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListPlatformOrganizationUsersQueryKey(slug)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformOrganizationUsers>>> = ({
+    signal,
+  }) => listPlatformOrganizationUsers(slug, requestOptions, signal)
+
+  return { queryKey, queryFn, enabled: !!slug, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPlatformOrganizationUsers>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData> }
+}
+
+export type ListPlatformOrganizationUsersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listPlatformOrganizationUsers>>
+>
+export type ListPlatformOrganizationUsersQueryError = UnauthorizedResponse | NotFoundResponse
+
+export function useListPlatformOrganizationUsers<
+  TData = Awaited<ReturnType<typeof listPlatformOrganizationUsers>>,
+  TError = UnauthorizedResponse | NotFoundResponse,
+>(
+  slug: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listPlatformOrganizationUsers>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlatformOrganizationUsers>>,
+          TError,
+          TData
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiMutator>
+  },
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+export function useListPlatformOrganizationUsers<
+  TData = Awaited<ReturnType<typeof listPlatformOrganizationUsers>>,
+  TError = UnauthorizedResponse | NotFoundResponse,
+>(
+  slug: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listPlatformOrganizationUsers>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlatformOrganizationUsers>>,
+          TError,
+          TData
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiMutator>
+  },
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+export function useListPlatformOrganizationUsers<
+  TData = Awaited<ReturnType<typeof listPlatformOrganizationUsers>>,
+  TError = UnauthorizedResponse | NotFoundResponse,
+>(
+  slug: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listPlatformOrganizationUsers>>, TError, TData>
+    >
+    request?: SecondParameter<typeof apiMutator>
+  },
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> }
+/**
+ * @summary Pengguna satu organisasi
+ */
+
+export function useListPlatformOrganizationUsers<
+  TData = Awaited<ReturnType<typeof listPlatformOrganizationUsers>>,
+  TError = UnauthorizedResponse | NotFoundResponse,
+>(
+  slug: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listPlatformOrganizationUsers>>, TError, TData>
+    >
+    request?: SecondParameter<typeof apiMutator>
+  },
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData> } {
+  const queryOptions = getListPlatformOrganizationUsersQueryOptions(slug, options)
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData>

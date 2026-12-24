@@ -4355,6 +4355,26 @@ paths:
           $ref: '#/components/responses/ValidationError'
         "429":
           $ref: '#/components/responses/RateLimited'
+  /platform/organizations:
+    get:
+      operationId: listPlatformOrganizations
+      tags:
+        - platform
+      summary: Semua organisasi beserta jumlah penggunanya
+      description: 'Butuh header Authorization: Bearer <PLATFORM_API_SECRET>. 404 bila PLATFORM_API_SECRET kosong atau permintaan datang lewat tunnel (header CF-Connecting-IP).'
+      x-permission: public
+      security: []
+      responses:
+        "200":
+          description: Daftar organisasi, terbaru dulu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformOrganizationListResponse'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "404":
+          $ref: '#/components/responses/NotFound'
   /platform/organizations/{slug}:
     get:
       operationId: getPlatformOrganization
@@ -4378,6 +4398,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PlatformOrganizationResponse'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "404":
+          $ref: '#/components/responses/NotFound'
+  /platform/organizations/{slug}/users:
+    get:
+      operationId: listPlatformOrganizationUsers
+      tags:
+        - platform
+      summary: Pengguna satu organisasi
+      description: 'Butuh header Authorization: Bearer <PLATFORM_API_SECRET>. 404 bila PLATFORM_API_SECRET kosong atau permintaan datang lewat tunnel (header CF-Connecting-IP).'
+      x-permission: public
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+      responses:
+        "200":
+          description: Daftar pengguna
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformUserListResponse'
         "401":
           $ref: '#/components/responses/Unauthorized'
         "404":
@@ -8561,6 +8608,78 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/PlatformOrganization'
+    PlatformListMeta:
+      type: object
+      description: Daftar platform tidak dipaginasi; limit sama dengan total.
+      required: [page, limit, total]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+    PlatformOrganizationSummary:
+      type: object
+      required: [id, slug, name, kind, created_at, user_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [masjid, umum]
+        created_at:
+          type: string
+          format: date-time
+        user_count:
+          type: integer
+    PlatformOrganizationListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformOrganizationSummary'
+        meta:
+          $ref: '#/components/schemas/PlatformListMeta'
+    PlatformUser:
+      type: object
+      required: [id, full_name, email, role, is_active, last_login_at, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        is_active:
+          type: boolean
+        last_login_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    PlatformUserListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformUser'
+        meta:
+          $ref: '#/components/schemas/PlatformListMeta'
     OkResultResponse:
       type: object
       required:

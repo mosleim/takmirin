@@ -15,8 +15,14 @@ import (
 
 // Defines values for PlatformOrganizationKind.
 const (
-	Masjid PlatformOrganizationKind = "masjid"
-	Umum   PlatformOrganizationKind = "umum"
+	PlatformOrganizationKindMasjid PlatformOrganizationKind = "masjid"
+	PlatformOrganizationKindUmum   PlatformOrganizationKind = "umum"
+)
+
+// Defines values for PlatformOrganizationSummaryKind.
+const (
+	PlatformOrganizationSummaryKindMasjid PlatformOrganizationSummaryKind = "masjid"
+	PlatformOrganizationSummaryKindUmum   PlatformOrganizationSummaryKind = "umum"
 )
 
 // Defines values for PositionCategory.
@@ -32,6 +38,13 @@ type FieldError struct {
 	Message string `json:"message"`
 }
 
+// PlatformListMeta Daftar platform tidak dipaginasi; limit sama dengan total.
+type PlatformListMeta struct {
+	Limit int `json:"limit"`
+	Page  int `json:"page"`
+	Total int `json:"total"`
+}
+
 // PlatformOrganization defines model for PlatformOrganization.
 type PlatformOrganization struct {
 	CreatedAt time.Time                `json:"created_at"`
@@ -44,9 +57,49 @@ type PlatformOrganization struct {
 // PlatformOrganizationKind defines model for PlatformOrganization.Kind.
 type PlatformOrganizationKind string
 
+// PlatformOrganizationListResponse defines model for PlatformOrganizationListResponse.
+type PlatformOrganizationListResponse struct {
+	Data []PlatformOrganizationSummary `json:"data"`
+
+	// Meta Daftar platform tidak dipaginasi; limit sama dengan total.
+	Meta PlatformListMeta `json:"meta"`
+}
+
 // PlatformOrganizationResponse defines model for PlatformOrganizationResponse.
 type PlatformOrganizationResponse struct {
 	Data PlatformOrganization `json:"data"`
+}
+
+// PlatformOrganizationSummary defines model for PlatformOrganizationSummary.
+type PlatformOrganizationSummary struct {
+	CreatedAt time.Time                       `json:"created_at"`
+	Id        openapi_types.UUID              `json:"id"`
+	Kind      PlatformOrganizationSummaryKind `json:"kind"`
+	Name      string                          `json:"name"`
+	Slug      string                          `json:"slug"`
+	UserCount int                             `json:"user_count"`
+}
+
+// PlatformOrganizationSummaryKind defines model for PlatformOrganizationSummary.Kind.
+type PlatformOrganizationSummaryKind string
+
+// PlatformUser defines model for PlatformUser.
+type PlatformUser struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Email       string             `json:"email"`
+	FullName    string             `json:"full_name"`
+	Id          openapi_types.UUID `json:"id"`
+	IsActive    bool               `json:"is_active"`
+	LastLoginAt *time.Time         `json:"last_login_at"`
+	Role        string             `json:"role"`
+}
+
+// PlatformUserListResponse defines model for PlatformUserListResponse.
+type PlatformUserListResponse struct {
+	Data []PlatformUser `json:"data"`
+
+	// Meta Daftar platform tidak dipaginasi; limit sama dengan total.
+	Meta PlatformListMeta `json:"meta"`
 }
 
 // Position children hanya terisi bila query tree=true.
@@ -113,18 +166,36 @@ type Unauthorized = Problem
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// Semua organisasi beserta jumlah penggunanya
+	// (GET /platform/organizations)
+	ListPlatformOrganizations(w http.ResponseWriter, r *http.Request)
 	// Metadata satu organisasi untuk pengelola layanan
 	// (GET /platform/organizations/{slug})
 	GetPlatformOrganization(w http.ResponseWriter, r *http.Request, slug string)
+	// Pengguna satu organisasi
+	// (GET /platform/organizations/{slug}/users)
+	ListPlatformOrganizationUsers(w http.ResponseWriter, r *http.Request, slug string)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
 
+// Semua organisasi beserta jumlah penggunanya
+// (GET /platform/organizations)
+func (_ Unimplemented) ListPlatformOrganizations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // Metadata satu organisasi untuk pengelola layanan
 // (GET /platform/organizations/{slug})
 func (_ Unimplemented) GetPlatformOrganization(w http.ResponseWriter, r *http.Request, slug string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Pengguna satu organisasi
+// (GET /platform/organizations/{slug}/users)
+func (_ Unimplemented) ListPlatformOrganizationUsers(w http.ResponseWriter, r *http.Request, slug string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -136,6 +207,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListPlatformOrganizations operation middleware
+func (siw *ServerInterfaceWrapper) ListPlatformOrganizations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPlatformOrganizations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetPlatformOrganization operation middleware
 func (siw *ServerInterfaceWrapper) GetPlatformOrganization(w http.ResponseWriter, r *http.Request) {
@@ -153,6 +238,31 @@ func (siw *ServerInterfaceWrapper) GetPlatformOrganization(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPlatformOrganization(w, r, slug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPlatformOrganizationUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListPlatformOrganizationUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", chi.URLParam(r, "slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPlatformOrganizationUsers(w, r, slug)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -276,7 +386,13 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/platform/organizations", wrapper.ListPlatformOrganizations)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/platform/organizations/{slug}", wrapper.GetPlatformOrganization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/platform/organizations/{slug}/users", wrapper.ListPlatformOrganizationUsers)
 	})
 
 	return r

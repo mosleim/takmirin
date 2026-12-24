@@ -42,3 +42,36 @@ func (h *Handler) GetPlatformOrganization(w http.ResponseWriter, r *http.Request
 	}
 	httpx.OK(w, res)
 }
+
+// ListPlatformOrganizations mengembalikan semua organisasi.
+func (h *Handler) ListPlatformOrganizations(w http.ResponseWriter, r *http.Request) {
+	if !h.authorized(r) {
+		httpx.Fail(w, r, httpx.Unauthenticated("Rahasia platform salah"))
+		return
+	}
+	res, err := h.svc.Organizations(r.Context())
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	writeAll(w, res)
+}
+
+// ListPlatformOrganizationUsers mengembalikan pengguna satu organisasi.
+func (h *Handler) ListPlatformOrganizationUsers(w http.ResponseWriter, r *http.Request, slug string) {
+	if !h.authorized(r) {
+		httpx.Fail(w, r, httpx.Unauthenticated("Rahasia platform salah"))
+		return
+	}
+	res, err := h.svc.Users(r.Context(), slug)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	writeAll(w, res)
+}
+
+// writeAll menulis seluruh daftar sebagai satu halaman.
+func writeAll[T any](w http.ResponseWriter, items []T) {
+	httpx.List(w, items, httpx.Meta{Page: 1, Limit: len(items), Total: len(items)})
+}

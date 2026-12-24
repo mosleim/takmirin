@@ -64,3 +64,9 @@ SELECT EXISTS (SELECT 1 FROM members WHERE org_id = $1 AND id = $2 AND deleted_a
 SELECT id FROM users
 WHERE org_id = $1 AND role = 'super_admin' AND is_active AND deleted_at IS NULL
 FOR UPDATE;
+
+-- name: ListPlatformUsers :many
+-- Kolom disebut satu per satu agar password_hash tidak pernah ikut terbaca.
+SELECT id, full_name, email, role, is_active, last_login_at, created_at FROM users
+WHERE org_id = @org_id AND deleted_at IS NULL
+ORDER BY created_at, id;

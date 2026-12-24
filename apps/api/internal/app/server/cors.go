@@ -65,3 +65,16 @@ func featureGate(enabled bool, match func(path string) bool, message string) fun
 		})
 	}
 }
+
+// hideFromTunnel membalas 404 pada permintaan yang membawa CF-Connecting-IP (datang dari internet lewat tunnel).
+func hideFromTunnel(match func(path string) bool, message string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if match(r.URL.Path) && r.Header.Get("CF-Connecting-IP") != "" {
+				httpx.Fail(w, r, httpx.NotFound(message))
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
