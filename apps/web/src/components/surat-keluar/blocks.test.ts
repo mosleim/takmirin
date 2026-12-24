@@ -1,5 +1,5 @@
 import { Editor } from '@tiptap/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   barisBlock,
   extensions,
@@ -10,7 +10,14 @@ import {
   ttdBlock,
 } from './blocks'
 
-const load = (content: string) => new Editor({ extensions, content })
+// Editor menyimpan timer DOM; tanpa destroy, timer itu bisa jalan setelah jsdom dibongkar dan menggagalkan seluruh run.
+const editors: Editor[] = []
+afterEach(() => editors.splice(0).forEach((e) => e.destroy()))
+const load = (content: string) => {
+  const editor = new Editor({ extensions, content })
+  editors.push(editor)
+  return editor
+}
 const dom = (html: string) => new DOMParser().parseFromString(html, 'text/html')
 /** Bentuk yang dikembalikan sanitizer server: tanpa colgroup/style, `<br/>`. */
 const asSaved = (html: string) =>
