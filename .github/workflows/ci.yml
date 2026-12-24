@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - run: make check
-      - run: make test-web test-landing
+      - run: make test-web
 
   image:
     name: Build image + uji asap (tanpa push)

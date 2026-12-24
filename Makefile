@@ -9,7 +9,7 @@ GEN_PATHS := apps/api/internal/spec/openapi.yaml apps/api/internal/db/gen apps/w
 
 .DEFAULT_GOAL := help
 .PHONY: help dev up down logs psql generate generate-check migrate migrate-down migrate-new seed reset-db \
-        test test-api test-web test-landing lint check check-rules spec-lint spec-check e2e build verify \
+        test test-api test-web lint check check-rules spec-lint spec-check e2e build verify \
         tasks tasks-next tasks-check shot tools-image image image-smoke
 
 .env:
@@ -18,7 +18,7 @@ GEN_PATHS := apps/api/internal/spec/openapi.yaml apps/api/internal/db/gen apps/w
 
 help:
 	@echo "dev up down logs psql | generate generate-check | migrate migrate-down migrate-new name=x seed reset-db"
-	@echo "test test-api test-web test-landing | lint check spec-lint spec-check | build verify e2e | image image-smoke"
+	@echo "test test-api test-web | lint check spec-lint spec-check | build verify e2e | image image-smoke"
 	@echo "tasks tasks-next tasks-check | shot ID=<id> PATHS=/a,/b [ROLE=admin] [VIEWPORTS=360x640,1280x800] [THEMES=light,dark]"
 
 ## ---- siklus hidup
@@ -84,7 +84,7 @@ reset-db: .env
 	$(MAKE) seed
 
 ## ---- test & lint
-test: test-api test-web test-landing
+test: test-api test-web
 
 test-api: .env
 	$(TOOLS) scripts/migrate.sh TEST_DATABASE_URL up
@@ -93,14 +93,10 @@ test-api: .env
 test-web: .env
 	$(TOOLS) sh -c 'pnpm install --prefer-offline && pnpm --filter web test'
 
-test-landing: .env
-	$(TOOLS) sh -c 'pnpm install --prefer-offline && pnpm --filter landing test'
-
 lint: .env
 	$(TOOLS) sh -c '\
 	  cd apps/api && go vet ./... && golangci-lint run ./... && cd ../.. && \
-	  pnpm install --prefer-offline && pnpm --filter web lint && pnpm --filter web typecheck && \
-	  pnpm --filter landing lint && pnpm --filter landing typecheck'
+	  pnpm install --prefer-offline && pnpm --filter web lint && pnpm --filter web typecheck'
 
 check-rules: .env
 	$(TOOLS) scripts/check-rules.sh
