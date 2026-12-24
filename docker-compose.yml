@@ -81,7 +81,6 @@ services:
       - gobuild:/gocache
       - node_modules_root:/workspace/node_modules
       - node_modules_web:/workspace/apps/web/node_modules
-      - node_modules_landing:/workspace/apps/landing/node_modules
       - pnpm_store:/pnpm
     depends_on:
       db:
@@ -109,5 +108,4 @@ volumes:
   storage:
   node_modules_root:
   node_modules_web:
-  node_modules_landing:
   pnpm_store:

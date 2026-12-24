@@ -39,7 +39,7 @@ RUN go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@${OAPI_C
 RUN npm install -g @redocly/cli@${REDOCLY_VERSION} sharp-cli@${SHARP_CLI_VERSION}
 
 # Direktori yang dipakai volume bernama harus dapat ditulis user non-root (user di-map ke UID host).
-RUN mkdir -p /go/pkg /gocache /pnpm /workspace/node_modules /workspace/apps/web/node_modules /workspace/apps/landing/node_modules \
+RUN mkdir -p /go/pkg /gocache /pnpm /workspace/node_modules /workspace/apps/web/node_modules \
     && chmod -R 777 /go /gocache /pnpm /workspace
 
 WORKDIR /workspace
