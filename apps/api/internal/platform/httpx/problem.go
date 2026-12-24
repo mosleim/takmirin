@@ -27,6 +27,8 @@ const (
 	CodeUnsupportedMedia = "UNSUPPORTED_MEDIA"
 	CodeRateLimited      = "RATE_LIMITED"
 	CodeOrgNotFound      = "ORG_NOT_FOUND"
+	CodeOrgReadonly      = "ORG_READONLY"
+	CodeOrgBlocked       = "ORG_BLOCKED"
 )
 
 var logger = zerolog.New(os.Stderr).With().Timestamp().Logger()
@@ -118,6 +120,17 @@ func ModuleDisabled(key string) *AppError {
 // OrgNotFound membuat error 404 ORG_NOT_FOUND (host tanpa organisasi aktif).
 func OrgNotFound() *AppError {
 	return NewAppError(http.StatusNotFound, CodeOrgNotFound, "Organization not found", "Organisasi tidak ditemukan")
+}
+
+// OrgReadonly membuat error 403 ORG_READONLY (organisasi hanya baca).
+func OrgReadonly() *AppError {
+	return NewAppError(http.StatusForbidden, CodeOrgReadonly, "Organization is read-only",
+		"Organisasi sedang hanya baca: data bisa dilihat dan diunduh, tidak bisa diubah")
+}
+
+// OrgBlocked membuat error 403 ORG_BLOCKED (organisasi dinonaktifkan).
+func OrgBlocked() *AppError {
+	return NewAppError(http.StatusForbidden, CodeOrgBlocked, "Organization is blocked", "Organisasi ini dinonaktifkan")
 }
 
 // RateLimited membuat error 429.

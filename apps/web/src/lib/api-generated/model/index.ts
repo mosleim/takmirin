@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './accessLevel'
 export * from './addKajianMaterialRequest'
 export * from './assignment'
 export * from './assignmentResponse'
@@ -187,6 +188,9 @@ export * from './periodListResponse'
 export * from './periodResponse'
 export * from './permission'
 export * from './planFrequency'
+export * from './platformAccess'
+export * from './platformAccessInput'
+export * from './platformAccessResponse'
 export * from './platformListMeta'
 export * from './platformOrganization'
 export * from './platformOrganizationKind'

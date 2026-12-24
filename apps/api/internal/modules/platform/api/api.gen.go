@@ -13,6 +13,14 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccessLevel.
+const (
+	Blocked  AccessLevel = "blocked"
+	Full     AccessLevel = "full"
+	Readonly AccessLevel = "readonly"
+	Warning  AccessLevel = "warning"
+)
+
 // Defines values for PlatformOrganizationKind.
 const (
 	PlatformOrganizationKindMasjid PlatformOrganizationKind = "masjid"
@@ -32,10 +40,33 @@ const (
 	Seksi  PositionCategory = "seksi"
 )
 
+// AccessLevel defines model for AccessLevel.
+type AccessLevel string
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	Field   string `json:"field"`
 	Message string `json:"message"`
+}
+
+// PlatformAccess defines model for PlatformAccess.
+type PlatformAccess struct {
+	Access AccessLevel `json:"access"`
+	PayUrl string      `json:"pay_url"`
+	Slug   string      `json:"slug"`
+	Until  *time.Time  `json:"until"`
+}
+
+// PlatformAccessInput defines model for PlatformAccessInput.
+type PlatformAccessInput struct {
+	Access AccessLevel `json:"access"`
+	PayUrl *string     `json:"pay_url,omitempty"`
+	Until  *time.Time  `json:"until"`
+}
+
+// PlatformAccessResponse defines model for PlatformAccessResponse.
+type PlatformAccessResponse struct {
+	Data PlatformAccess `json:"data"`
 }
 
 // PlatformListMeta Daftar platform tidak dipaginasi; limit sama dengan total.
@@ -72,12 +103,14 @@ type PlatformOrganizationResponse struct {
 
 // PlatformOrganizationSummary defines model for PlatformOrganizationSummary.
 type PlatformOrganizationSummary struct {
-	CreatedAt time.Time                       `json:"created_at"`
-	Id        openapi_types.UUID              `json:"id"`
-	Kind      PlatformOrganizationSummaryKind `json:"kind"`
-	Name      string                          `json:"name"`
-	Slug      string                          `json:"slug"`
-	UserCount int                             `json:"user_count"`
+	Access      AccessLevel                     `json:"access"`
+	AccessUntil *time.Time                      `json:"access_until"`
+	CreatedAt   time.Time                       `json:"created_at"`
+	Id          openapi_types.UUID              `json:"id"`
+	Kind        PlatformOrganizationSummaryKind `json:"kind"`
+	Name        string                          `json:"name"`
+	Slug        string                          `json:"slug"`
+	UserCount   int                             `json:"user_count"`
 }
 
 // PlatformOrganizationSummaryKind defines model for PlatformOrganizationSummary.Kind.
@@ -164,6 +197,12 @@ type NotFound = Problem
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Problem
 
+// ValidationError defines model for ValidationError.
+type ValidationError = Problem
+
+// SetPlatformOrganizationAccessJSONRequestBody defines body for SetPlatformOrganizationAccess for application/json ContentType.
+type SetPlatformOrganizationAccessJSONRequestBody = PlatformAccessInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// Semua organisasi beserta jumlah penggunanya
@@ -172,6 +211,9 @@ type ServerInterface interface {
 	// Metadata satu organisasi untuk pengelola layanan
 	// (GET /platform/organizations/{slug})
 	GetPlatformOrganization(w http.ResponseWriter, r *http.Request, slug string)
+	// Atur akses satu organisasi
+	// (PUT /platform/organizations/{slug}/access)
+	SetPlatformOrganizationAccess(w http.ResponseWriter, r *http.Request, slug string)
 	// Pengguna satu organisasi
 	// (GET /platform/organizations/{slug}/users)
 	ListPlatformOrganizationUsers(w http.ResponseWriter, r *http.Request, slug string)
@@ -190,6 +232,12 @@ func (_ Unimplemented) ListPlatformOrganizations(w http.ResponseWriter, r *http.
 // Metadata satu organisasi untuk pengelola layanan
 // (GET /platform/organizations/{slug})
 func (_ Unimplemented) GetPlatformOrganization(w http.ResponseWriter, r *http.Request, slug string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Atur akses satu organisasi
+// (PUT /platform/organizations/{slug}/access)
+func (_ Unimplemented) SetPlatformOrganizationAccess(w http.ResponseWriter, r *http.Request, slug string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -238,6 +286,31 @@ func (siw *ServerInterfaceWrapper) GetPlatformOrganization(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPlatformOrganization(w, r, slug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPlatformOrganizationAccess operation middleware
+func (siw *ServerInterfaceWrapper) SetPlatformOrganizationAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", chi.URLParam(r, "slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPlatformOrganizationAccess(w, r, slug)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -390,6 +463,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/platform/organizations/{slug}", wrapper.GetPlatformOrganization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/platform/organizations/{slug}/access", wrapper.SetPlatformOrganizationAccess)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/platform/organizations/{slug}/users", wrapper.ListPlatformOrganizationUsers)

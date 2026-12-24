@@ -5,9 +5,13 @@
  * Kontrak API Takmirin (satu-satunya sumber kebenaran). Respons sukses dibungkus {data} (list: {data, meta}); error application/problem+json.
  * OpenAPI spec version: 1.0.0
  */
+import type { AccessLevel } from './accessLevel'
 import type { PlatformOrganizationSummaryKind } from './platformOrganizationSummaryKind'
 
 export interface PlatformOrganizationSummary {
+  access: AccessLevel
+  /** @nullable */
+  access_until: string | null
   created_at: string
   id: string
   kind: PlatformOrganizationSummaryKind

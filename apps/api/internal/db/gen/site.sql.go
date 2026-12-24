@@ -157,7 +157,7 @@ func (q *Queries) GetPageForUpdate(ctx context.Context, arg GetPageForUpdatePara
 }
 
 const getPublicOrgBySlug = `-- name: GetPublicOrgBySlug :one
-SELECT o.id, o.name, o.short_name, o.slug, o.kind, o.address, o.phone, o.email, o.website, o.created_at, o.updated_at, o.deleted_at, s.logo_file_id, s.enabled_modules, s.masjid_cash_public
+SELECT o.id, o.name, o.short_name, o.slug, o.kind, o.address, o.phone, o.email, o.website, o.created_at, o.updated_at, o.deleted_at, o.access, o.access_until, o.access_pay_url, s.logo_file_id, s.enabled_modules, s.masjid_cash_public
 FROM organizations o
 JOIN organization_settings s ON s.org_id = o.id
 WHERE o.slug = $1 AND o.deleted_at IS NULL AND s.public_site_enabled
@@ -176,6 +176,9 @@ type GetPublicOrgBySlugRow struct {
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 	DeletedAt        *time.Time
+	Access           string
+	AccessUntil      *time.Time
+	AccessPayUrl     string
 	LogoFileID       *uuid.UUID
 	EnabledModules   []string
 	MasjidCashPublic bool
@@ -197,6 +200,9 @@ func (q *Queries) GetPublicOrgBySlug(ctx context.Context, slug string) (GetPubli
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Access,
+		&i.AccessUntil,
+		&i.AccessPayUrl,
 		&i.LogoFileID,
 		&i.EnabledModules,
 		&i.MasjidCashPublic,

@@ -204,7 +204,7 @@ func TestMigrationColumns(t *testing.T) {
 
 	const std = "id org_id created_at updated_at deleted_at"
 	spec := map[string]string{
-		"organizations":            "id name short_name slug kind address phone email website created_at updated_at deleted_at",
+		"organizations":            "id name short_name slug kind address phone email website created_at updated_at deleted_at access access_until access_pay_url",
 		"organization_settings":    "org_id timezone logo_file_id kop_lines kop_show_logo letter_number_format letter_number_scope letter_number_reset enabled_modules ramadan_ranges masjid_cash_public public_site_enabled updated_at",
 		"users":                    std + " email password_hash full_name role member_id is_active signature_file_id last_login_at",
 		"refresh_tokens":           "id org_id user_id family_id token_hash expires_at revoked_at replaced_by user_agent ip created_at",

@@ -15,7 +15,7 @@ import (
 const createOrganization = `-- name: CreateOrganization :one
 INSERT INTO organizations (name, short_name, slug, kind, address)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, name, short_name, slug, kind, address, phone, email, website, created_at, updated_at, deleted_at
+RETURNING id, name, short_name, slug, kind, address, phone, email, website, created_at, updated_at, deleted_at, access, access_until, access_pay_url
 `
 
 type CreateOrganizationParams struct {
@@ -48,6 +48,9 @@ func (q *Queries) CreateOrganization(ctx context.Context, arg CreateOrganization
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Access,
+		&i.AccessUntil,
+		&i.AccessPayUrl,
 	)
 	return i, err
 }
@@ -91,26 +94,29 @@ func (q *Queries) GetEnabledModules(ctx context.Context, orgID uuid.UUID) ([]str
 }
 
 const getOrganization = `-- name: GetOrganization :one
-SELECT o.id, o.name, o.short_name, o.slug, o.kind, o.address, o.phone, o.email, o.website, o.created_at, o.updated_at, o.deleted_at, s.logo_file_id AS logo_file_id
+SELECT o.id, o.name, o.short_name, o.slug, o.kind, o.address, o.phone, o.email, o.website, o.created_at, o.updated_at, o.deleted_at, o.access, o.access_until, o.access_pay_url, s.logo_file_id AS logo_file_id
 FROM organizations o
 LEFT JOIN organization_settings s ON s.org_id = o.id
 WHERE o.id = $1 AND o.deleted_at IS NULL
 `
 
 type GetOrganizationRow struct {
-	ID         uuid.UUID
-	Name       string
-	ShortName  string
-	Slug       string
-	Kind       string
-	Address    string
-	Phone      string
-	Email      string
-	Website    string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	DeletedAt  *time.Time
-	LogoFileID *uuid.UUID
+	ID           uuid.UUID
+	Name         string
+	ShortName    string
+	Slug         string
+	Kind         string
+	Address      string
+	Phone        string
+	Email        string
+	Website      string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	DeletedAt    *time.Time
+	Access       string
+	AccessUntil  *time.Time
+	AccessPayUrl string
+	LogoFileID   *uuid.UUID
 }
 
 func (q *Queries) GetOrganization(ctx context.Context, id uuid.UUID) (GetOrganizationRow, error) {
@@ -129,13 +135,50 @@ func (q *Queries) GetOrganization(ctx context.Context, id uuid.UUID) (GetOrganiz
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Access,
+		&i.AccessUntil,
+		&i.AccessPayUrl,
 		&i.LogoFileID,
 	)
 	return i, err
 }
 
+const getOrganizationAccess = `-- name: GetOrganizationAccess :one
+SELECT access, access_until, access_pay_url FROM organizations WHERE id = $1 AND deleted_at IS NULL
+`
+
+type GetOrganizationAccessRow struct {
+	Access       string
+	AccessUntil  *time.Time
+	AccessPayUrl string
+}
+
+func (q *Queries) GetOrganizationAccess(ctx context.Context, id uuid.UUID) (GetOrganizationAccessRow, error) {
+	row := q.db.QueryRow(ctx, getOrganizationAccess, id)
+	var i GetOrganizationAccessRow
+	err := row.Scan(&i.Access, &i.AccessUntil, &i.AccessPayUrl)
+	return i, err
+}
+
+const getOrganizationAccessBySlug = `-- name: GetOrganizationAccessBySlug :one
+SELECT access, access_until, access_pay_url FROM organizations WHERE slug = $1 AND deleted_at IS NULL
+`
+
+type GetOrganizationAccessBySlugRow struct {
+	Access       string
+	AccessUntil  *time.Time
+	AccessPayUrl string
+}
+
+func (q *Queries) GetOrganizationAccessBySlug(ctx context.Context, slug string) (GetOrganizationAccessBySlugRow, error) {
+	row := q.db.QueryRow(ctx, getOrganizationAccessBySlug, slug)
+	var i GetOrganizationAccessBySlugRow
+	err := row.Scan(&i.Access, &i.AccessUntil, &i.AccessPayUrl)
+	return i, err
+}
+
 const getOrganizationBySlug = `-- name: GetOrganizationBySlug :one
-SELECT id, name, short_name, slug, kind, address, phone, email, website, created_at, updated_at, deleted_at FROM organizations WHERE slug = $1 AND deleted_at IS NULL
+SELECT id, name, short_name, slug, kind, address, phone, email, website, created_at, updated_at, deleted_at, access, access_until, access_pay_url FROM organizations WHERE slug = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetOrganizationBySlug(ctx context.Context, slug string) (Organization, error) {
@@ -154,6 +197,9 @@ func (q *Queries) GetOrganizationBySlug(ctx context.Context, slug string) (Organ
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Access,
+		&i.AccessUntil,
+		&i.AccessPayUrl,
 	)
 	return i, err
 }
@@ -209,7 +255,7 @@ func (q *Queries) GetOrganizationSettingsForUpdate(ctx context.Context, orgID uu
 }
 
 const listActiveOrganizations = `-- name: ListActiveOrganizations :many
-SELECT id, name, short_name, slug, kind, address, phone, email, website, created_at, updated_at, deleted_at FROM organizations WHERE deleted_at IS NULL ORDER BY created_at, slug
+SELECT id, name, short_name, slug, kind, address, phone, email, website, created_at, updated_at, deleted_at, access, access_until, access_pay_url FROM organizations WHERE deleted_at IS NULL ORDER BY created_at, slug
 `
 
 func (q *Queries) ListActiveOrganizations(ctx context.Context) ([]Organization, error) {
@@ -234,6 +280,9 @@ func (q *Queries) ListActiveOrganizations(ctx context.Context) ([]Organization, 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.Access,
+			&i.AccessUntil,
+			&i.AccessPayUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -246,7 +295,7 @@ func (q *Queries) ListActiveOrganizations(ctx context.Context) ([]Organization, 
 }
 
 const listPlatformOrganizations = `-- name: ListPlatformOrganizations :many
-SELECT o.id, o.slug, o.name, o.kind, o.created_at, count(u.id) AS user_count
+SELECT o.id, o.slug, o.name, o.kind, o.created_at, o.access, o.access_until, count(u.id) AS user_count
 FROM organizations o
 LEFT JOIN users u ON u.org_id = o.id AND u.deleted_at IS NULL
 WHERE o.deleted_at IS NULL
@@ -255,12 +304,14 @@ ORDER BY o.created_at DESC, o.id
 `
 
 type ListPlatformOrganizationsRow struct {
-	ID        uuid.UUID
-	Slug      string
-	Name      string
-	Kind      string
-	CreatedAt time.Time
-	UserCount int64
+	ID          uuid.UUID
+	Slug        string
+	Name        string
+	Kind        string
+	CreatedAt   time.Time
+	Access      string
+	AccessUntil *time.Time
+	UserCount   int64
 }
 
 // Lintas organisasi: hanya untuk API platform (pengelola layanan).
@@ -279,6 +330,8 @@ func (q *Queries) ListPlatformOrganizations(ctx context.Context) ([]ListPlatform
 			&i.Name,
 			&i.Kind,
 			&i.CreatedAt,
+			&i.Access,
+			&i.AccessUntil,
 			&i.UserCount,
 		); err != nil {
 			return nil, err
@@ -289,6 +342,30 @@ func (q *Queries) ListPlatformOrganizations(ctx context.Context) ([]ListPlatform
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockOrganizationAccess = `-- name: LockOrganizationAccess :one
+SELECT id, access, access_until, access_pay_url FROM organizations
+WHERE slug = $1 AND deleted_at IS NULL FOR UPDATE
+`
+
+type LockOrganizationAccessRow struct {
+	ID           uuid.UUID
+	Access       string
+	AccessUntil  *time.Time
+	AccessPayUrl string
+}
+
+func (q *Queries) LockOrganizationAccess(ctx context.Context, slug string) (LockOrganizationAccessRow, error) {
+	row := q.db.QueryRow(ctx, lockOrganizationAccess, slug)
+	var i LockOrganizationAccessRow
+	err := row.Scan(
+		&i.ID,
+		&i.Access,
+		&i.AccessUntil,
+		&i.AccessPayUrl,
+	)
+	return i, err
 }
 
 const setEnabledModules = `-- name: SetEnabledModules :one
@@ -308,6 +385,28 @@ func (q *Queries) SetEnabledModules(ctx context.Context, arg SetEnabledModulesPa
 	return enabled_modules, err
 }
 
+const setOrganizationAccess = `-- name: SetOrganizationAccess :exec
+UPDATE organizations SET access = $1, access_until = $2, access_pay_url = $3
+WHERE id = $4
+`
+
+type SetOrganizationAccessParams struct {
+	Access       string
+	AccessUntil  *time.Time
+	AccessPayUrl string
+	ID           uuid.UUID
+}
+
+func (q *Queries) SetOrganizationAccess(ctx context.Context, arg SetOrganizationAccessParams) error {
+	_, err := q.db.Exec(ctx, setOrganizationAccess,
+		arg.Access,
+		arg.AccessUntil,
+		arg.AccessPayUrl,
+		arg.ID,
+	)
+	return err
+}
+
 const updateOrganization = `-- name: UpdateOrganization :one
 UPDATE organizations SET
   name       = COALESCE($1, name),
@@ -317,7 +416,7 @@ UPDATE organizations SET
   email      = COALESCE($5, email),
   website    = COALESCE($6, website)
 WHERE id = $7 AND deleted_at IS NULL
-RETURNING id, name, short_name, slug, kind, address, phone, email, website, created_at, updated_at, deleted_at
+RETURNING id, name, short_name, slug, kind, address, phone, email, website, created_at, updated_at, deleted_at, access, access_until, access_pay_url
 `
 
 type UpdateOrganizationParams struct {
@@ -354,6 +453,9 @@ func (q *Queries) UpdateOrganization(ctx context.Context, arg UpdateOrganization
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.Access,
+		&i.AccessUntil,
+		&i.AccessPayUrl,
 	)
 	return i, err
 }
