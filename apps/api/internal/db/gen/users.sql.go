@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -121,6 +122,51 @@ func (q *Queries) GetUser(ctx context.Context, arg GetUserParams) (User, error) 
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const listPlatformUsers = `-- name: ListPlatformUsers :many
+SELECT id, full_name, email, role, is_active, last_login_at, created_at FROM users
+WHERE org_id = $1 AND deleted_at IS NULL
+ORDER BY created_at, id
+`
+
+type ListPlatformUsersRow struct {
+	ID          uuid.UUID
+	FullName    string
+	Email       string
+	Role        string
+	IsActive    bool
+	LastLoginAt *time.Time
+	CreatedAt   time.Time
+}
+
+// Kolom disebut satu per satu agar password_hash tidak pernah ikut terbaca.
+func (q *Queries) ListPlatformUsers(ctx context.Context, orgID uuid.UUID) ([]ListPlatformUsersRow, error) {
+	rows, err := q.db.Query(ctx, listPlatformUsers, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPlatformUsersRow{}
+	for rows.Next() {
+		var i ListPlatformUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FullName,
+			&i.Email,
+			&i.Role,
+			&i.IsActive,
+			&i.LastLoginAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listUsers = `-- name: ListUsers :many

@@ -47,6 +47,7 @@ func NewRouter(d *app.Deps) (http.Handler, error) {
 	r.Use(featureGate(d.Cfg.SignupEnabled(), isSignupPath, "Pendaftaran mandiri tidak aktif"))
 	r.Use(featureGate(d.Cfg.MailEnabled(), isPasswordResetPath, "Lupa sandi tidak aktif"))
 	r.Use(featureGate(d.Cfg.PlatformEnabled(), isPlatformPath, "API platform tidak aktif"))
+	r.Use(hideFromTunnel(isPlatformPath, "API platform tidak aktif"))
 	r.Use(auth.CSRF(csrfExempt(resolver)))
 	r.Use(d.Auth.Authenticate)
 	r.Use(tenant.Middleware(d.Cfg, resolver, d.Q))

@@ -31,3 +31,39 @@ func (s *Service) Organization(ctx context.Context, slug string) (api.PlatformOr
 		Id: o.ID, Slug: o.Slug, Name: o.Name, Kind: api.PlatformOrganizationKind(o.Kind), CreatedAt: o.CreatedAt,
 	}, nil
 }
+
+// Organizations mendaftar semua organisasi aktif, terbaru dulu.
+func (s *Service) Organizations(ctx context.Context) ([]api.PlatformOrganizationSummary, error) {
+	rows, err := s.q.ListPlatformOrganizations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]api.PlatformOrganizationSummary, 0, len(rows))
+	for _, o := range rows {
+		out = append(out, api.PlatformOrganizationSummary{
+			Id: o.ID, Slug: o.Slug, Name: o.Name, Kind: api.PlatformOrganizationSummaryKind(o.Kind),
+			CreatedAt: o.CreatedAt, UserCount: int(o.UserCount),
+		})
+	}
+	return out, nil
+}
+
+// Users mendaftar pengguna satu organisasi tanpa data kata sandi.
+func (s *Service) Users(ctx context.Context, slug string) ([]api.PlatformUser, error) {
+	o, err := s.Organization(ctx, slug)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.q.ListPlatformUsers(ctx, o.Id)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]api.PlatformUser, 0, len(rows))
+	for _, u := range rows {
+		out = append(out, api.PlatformUser{
+			Id: u.ID, FullName: u.FullName, Email: u.Email, Role: u.Role,
+			IsActive: u.IsActive, LastLoginAt: u.LastLoginAt, CreatedAt: u.CreatedAt,
+		})
+	}
+	return out, nil
+}

@@ -61,3 +61,12 @@ SELECT * FROM organizations WHERE deleted_at IS NULL ORDER BY created_at, slug;
 
 -- name: DisableOrganization :one
 UPDATE organizations SET deleted_at = now() WHERE slug = $1 AND deleted_at IS NULL RETURNING id;
+
+-- name: ListPlatformOrganizations :many
+-- Lintas organisasi: hanya untuk API platform (pengelola layanan).
+SELECT o.id, o.slug, o.name, o.kind, o.created_at, count(u.id) AS user_count
+FROM organizations o
+LEFT JOIN users u ON u.org_id = o.id AND u.deleted_at IS NULL
+WHERE o.deleted_at IS NULL
+GROUP BY o.id
+ORDER BY o.created_at DESC, o.id;
